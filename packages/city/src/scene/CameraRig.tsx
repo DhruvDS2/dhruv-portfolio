@@ -12,7 +12,10 @@ const DEG = Math.PI / 180
 const BASE_TILT = -34 * DEG
 const BASE_YAW = -32 * DEG
 const DIST = 3000
-const FIT_MARGIN = 1.1 // ~10% breathing room around the city
+const FIT_MARGIN = 1.08
+// The city fills the right portion of the screen; the left ~36% is left for HeroCopy.
+const CITY_WIDTH_FRAC = 0.64
+const CITY_CENTER_FRAC = 0.66 // horizontal screen position of the core's centre
 
 // Positions the camera along the (tilt, yaw) direction at a fixed distance,
 // looking at `target`. Rotation + position only; zoom is handled separately.
@@ -22,53 +25,61 @@ function place(camera: THREE.Camera, target: THREE.Vector3, tilt: number, yaw: n
   camera.position.copy(target).add(dir.multiplyScalar(DIST))
 }
 
-export function CameraRig({ reducedMotion, bounds }: { reducedMotion: boolean; bounds: CityBounds | null }) {
+// Camera-space span of a box's 8 corners (for ortho auto-fit).
+function boxSpan(camera: THREE.Camera, b: CityBounds) {
+  camera.updateMatrixWorld(true)
+  camera.matrixWorldInverse.copy(camera.matrixWorld).invert()
+  const inv = camera.matrixWorldInverse
+  let minU = Infinity, maxU = -Infinity, minV = Infinity, maxV = -Infinity
+  const v = new THREE.Vector3()
+  for (const x of [b.minX, b.maxX]) for (const y of [0, b.maxY]) for (const z of [b.minZ, b.maxZ]) {
+    v.set(x, y, z).applyMatrix4(inv)
+    if (v.x < minU) minU = v.x
+    if (v.x > maxU) maxU = v.x
+    if (v.y < minV) minV = v.y
+    if (v.y > maxV) maxV = v.y
+  }
+  return { spanX: maxU - minU, spanY: maxV - minV }
+}
+
+export function CameraRig({
+  reducedMotion,
+  bounds,
+  focusBox,
+}: {
+  reducedMotion: boolean
+  bounds: CityBounds | null
+  focusBox: CityBounds | null
+}) {
   const { camera, size } = useThree()
   const target = useRef(new THREE.Vector3())
+  const fitZoom = useRef(1)
   const parallax = useRef({ yaw: 0, tilt: 0, tYaw: 0, tTilt: 0 })
 
-  // Place camera + auto-fit zoom whenever the data bounds or canvas size change.
+  // Frame the core box in the right portion of the screen, on bounds/size change.
   useEffect(() => {
     const ortho = camera as OrthographicCamera
     ortho.near = -20000
     ortho.far = 20000
+    const box = focusBox ?? bounds
+    if (!box) { camera.updateProjectionMatrix(); return }
 
-    // Look target: city box centre, nudged +x so HeroCopy has room on the left.
-    if (bounds) {
-      target.current.set(
-        (bounds.minX + bounds.maxX) / 2 + 600,
-        bounds.maxY * 0.25,
-        (bounds.minZ + bounds.maxZ) / 2,
-      )
-    } else {
-      target.current.set(600, 200, 0)
-    }
-
+    // Centre on the core box, then nudge so it sits in the right portion.
+    target.current.set((box.minX + box.maxX) / 2, box.maxY * 0.2, (box.minZ + box.maxZ) / 2)
     place(camera, target.current, BASE_TILT, BASE_YAW)
 
-    if (bounds) {
-      // Project the 8 box corners into camera space and fit with margin.
-      camera.updateMatrixWorld(true)
-      camera.matrixWorldInverse.copy(camera.matrixWorld).invert()
-      const inv = camera.matrixWorldInverse
-      const xs = [bounds.minX, bounds.maxX]
-      const ys = [0, bounds.maxY]
-      const zs = [bounds.minZ, bounds.maxZ]
-      let minU = Infinity, maxU = -Infinity, minV = Infinity, maxV = -Infinity
-      const v = new THREE.Vector3()
-      for (const x of xs) for (const y of ys) for (const z of zs) {
-        v.set(x, y, z).applyMatrix4(inv)
-        if (v.x < minU) minU = v.x
-        if (v.x > maxU) maxU = v.x
-        if (v.y < minV) minV = v.y
-        if (v.y > maxV) maxV = v.y
-      }
-      const spanX = (maxU - minU) * FIT_MARGIN
-      const spanY = (maxV - minV) * FIT_MARGIN
-      ortho.zoom = Math.min(size.width / spanX, size.height / spanY)
-    }
+    const { spanX, spanY } = boxSpan(camera, box)
+    const zoom = Math.min((size.width * CITY_WIDTH_FRAC) / (spanX * FIT_MARGIN), size.height / (spanY * FIT_MARGIN))
+    fitZoom.current = zoom
+    ortho.zoom = zoom
+
+    // Shift the core's centre to CITY_CENTER_FRAC of the screen width.
+    const right = new THREE.Vector3(1, 0, 0).applyQuaternion(camera.quaternion)
+    const shiftPx = (CITY_CENTER_FRAC - 0.5) * size.width
+    target.current.addScaledVector(right, -shiftPx / zoom)
+    place(camera, target.current, BASE_TILT, BASE_YAW)
     camera.updateProjectionMatrix()
-  }, [camera, size, bounds])
+  }, [camera, size, bounds, focusBox])
 
   // Mouse parallax targets (disabled under reduced motion).
   useEffect(() => {

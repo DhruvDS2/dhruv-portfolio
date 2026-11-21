@@ -4,6 +4,7 @@ import { Suspense, useState, useEffect, useMemo } from "react"
 import type { CityProps, SubwayData, BoroughData, CityBounds } from "./types"
 import { loadSubway, loadBoroughs, loadCity2, type CityData } from "./loaders"
 import { CameraRig } from "./scene/CameraRig"
+import { project } from "./projection"
 import { GridPlane } from "./scene/GridPlane"
 import { SubwayLines } from "./scene/SubwayLines"
 import { CityBuildings } from "./scene/Buildings"
@@ -29,6 +30,22 @@ function computeBounds(city: CityData | null, layerGap: number): CityBounds | nu
   return { minX, maxX, minZ, maxZ, maxY: layerGap + maxH }
 }
 
+// The default "tight core" frame: Central Park South (59th St) down through FiDi,
+// over to Downtown Brooklyn. Derived from real lat/lon anchors via the shared
+// projection (not hardcoded scene numbers). Uptown Manhattan falls north of this
+// box and runs off the top edge at fit zoom; zooming out reveals the whole island.
+const CORE = { north: 40.7664, south: 40.6880, west: -74.0200, east: -73.9500 }
+function coreBox(fullBounds: CityBounds | null): CityBounds | null {
+  if (!fullBounds) return null
+  const [xW, zN] = project(CORE.west, CORE.north)
+  const [xE, zS] = project(CORE.east, CORE.south)
+  return {
+    minX: Math.min(xW, xE), maxX: Math.max(xW, xE),
+    minZ: Math.min(zN, zS), maxZ: Math.max(zN, zS),
+    maxY: fullBounds.maxY,
+  }
+}
+
 export function City({ data, sections, onFocus, layerGap = 160, reducedMotion = false }: CityProps) {
   const [cityData, setCityData] = useState<CityData | null>(null)
   const [subwayData, setSubwayData] = useState<SubwayData | null>(null)
@@ -41,6 +58,7 @@ export function City({ data, sections, onFocus, layerGap = 160, reducedMotion = 
   }, [data.city, data.subway, data.boroughs])
 
   const bounds = useMemo(() => computeBounds(cityData, layerGap), [cityData, layerGap])
+  const focusBox = useMemo(() => coreBox(bounds), [bounds])
   const planeSize = useMemo(() => {
     if (!bounds) return 8000
     const span = Math.max(bounds.maxX - bounds.minX, bounds.maxZ - bounds.minZ)
@@ -60,7 +78,7 @@ export function City({ data, sections, onFocus, layerGap = 160, reducedMotion = 
         <ambientLight intensity={0.5} />
         <directionalLight position={[300, 500, 300]} intensity={0.9} />
         <directionalLight position={[0, -200, 0]} intensity={0.15} color="#3A3F47" />
-        <CameraRig reducedMotion={reducedMotion} bounds={bounds} />
+        <CameraRig reducedMotion={reducedMotion} bounds={bounds} focusBox={focusBox} />
         {/* L1 — underground */}
         <group position={[0, 0, 0]}>
           <GridPlane size={planeSize} divisions={divisions} fillColor="#0C0E10" fillOpacity={0.42} gridOpacity={0.045} />
