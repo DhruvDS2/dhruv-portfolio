@@ -2,7 +2,13 @@
 
 Newest first. One line per meaningful change; link PRs once the repo is on GitHub.
 
-## 2026-11-21: City rebuild (agenttalk.md) — steps 0–1
+## 2026-11-21: City rebuild — Gate 0 done (steps 0–4), workflow + orchestrator set up
+
+**Where we are:** Gate 0 passed. The hero shows 40k real Manhattan buildings (one draw call), the shader look, the corrected axonometric camera, tight-core framing, subway ribbons, and map zoom/pan — all on `master`, `npm run check` green, working tree clean. `docs/CITY-BUILD.md` is now the master build brief; `agenttalk.md` is superseded (still in the tree — the orchestrator deletes it when Phase 1 starts).
+
+**Decisions locked:** camera looks south→north (FiDi in front); default framing = tight core (59th St → FiDi + Downtown Brooklyn); **layer gap default = 550** (Dhruv picked it; still needs to be written into `constants.ts`/`City` default — currently code default is 160, overridable via `?gap=`); slabs stay teal; real data only; labels will use drei `<Text>`, never `<Html>`.
+
+**Next session:** the orchestrator job is saved in `docs/ORCHESTRATOR.md` — run Phase 1 of CITY-BUILD.md with parallel sub-agents. **Do NOT start it until Dhruv says "do it for new york"** (noted at the top of CLAUDE.md). Open Gate 1 questions: verticalScale (2/4/6), layer gap already chosen (550), water tone, framing OK.
 
 - **Step 0:** baseline commit; git already initialized, `.gitignore` covers node_modules/.next/data-raw/.env*.
 - **agenttalk.md corrected** (10 fixes: camera tilt -34° not -56°, exact face colors, rise via geometry +0.5, metre-based Midtown/FiDi filter, no hardcoded extents, frameloop pause, teal slabs, .ttf font, real-data-only, approval gates). Committed as "fix agenttalk.md".
@@ -20,6 +26,11 @@ Newest first. One line per meaningful change; link PRs once the repo is on GitHu
 - **Zoom/pan:** ctrl/⌘+wheel and pinch zoom the map toward the cursor (preventDefault; plain wheel still scrolls the page), clamped between whole-island and 6× the core. Drag pans when zoomed in; double-click zooms 2×; Esc or a "RESET VIEW" button (shown only when off-default, via a `city:viewstate` event) returns to default.
 - **Tooling:** Playwright (dev dep) + `scripts/shots.mjs` for mobile 390×844 captures (claude-in-chrome can't resize below ~1500px). `?gap=N` URL override on CityHero to compare layer-gap values.
 - **Orientation fix (data mirror):** the map was mirrored east–west (7 train appeared to run to NJ). Root cause: `z = (lat−LAT0)·K` is left-handed in a Y-up scene. Fixed to `z = −(lat−LAT0)·K` in a **single shared projection** (`scripts/data/projection.mjs` + `packages/city/src/projection.ts`) now used by build-city/subway/boroughs and Landmarks/SectionSlabs. Removed the 180° camera hack. Added `scripts/data/check-orientation.mjs` (runs at the end of `npm run data`): asserts Flushing=east, Coney Island=south, Pelham Bay Park=NE, and all 10,529 subway vertices sit on the 5 boroughs (±300 m — real coastline/bridge tolerance; 50 m fails on legit water-adjacent track, a mirror would miss by ~50×). Borough outlines now also drawn faintly on L1. Verified: Central Park reads as a vertical rectangle, lines fan east into Queens.
+- **Design-research workflow (details.so):** added a "Design research with details.so" section to CLAUDE.md (search by interaction/section category, boards first, 3–5 refs max, prefer Vault, report before building, screenshot-vs-reference after, log to INSPIRATION.md, 15-min time-box). New slash commands `.claude/commands/inspo.md` (`/inspo <what> [board]`) and `.claude/commands/inspo-notes.md` (`/inspo-notes <board>`). Added the two to TASKS.md M2.
+- **Gate 1 layer-gap options:** captured `?gap=300/550/800` at 1440×900 via Playwright. **Dhruv chose 550.** (Code default still 160 until the orchestrator writes `LAYERS.gapDefault = 550`.)
+- **Orchestrator job saved (not started):** `docs/ORCHESTRATOR.md` holds the full Phase-1 multi-agent job (housekeeping + contracts + spawn Lanes D/A/B/C/F[/G] in worktrees + integrate + Gate 1 packet). CLAUDE.md top now has a "Pending orchestrator job" block. **Trigger phrase = "do it for new york"** — do not start before that. Memory note saved too.
+- **Note:** `docs/CITY-BUILD.md` (Dhruv's master brief) was committed into the `d728b38` tooling commit by `git add -A`; it's intact in the repo.
+- Commits this session: `6b66a63` fix agenttalk.md · `f4258f0` baseline · `60407cf` step 1 · `d7867a5` step 2 · `d6ed15f` step 3 + mirror fix · `7bc57bf` framing · `225cc1b` ribbons · `24c9cc2` zoom · `d728b38` tooling · `d0ba824` docs · `c56167b` save orchestrator job.
 
 ## 2026-11-20: M0 scene live + visual polish started (PAUSED — resuming later)
 
