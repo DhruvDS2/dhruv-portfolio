@@ -25,12 +25,14 @@ Ordered backlog for the NYC 3D direction (Nov 20, 2026). Work top to bottom. Che
 
 ## M1: The full hero
 - [ ] Add Downtown Brooklyn at full detail, plus low-detail boxes for the rest of Brooklyn, Queens and the Bronx (LOD rules in ARCHITECTURE §3)
-- [ ] Station entrances: instanced amber dashed lines connecting L1 and L2
+- [x] Station entrances: instanced amber dashed lines connecting L1 and L2
 - [ ] Landmarks with teal markers and mono labels: Empire State, 270 Park (JPMC), One WTC, 432 Park, Hudson Yards, Times Square
 - [ ] Section slabs, using the mapping in HERO-NYC.md: hover lift, teal top, mono label and place name
-- [ ] Intro sequence (DESIGN §5), done with the `uRise` shader uniform and the `aDelay` attribute. It plays once per session and can be skipped.
+- [x] Subway ribbons: all 29 routes in one mesh, constant screen width, MTA colors, parallel bundling, round joins
+- [x] Map zoom/pan: ctrl/⌘+wheel + pinch zoom-to-cursor (clamped island..6×), drag-pan, dbl-click 2×, Esc/Reset
+- [~] Intro sequence (DESIGN §5), done with the `uRise` shader uniform and the `aDelay` attribute (rise implemented; skip/replay-once polish pending)
 - [ ] Trains: instanced points moving along the route polylines
-- [ ] Mouse parallax, plus slow ambient drift
+- [x] Mouse parallax (ambient drift still pending)
 - [ ] `CityHero` client island:
   - lazy-load the scene
   - show `city-poster.webp` as a fallback (no WebGL, Save-Data)
