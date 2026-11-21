@@ -13,6 +13,7 @@ Newest first. One line per meaningful change; link PRs once the repo is on GitHu
   - `Buildings.tsx` → `<CityBuildings>`: one `instancedMesh`, unit box translated +0.5, instances at y=0 scaled by height, `aDelay`/`aHeight` instanced attributes. One draw call for all 40k buildings.
   - `Landmarks.tsx` reduced to a projected data list (markers/labels come in step 5); fabric blocks deleted.
   - Screenshot at 1440×900 shows real Manhattan footprints following the street grid.
+- **Step 2 — shader look:** custom `ShaderMaterial` on the buildings — flat face-by-world-normal shading (incl. instanceMatrix rotation), tops `#3A3F47`→`#4A505A` by height, sides `#1A1D21`→`#22262B` by orientation, no lighting noise. `uRise` rise intro (0→1 over 1.8s from Times Square via `aDelay`, skipped under reduced motion). Plane/grid size now computed from data bounds; dark fill `#0C0E10` @ 0.42, grids 0.045 (L1) / 0.035 (L2). Three face values visible; palette is dark with subway-only color.
 
 ## 2026-11-20: M0 scene live + visual polish started (PAUSED — resuming later)
 
