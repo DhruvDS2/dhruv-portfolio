@@ -2,7 +2,10 @@
   "name": "dhruv-portfolio",
   "private": true,
   "version": "0.3.0",
-  "workspaces": ["apps/*", "packages/*"],
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
   "scripts": {
     "dev": "npm run dev -w @dhruv/web",
     "build": "npm run build -w @dhruv/web",
@@ -11,5 +14,10 @@
     "check": "npm run typecheck && npm run build",
     "data": "node scripts/data/fetch.mjs && node scripts/data/build-city.mjs && node scripts/data/build-subway.mjs && node scripts/data/build-boroughs.mjs && node scripts/data/check-orientation.mjs"
   },
-  "engines": { "node": ">=20.9" }
+  "engines": {
+    "node": ">=20.9"
+  },
+  "devDependencies": {
+    "playwright": "^1.65.1"
+  }
 }

@@ -1,0 +1,488 @@
+# CITY-BUILD.md: master build brief (multi-agent)
+
+**Every agent reads this file at the start of every session**, after CLAUDE.md and RULES.md. It replaces `agenttalk.md`; delete agenttalk.md once this file is in the repo.
+
+- docs/HERO-NYC.md: what the finished city *is*
+- TASKS.md: the checklist
+- PROGRESS.md: the log
+- This file: **how to build the rest, and who builds what**
+
+Last updated: Nov 21, 2026, after Gate 0 (steps 0–3 done).
+
+---
+
+## 0. Rules for the orchestrator and every agent
+
+### 0.1 Isolation
+- **One git worktree and branch per agent:** `git worktree add ../dp-<lane> -b lane/<lane>-<task>`. Never two agents in one working tree.
+- **Each lane owns specific files** (§3). An agent edits only files its lane owns.
+  - Need a change in another lane's file? Write a request in `docs/handoffs/<from>-to-<to>.md` and stop that sub-task.
+  - The integrator (Lane I) applies the request, or reassigns it.
+- **Shared files are frozen** (§2) except through Lane I: `packages/city/src/constants.ts`, `packages/city/src/types.ts`, `scripts/data/projection.mjs`, `packages/city/src/projection.ts`, `package.json` files, `CLAUDE.md`, `RULES.md`, `DESIGN.md`. Need a new constant or type? Request it through Lane I. Don't fork it locally.
+- **Data files** (`apps/web/public/data/*`) are written only by Lane D. Other lanes read them.
+
+### 0.2 Definition of done (every task)
+1. `npm run check` passes (typecheck + build).
+2. `npm run data` (if touched) passes, including `check-orientation.mjs`.
+3. Visual tasks: Playwright screenshots from the harness (§4, Lane I) at **1440×900 and 390×844**, at t = 0.5s, 2s and 5s, saved to `docs/screens/<task-id>/`. Compare them with `docs/reference/groma-reference.png` and `docs/reference/preview.html`. Write down what still differs; don't claim it "looks right" without images.
+4. Perf (scene tasks): draw calls and FPS from `?perf`, recorded in the PR description. Budget: **under 50 draw calls total, 60fps on a MacBook Air at 1440×900.**
+5. One line in PROGRESS.md and the box ticked in TASKS.md, plus a PR description with what changed, screenshots, perf and known gaps.
+6. No new runtime dependency without a one-line reason in the PR.
+7. RULES.md respected: no invented facts, no Texas A&M, no puns, no glow or bloom, color only means something.
+
+### 0.3 Merge protocol
+- **Lane I (integrator) is the only one who merges to `main`.** Order: data → scene core → buildings/subway → labels/interaction → page.
+- **Rebase onto `main`** before opening a PR. If a rebase touches another lane's files, stop and flag it.
+- **After every merge,** Lane I runs the full screenshot harness and posts a before/after.
+
+### 0.4 Gates (Dhruv approves; nothing past a gate merges until he does)
+- **Gate 1, "It looks like the mock":** after Phase 1.
+- **Gate 2, "It feels alive":** after Phase 2 (intro, landmarks, interaction).
+- **Gate 3, "It's a website":** after Phase 3 (sections, globe, content, mobile).
+- **Gate 4, Launch.**
+
+At each gate, Lane I posts one message containing:
+- the screenshot grid (desktop and mobile, three timestamps)
+- the perf numbers
+- a gap list against the mock
+- open decisions as numbered questions
+
+---
+
+## 1. Current state (Gate 0 passed)
+
+**Done (committed):**
+- 40,149 real Manhattan buildings in the CTY2 format: one record per building (center x/z, oriented width/depth, rotation, height, delay), about 1.03 MB gzipped. Drawn with one InstancedMesh.
+- Face-by-normal shader: grey tops and two side tones, plus a rise-from-Times-Square uniform.
+- Orthographic camera tilted down 34° from horizontal (the mock's 56° measured from straight down). Zoom fits to the data bounds. Mouse parallax.
+- **One shared projection** in `projection.mjs` and `projection.ts`:
+  - `x = (lon − LON0)·cosLat·K`
+  - `z = −(lat − LAT0)·K`
+  - `LON0 = −73.9855`, `LAT0 = 40.758`, `K = 111320`
+  - east = +x, north = −z
+- `check-orientation.mjs` runs after `npm run data`. It checks that Flushing is east, Coney Island south, Pelham Bay north-east, and that subway vertices fall within the boroughs (300 m tolerance).
+- Borough outlines on both layers. Subway orientation verified: the 7 runs east into Queens, nothing goes to NJ.
+
+**Known gaps (these become the tasks below):**
+- Heights barely show. `HEIGHT_SCALE` is 0.5, there's no vertical exaggeration, and the framing is too wide.
+- The subway is drawn as thin 1px lines and needs ribbons.
+- The layer gap is too subtle.
+- No labels, landmarks or section-slab text.
+- Pinch zoom zooms the whole page instead of the map.
+- Only Manhattan has buildings.
+- Mobile screenshots aren't possible through claude-in-chrome, so use Playwright.
+- HeroCopy and Nav polish, the left fade, reduced motion, the off-screen pause, the poster fallback and the perf overlay are incomplete.
+
+**Decisions already made (don't reopen):**
+- The camera looks from the south toward the north, with FiDi in front.
+- The default framing is the **tight core**: 59th St down through FiDi, plus Downtown Brooklyn. The whole island is available by zooming out.
+- Slabs stay teal (`#2E6E5E`, hover `#3B8F79`). Section accent colors appear only in label bullets and panels.
+- Real data only. No procedural "fabric" blocks, ever.
+- Labels use drei `<Text>` (troika) with a self-hosted JetBrains Mono `.ttf`. **Never drei `<Html>`**, which crashes on React 19.
+
+---
+
+## 2. Shared contracts (frozen; changed only by Lane I)
+
+### 2.1 `packages/city/src/constants.ts`
+```ts
+export const COLORS = {
+  bg: "#050607",
+  planeL2: "rgba(12,14,16,0.42)", gridL2: 0.035, gridL1: 0.045,
+  boroughFill: 0.045, boroughLine: 0.22, boroughLineL1: 0.12, njLine: 0.08,
+  top: "#3A3F47", topTall: "#4A505A", sideA: "#22262B", sideB: "#1A1D21",
+  landmarkTop: "#4A505A", edge: 0.08,
+  slab: "#2E6E5E", slabHover: "#3B8F79", marker: "#4FD1B5",
+  entrance: "#E8A33D", ink: "#EDEDED", ink2: "#7C828C",
+} as const
+export const CAMERA = { pitchDeg: -34, yawDeg: -32, parallaxYawDeg: 14, parallaxPitchDeg: 6, lerp: 0.05 } as const
+export const LAYERS = { gapDefault: 160 /* final value set at Gate 1 */, gapMin: 0, gapMax: 600 } as const
+export const VERTICAL = { scaleDefault: 4.0, min: 1, max: 8 } as const
+export const ZOOM = { maxOverCore: 6, marginPct: 0.10 } as const
+export const CORE_BOUNDS_LATLON = { north: 40.7681 /* 59th St */, south: 40.700, west: -74.020, east: -73.975 /* + Downtown Brooklyn */, bkEast: -73.975, bkSouth: 40.686 } as const
+export const INTRO = { planesMs: 600, linesMs: 1800, separateMs: 1600, entrancesMs: 800, riseMs: 1800, labelsMs: 700 } as const
+```
+
+### 2.2 `packages/city/src/types.ts` (additions)
+```ts
+export type SectionId = "about" | "projects" | "experience" | "travel" | "interests" | "sayhi"
+export interface SectionDef { id: SectionId; label: string; place: string; lat: number; lon: number; accent: string; letter: string }
+export interface LandmarkDef { id: string; name: string; lat: number; lon: number; heightM: number; tier: 1 | 2; model?: "esb" | "chrysler" | "owtc" | "432park" | "vanderbilt" | "flatiron" }
+export interface CityApi {               // exposed by <City> via ref, used by page and interaction lanes
+  flyTo(id: SectionId | "home", opts?: { instant?: boolean }): Promise<void>
+  setFocus(id: SectionId | null): void
+  resetView(): void
+  onHover?(id: SectionId | null): void
+}
+```
+
+### 2.3 `<City>` props (owned by Lane A, consumed by everyone)
+```ts
+<City
+  ref={cityApiRef}
+  data={{ city: "/data/city2.bin", subway: "/data/subway.json", boroughs: "/data/boroughs.json", landmarks: LANDMARKS }}
+  sections={SECTIONS}
+  layerGap={LAYERS.gapDefault}
+  verticalScale={VERTICAL.scaleDefault}
+  reducedMotion={rm}
+  paused={!onScreen}
+  onFocus={(id) => ...}
+  onReady={() => ...}               // fired after the first frame with data; the loading screen listens
+  onProgress={(0..1) => ...}        // data-loading progress for the countdown loader
+/>
+```
+
+### 2.4 Data formats (owned by Lane D)
+- `city2.bin`, CTY2: header `"CTY2"`, u32 count, u8 fieldsPerRecord, 3 padding bytes, then count × N float32 values.
+  - Current fields: `cx, cz, w, d, angle, hM, delay`. **Height is stored in metres; scaling happens in the shader** (`verticalScale`).
+  - Adding `boroughCode` (field 8) is allowed through Lane I.
+- `subway.json`: `{ routes: [{ id, color, polylines: [[x,z][]] }], stations: [{ id, name, x, z, routes: string[] }] }`
+- `boroughs.json`: `{ boroughs: [{ code, name, rings: [[x,z][]] }], nj?: rings }`
+- New in Phase 2: `corridors.json` (Lane C) for bundling, `landmarks.json` (Lane B, generated from LANDMARKS plus the matched building ids).
+
+### 2.5 Landmark list (verify against Wikipedia, and record the source in a code comment)
+| id | name | lat | lon | height m | tier | model |
+|---|---|---|---|---|---|---|
+| owtc | One World Trade Center | 40.7127 | −74.0134 | 541 | 1 | owtc |
+| esb | Empire State Building | 40.7484 | −73.9857 | 443 | 1 | esb |
+| chrysler | Chrysler Building | 40.7516 | −73.9755 | 319 | 1 | chrysler |
+| vanderbilt | One Vanderbilt | 40.7531 | −73.9787 | 427 | 1 | vanderbilt |
+| 432park | 432 Park Avenue | 40.7616 | −73.9719 | 426 | 1 | 432park |
+| jpmc | 270 Park Avenue (JPMorgan Chase) | 40.7557 | −73.9752 | 423 | 1 | – |
+| 30hy | 30 Hudson Yards | 40.7536 | −74.0019 | 387 | 2 | – |
+| 30rock | 30 Rockefeller Plaza | 40.7587 | −73.9787 | 259 | 2 | – |
+| flatiron | Flatiron Building | 40.7411 | −73.9897 | 87 | 2 | flatiron |
+| woolworth | Woolworth Building | 40.7124 | −74.0083 | 241 | 2 | – |
+| tsq | Times Square | 40.7580 | −73.9855 | – | 1 | – (marker only) |
+
+Tier 1 is labeled at the default zoom. Tier 2 is labeled only when zoomed in.
+
+### 2.6 Sections (anchor points for the slabs)
+| id | label | place | lat | lon | letter | accent |
+|---|---|---|---|---|---|---|
+| about | About | Times Square | 40.7580 | −73.9855 | A | #FCCC0A |
+| projects | Projects | Downtown Brooklyn | 40.6925 | −73.9875 | P | #00933C |
+| experience | Experience | The Bronx | 40.8270 | −73.9230 | E | #0039A6 |
+| travel | Travel | Queens · LIC | 40.7447 | −73.9485 | T | #FF6319 |
+| interests | Interests | Staten Island Ferry | 40.7013 | −74.0132 | I | #EE352E |
+| sayhi | Say hi | Last stop | (end of the 7 at Flushing–Main St) | – | S | #808183 |
+
+Note: Interests is anchored at the Whitehall ferry terminal and Travel at Long Island City, so both stay inside the core view. Lane E may propose better in-view anchors at Gate 2.
+
+---
+
+## 3. Lanes, ownership and tasks
+
+Lanes can run in parallel unless a "depends on" says otherwise.
+
+### Lane A: scene core (camera, framing, zoom, layers, lifecycle)
+**Owns:** `packages/city/src/City.tsx`, `scene/CameraRig.tsx`, `scene/GridPlane.tsx`, `scene/Boroughs.tsx`, `src/controls/*`, `src/hooks/*`.
+
+**A1. Framing to the tight core** (no dependencies)
+- Fit `CORE_BOUNDS_LATLON` (Manhattan core plus Downtown Brooklyn), projected with the layer gap included, with 10% margin.
+- Place the city in the right two-thirds of the viewport: shift the target so the hero copy on the left (0–480px) never overlaps the island's main mass.
+- Recompute on resize. On mobile (<768px), fit the core into the full width and leave the top 45% of the screen for the copy.
+- Acceptance: Midtown and FiDi towers fill the right side at 1440×900, and nothing is cropped at 390×844.
+
+**A2. Vertical scale plus a tuning panel**
+- `verticalScale` prop and uniform (the shader multiplies metres by verticalScale × units-per-metre).
+- A `?tune` Leva panel for: verticalScale, layerGap, pitch, yaw, colors, and grid alphas. Dev only; tree-shaken out of production.
+- Acceptance: screenshots at verticalScale 2, 4 and 6 for Dhruv to pick from (Gate 1 question).
+
+**A3. Layer gap**
+- Make the gap configurable. Planes and grids are sized from the data bounds plus 15% and clipped or faded beyond that.
+- Produce three options (subtle, mock-like, dramatic) for Gate 1.
+- The L1 plane gets the borough outlines at 12%. No New Jersey on L1.
+
+**A4. Map zoom and pan** (doesn't hijack page scroll)
+- Pinch or ctrl/⌘+wheel over the canvas: `preventDefault`, then zoom the orthographic camera **toward the cursor**. Clamp between "whole island" and 6× the core view.
+- A plain wheel scrolls the page.
+- Drag pans only when zoomed in, clamped to the city bounds.
+- Double-click zooms in 2× toward the point. Esc or a "Reset view" chip (bottom-right, mono 12px) returns to the default view.
+- Touch: two-finger pinch zooms; one finger scrolls the page (`touch-action: pan-y` on the canvas).
+- All camera moves are eased (critically damped). Under reduced motion they're instant.
+- Exposes `CityApi.resetView`.
+
+**A5. Lifecycle**
+- `paused` prop: switch the frameloop to "never" or "always". The page uses IntersectionObserver.
+- Reduced motion: no intro, no drift and no parallax. The camera cuts instantly and uRise is 1 immediately.
+- `onReady` and `onProgress` callbacks.
+- A `?perf` overlay: draw calls, triangles, FPS (r3f-perf, dev and `?perf` only).
+
+**A6. Fly-to camera** (depends on A4)
+- `CityApi.flyTo(id)`: arc to the section anchor in about 1.2s, zooming to about 1.75× the core view, with a slight pitch change (−34° → −30°) for drama. It returns a promise.
+- `flyTo("home")` returns to the default view.
+- Must not fight user input: any drag or pinch cancels the animation.
+
+### Lane B: buildings and landmarks
+**Owns:** `scene/Buildings.tsx`, `scene/shaders/*`, `scene/Landmarks.tsx`, `scene/landmarks/*` (models), `src/data/landmarks.ts`.
+
+**B1. Height diagnosis and fix** (do first; blocks Gate 1)
+- Print stats: count, min/median/p90/max height in metres, and the height of the building matched to each landmark's lat/lon (the nearest building whose footprint contains the point, or else the nearest center within 60 m).
+- Expected: ESB about 443, One WTC about 541, 432 Park about 426. If they're about 0 or missing, ask Lane D to fix the parsing (handoff).
+- Confirm `uRise` reaches 1.0 and holds there.
+- The shader uses `hM × verticalScale`. Remove `HEIGHT_SCALE` from the data (it's a Lane D handoff).
+- Acceptance: tall towers clearly read as towers at the core framing.
+
+**B2. Look tuning**
+- Tops: lerp `top` → `topTall` by height, with p90 and above at `topTall`. Sides stay `sideA`/`sideB`, keyed off each face's normal after the instance rotation.
+- Add a very faint vertical darkening at the base of each building (the last 15% of height, −8%). It gives a contact-shadow feel without full ambient occlusion yet.
+- Acceptance: every block shows three distinct values at the core framing, and the palette matches the mock.
+
+**B3. Edges**
+- Thin edges for the tallest 2,000 buildings and the landmarks only, using a second InstancedMesh with a wireframe box shader (or barycentric edges in the main shader if it's cheaper). Color white at 8%.
+- 1–2 extra draw calls at most.
+- Acceptance: the towers get crisp outlines without the noisy look across the whole city.
+
+**B4. Landmark markers and labels**
+- Teal marker (`#4FD1B5`, a 6px square billboard) on top of each landmark's matched building.
+- drei `<Text>`, JetBrains Mono `.ttf` from `/fonts/`, 11–12px equivalent at the default zoom. Labels are offset up and to the right and kept upright by billboarding.
+- Tier 1 is visible at the core view; tier 2 when zoom > 1.6×.
+- Collision avoidance: hide lower-priority labels that overlap, using a screen-space check each frame with refs only.
+- The "Times Square" marker doubles as the "You are here" pulse (a red `#EE352E` ring, 2s loop, off under reduced motion).
+
+**B5. Iconic models** (Phase 2; depends on B1)
+- Hide each matched box with an instance attribute `aHidden = 1` and replace it with a hand-built low-poly model, using the same three-tone shader:
+  - **esb:** stacked setbacks (5 tiers) plus the mast and antenna
+  - **chrysler:** 7 tiers plus a terraced crown, drawn as stepped rings (simple, no arches)
+  - **owtc:** a tapered square-to-octagon prism (8 triangles per side) plus the spire
+  - **432park:** a slender square tower with a slight grid of horizontal bands in the shader
+  - **vanderbilt:** a tapering prism with 4 setbacks plus the crown
+  - **flatiron:** a triangular prism
+- Heights come from §2.5 × verticalScale. Each model is under about 300 triangles, merged into one geometry (1 draw call total).
+- Acceptance: close-up screenshots, side by side with reference photos, where each one is recognizable in silhouette.
+
+### Lane C: subway
+**Owns:** `scene/SubwayLines.tsx`, `scene/Entrances.tsx`, `scene/Trains.tsx`, `scripts/data/build-subway.mjs`, `scripts/data/build-corridors.mjs`.
+
+**C1. Ribbons, one mesh**
+- Build a single BufferGeometry of quads for all routes. The width is computed in the vertex shader from the screen-space width (3.5px at the default zoom, scaled with √zoom so lines don't get fat), with rounded joins (miter limit, then round caps).
+- Vertex colors come from `routes.txt`. One draw call.
+- Acceptance: lines are clearly visible in MTA colors at the core view and crisp at 6× zoom.
+
+**C2. Bundling**
+- `build-corridors.mjs`: detect where routes share a corridor (polylines within 30 m for more than 300 m).
+- Assign each route a lane index within its corridor, ordered by a stable route order (1 2 3 | 4 5 6 | 7 | A C E | B D F M | G | J Z | L | N Q R W | S).
+- Offset each route by `laneIndex × (ribbonWidth + gap)` perpendicular to the corridor, with a 1px dark gap (`#141516`) between lanes, like `docs/reference/dark-subway-map.png`.
+- Output `corridors.json` (or bake the offsets into `subway.json`). One mesh still.
+- Acceptance: on Lexington, the 4/5/6 read as three parallel green lines, and the 1/2/3 and the A/C/E likewise.
+
+**C3. Stations**
+- White dots with a black outline (instanced billboards) at stations on L1. Show the major interchanges at the default zoom (Times Sq, Grand Central, Union Sq, Fulton, Atlantic Av, 59 St–Columbus Circle, 34 St–Herald Sq, Jay St, Court Sq, Jackson Hts), and all stations when zoomed > 2×.
+- Station names in mono on hover only.
+
+**C4. Entrances**
+- One merged dashed lineSegments, amber `#E8A33D` at 75% opacity, rising from each station on L1 to L2.
+- The dash pattern scales with zoom.
+- Small amber caps (6×4px) at the L2 end.
+- During the intro they "drop" (draw downward over 800ms).
+
+**C5. Trains**
+- Instanced white 4×4px squares moving along each route polyline at a speed scaled to look real (not literal), two trains per route, ping-ponging.
+- Hidden under reduced motion.
+- One draw call.
+
+### Lane D: data pipeline
+**Owns:** `scripts/data/fetch.mjs`, `build-city.mjs`, `build-boroughs.mjs`, `check-orientation.mjs`, `scripts/data/stats.mjs`, `apps/web/public/data/*`.
+
+**D1. Clean heights**
+- Store height in metres (drop `HEIGHT_SCALE`).
+- Validate the parsing of the `height_roof` field.
+- Drop buildings with missing or zero height, and report the count.
+- Add `stats.mjs` printing the distribution and landmark matches (shared with B1).
+
+**D2. More boroughs**
+- Extend `fetch.mjs` to all 5 boroughs, verifying the dataset fields again. Paginate the Socrata API; don't rely on one big request.
+- Level-of-detail rules:
+  - **Full detail:** Manhattan, and Downtown Brooklyn (bounding box about 40.680–40.705 N, −74.000 to −73.970 W).
+  - **Simplified:** Long Island City, Williamsburg, Greenpoint and the South Bronx waterfront. Keep buildings ≥ 15 m.
+  - **Sparse:** the rest of Brooklyn, Queens and the Bronx. Keep only buildings ≥ 30 m. Staten Island: ≥ 20 m near the ferry terminal only.
+- Add a `boroughCode` field.
+- Budget: **city2.bin under 3 MB gzipped**. Report raw and gzip sizes. If it's over, tighten the thresholds.
+- Re-run `check-orientation.mjs`. Add a check that every building falls inside its borough polygon.
+
+**D3. Water and coastline**
+- Create `water.json` from the borough polygons, the inverse of the land, clipped to the core bounds plus 20%. Lane A can then draw a darker water tone (`#030405`) on L2 if Gate 1 wants it.
+
+**D4. Poster render pipeline** (Phase 3)
+- A script that renders the final scene at 1440×900 and 1080×1350 through Playwright, saving `public/city-poster.webp` and `public/og.png` (with the name). Runs manually and is committed.
+
+### Lane E: interaction, slabs and panels
+**Owns:** `scene/SectionSlabs.tsx`, `scene/Labels.tsx` (shared label utilities; Lane B uses them through imports only), `apps/web/src/components/hero/SectionPanel.tsx`, `apps/web/src/lib/sections.ts`, `apps/web/src/hooks/useFocus.ts`.
+
+**E1. Slabs** (depends on A1)
+- Six teal slabs (§2.6), each sized about 3×2 city blocks (roughly 240×160 m) and 14 m tall × verticalScale.
+- Hover: lift 14 units and switch to the hover color, eased at 0.18 per frame. The cursor becomes a pointer.
+- Labels (drei `<Text>`): line 1 is the section name (mono, 13px, `#F2F2F2`, 700) with a small colored square in the section's accent; line 2 is the place name (mono, 10px, 60% white).
+- Rendered above the buildings, never hidden behind towers. Use `depthTest: false` for the labels only.
+
+**E2. Focus state and URL** (depends on A6)
+- `focus: SectionId | null`, synced with the URL hash (`/#projects`). The back button works.
+- Nav bullets (A P E T I S) and hash links call `cityApi.flyTo(id)` and set the focus.
+- Mobile: tapping a slab or a nav bullet scrolls to the HTML section instead (no fly-to). The panel opens full-screen only if the user taps "Open on map".
+
+**E3. Section panel** (depends on E2; needs Lane F's section components)
+- A left panel, 440px on desktop and full-width on mobile, sliding in from the left over 300ms, 150ms after the fly-to starts.
+- It renders the **same** section component that Lane F uses for the HTML version, with props `variant="panel"`.
+- "Back to the map" calls `flyTo("home")` and closes the panel. Esc closes it too. Focus is trapped inside the panel while it's open, and focus returns to the trigger on close.
+- Research first with the details MCP: `/inspo section panel slide-in over a 3D scene` (Belgrade Arbor and The Creative Website Manual are already saved).
+
+**E4. Station-to-project link** (Phase 3, depends on the ADDING-A-PROJECT spec)
+- Projects appear as stations along category lines in Brooklyn (docs/HERO-NYC.md, "Projects: built to keep growing"), with procedural branch lines from fixed origins in Downtown Brooklyn.
+- Hovering a station shows the project name. Clicking it opens the Projects panel scrolled to that project.
+- Acceptance: test with 30 fake projects, check that labels don't collide when nothing is hovered, then remove the fakes.
+
+### Lane F: page and UI (outside the canvas)
+**Owns:** `apps/web/src/app/page.tsx`, `layout.tsx`, `globals.css`, `components/Nav.tsx`, `components/hero/HeroCopy.tsx`, `components/hero/CityHero.tsx` (the mount only; it calls the Lane A API), `components/LoadingScreen.tsx`, `components/sections/*`, `packages/ui/*`.
+
+Use the details MCP plus the `/inspo` command before each UI piece. The frontend-design plugin is allowed, but DESIGN.md and RULES.md take precedence.
+
+**F1. Hero composition**
+- The canvas fills the first viewport. HeroCopy sits at absolute left 80px, top about 30%: the UNDER CONSTRUCTION badge, name (100px, 700, −0.045em), roles, intro and the small line.
+- A left fade: `linear-gradient(to right, #050607 20%, transparent)` over 40vw, `pointer-events: none`.
+- Nav: the signage band with a thin white rule, and the A P E T I S bullets wired to the focus hash.
+- Mobile: the copy stacks over the top 45%, and the city sits underneath.
+
+**F2. Loading screen**
+- A segmented 7-segment counter (the Ford M-Sport Raptor reference) driven by `onProgress`, from 00% to 100%. Then it fades out over 400ms when `onReady` fires.
+- Skipped when the data is cached (sessionStorage flag) and under reduced motion (show a static "Loading" label instead).
+
+**F3. Fallbacks**
+- No WebGL2 or Save-Data: show `<img src="/city-poster.webp">` with the same overlay copy. Poster from D4; use a temporary placeholder until then.
+- `<noscript>`: the poster plus all the sections as HTML.
+
+**F4. HTML sections below the hero**
+- About, Projects, Experience, Travel, Interests and Say hi, each rendered from `content/*.ts`, each with `variant="page" | "panel"`.
+- Follow docs/CONTENT.md exactly, and show a `[PLACEHOLDER]` wherever content is missing. Never invent content.
+- Research first: `/inspo` for project cards (Roboto Studio), experience rows, and the Say hi footer (Telkom-OT).
+
+**F5. Mobile pass**
+- The whole site at 390×844: tap targets ≥ 44px, no horizontal scroll, and the city simplified (Lane A provides a `lowPower` flag: lower DPR, no edges, no trains).
+
+### Lane G: the About globe
+**Owns:** `packages/globe/*`, `apps/web/public/data/landmask.json`, `scripts/data/build-landmask.py`.
+
+**G1. Package scaffold:** same setup as `@dhruv/city`.
+
+**G2. Land points:** a 1.25° land grid from `global-land-mask` gives about 15k points. Draw them as one points cloud on a sphere, with size and alpha scaled by facing.
+
+**G3. Route:** the 10 cities in order:
+1. Ahmedabad
+2. Toronto
+3. Mumbai
+4. Bangalore
+5. San Jose
+6. Charlotte
+7. Orlando
+8. St. Louis
+9. Austin
+10. Dallas (now)
+
+Draw each leg as a great-circle arc, lifted off the surface in proportion to its length, revealed with a dash offset. Color `#FF6319`.
+
+**G4. Camera:** auto-follow each leg, pulling back for long flights and zooming in for short ones, then settling on the USA (about 2.5×). Users can drag (with inertia), wheel or pinch to zoom (clamped 0.9–7×), double-click to zoom, and click a city to fly to it. Buttons: World, USA, India, +, −. Dallas gets a pulsing red "now" ring.
+
+**G5. Labels:** the hovered city plus "Dallas · now" by default. All cities appear when zoomed > 2.4×.
+
+Behavioral reference: the `_drawGlobe` function in `docs/reference/canvas-designs/Metro3D.dc.html`.
+
+Acceptance: 60fps, one or two draw calls, and it works under reduced motion (static, no autoplay).
+
+### Lane H: content (human-gated; an agent drafts, Dhruv approves)
+**Owns:** `apps/web/src/content/*`, `docs/CONTENT.md`.
+
+- **H1.** Draft the "short version" and the city chapter lines as clearly marked `[DRAFT]` suggestions. Ask Dhruv; never publish a draft.
+- **H2.** Set `category` and `date` on every project (ask Dhruv if unsure).
+- **H3.** Keep CONTENT.md's ✅/❓ status accurate.
+
+### Lane I: integration and QA
+**Owns:** `tests/visual/*`, `playwright.config.ts`, `docs/screens/*`, `docs/handoffs/*`, merges, all the frozen shared files (§0.1).
+
+**I1. Screenshot harness** (do this FIRST; everyone depends on it)
+- `npm run shots -- --task <id>` starts the dev server, opens `/` with Playwright at 1440×900 and 390×844, and captures at 0.5s, 2s and 5s, plus `?tune` presets.
+- It also captures `docs/reference/preview.html`, served without redirects (`npx serve docs/reference -l 4748`). The output is a side-by-side grid PNG in `docs/screens/<task>/grid.png`.
+
+**I2. Budgets in CI:** a script that fails if city2.bin is over 3 MB gzipped, the JS for `/` is over 350 KB gzipped (excluding three.js chunks loaded lazily), or `check-orientation` fails.
+
+**I3. Accessibility:** keyboard walkthrough (Tab through nav, Enter flies to a section, Esc returns), focus outlines, contrast checks on the hero copy, `prefers-reduced-motion` behavior, and screen-reader names on the canvas and slabs (an `aria-label` on the canvas, plus the HTML sections as the real content).
+
+**I4. Lighthouse (mobile):** Performance ≥ 85, Accessibility ≥ 95, Best Practices ≥ 95, SEO ≥ 95. Record the scores at each gate.
+
+**I5. Gate packets** (§0.4).
+
+### Lane J: launch (after Gate 3)
+- **J1.** Vercel project (root `apps/web`), the domain, and Vercel Analytics.
+- **J2.** OG image and favicon (an A bullet), plus metadata.
+- **J3.** Delete the legacy v0.2 code (`packages/skyline` and the old sections) in one PR.
+- **J4.** Final Lighthouse run and `npm run check`, then tag `v1.0`.
+
+---
+
+## 4. Phases and the dependency graph
+
+```
+PHASE 1: "looks like the mock"      (parallel)
+  I1 harness ─┐
+  D1 heights ─┼─> B1 height fix ─> B2 look ─────────┐
+  A1 framing ─┤                                     │
+  A2 vscale ──┤                                     ├─> GATE 1
+  A3 gap ─────┤                                     │
+  C1 ribbons ─┴─> C2 bundling ──────────────────────┘
+  A4 zoom/pan (parallel; must be merged before Gate 1)
+  F1 hero comp (parallel)
+  G1–G2 globe scaffold (parallel, not gated)
+
+PHASE 2: "feels alive"              (after Gate 1)
+  B3 edges · B4 labels · B5 iconic models
+  C3 stations · C4 entrances · C5 trains
+  A5 lifecycle · A6 fly-to ─> E1 slabs ─> E2 focus/URL
+  D2 more boroughs ─> (Lane B/C re-verify)
+  F2 loading screen · F3 fallbacks (placeholder poster)
+  Intro choreography (Lane A owns the timeline; B/C/E expose hooks): planes → lines → separate → entrances → rise → labels, per INTRO in constants
+                                       ─> GATE 2
+
+PHASE 3: "it's a website"           (after Gate 2)
+  E3 panel · E4 project stations
+  F4 sections · F5 mobile
+  G3–G5 globe finished, mounted in the About panel and section
+  H1–H3 content
+  D4 poster + OG
+  I2–I4 budgets, a11y, Lighthouse
+                                       ─> GATE 3
+
+PHASE 4: launch (Lane J)             ─> GATE 4
+```
+
+**Suggested agent allocation (up to 6 agents at once):**
+- **Phase 1:** I, D, A, B, C, F (G optional)
+- **Phase 2:** A, B, C, E, D, F
+- **Phase 3:** E, F, G, H (with Dhruv), I, D
+
+---
+
+## 5. Gate 1 decision packet (questions for Dhruv)
+1. verticalScale: 2, 4 or 6 (screenshots)?
+2. Layer gap: subtle, mock-like or dramatic (screenshots)?
+3. Water: a darker tone on L2, or keep the same plane color?
+4. Default framing OK (59th St → FiDi + Downtown Brooklyn)?
+
+## 6. Gate 2 decision packet
+1. Iconic models: recognizable? Which ones need another pass?
+2. Intro length (about 3.5s): too long or too short?
+3. Section anchors: keep Interests at the Whitehall ferry terminal and Travel at LIC, or move them?
+4. Trains: keep or remove?
+
+## 7. Risks and how to handle them
+| Risk | Mitigation |
+|---|---|
+| Data gets too big with more boroughs | LOD thresholds in D2; hard CI budget (I2) |
+| Labels collide or clutter the view | Tiering plus a screen-space collision check (B4); labels only on tier 1 at default zoom |
+| Agents edit the same file | Strict ownership (§3); handoff files; Lane I merges |
+| Drift from the mock look | Screenshot grid against preview.html at every task; Gate 1 is about looks only |
+| React 19 + drei `<Html>` crash | Never use `<Html>`; use `<Text>` or a refs-based HTML overlay |
+| Mobile performance | `lowPower` flag (lower DPR, no edges/trains/labels beyond tier 1); poster fallback |
+| Mirroring or orientation regressions | `check-orientation.mjs` fails the build |
+| Invented content | Lane H drafts are marked `[DRAFT]` and need Dhruv's approval; RULES.md |
+
+## 8. Orchestrator kickoff (paste this to the orchestrator)
+> Read CLAUDE.md, RULES.md, docs/HERO-NYC.md, DESIGN.md and docs/CITY-BUILD.md. Delete agenttalk.md (superseded). Through Lane I, create `packages/city/src/constants.ts` and the type additions from §2 first, and commit them to main. Then start Phase 1 with these agents, each in its own worktree and branch, following §0: Lane I (I1 first), Lane D (D1), Lane A (A1–A4), Lane B (B1–B2), Lane C (C1–C2), Lane F (F1). Each agent reports with screenshots from the harness. Lane I merges in the §0.3 order and posts the Gate 1 packet. Stop at Gate 1 and wait for Dhruv.

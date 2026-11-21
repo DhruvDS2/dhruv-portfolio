@@ -39,9 +39,19 @@ function useViewZoomed() {
   return zoomed
 }
 
+function useGapOverride() {
+  const [gap, setGap] = useState<number | undefined>(undefined)
+  useEffect(() => {
+    const g = Number(new URLSearchParams(window.location.search).get("gap"))
+    if (g > 0) setGap(g)
+  }, [])
+  return gap
+}
+
 export function CityHero() {
   const rm = useReducedMotion()
   const zoomed = useViewZoomed()
+  const gap = useGapOverride()
   return (
     <div style={{ width: "100vw", height: "100vh", position: "relative", overflow: "hidden" }}>
       <City
@@ -52,6 +62,7 @@ export function CityHero() {
         }}
         sections={SECTIONS}
         reducedMotion={rm}
+        layerGap={gap}
       />
       {zoomed && (
         <button
