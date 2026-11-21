@@ -1,20 +1,323 @@
 #!/usr/bin/env node
 /**
- * shots.mjs — Playwright screenshots, used for the mobile (390×844) captures that
- * claude-in-chrome can't produce (its window won't resize below ~1500px).
+ * shots.mjs — the Lane I screenshot harness (CITY-BUILD.md §3, task I1).
  *
- * Usage: node scripts/shots.mjs <url> <WxH> <outPath> [waitMs]
- * Example: node scripts/shots.mjs http://localhost:3000 390x844 /tmp/mobile.png 7000
+ *   npm run shots -- --task <id> [options]
+ *
+ * What it does:
+ *   1. Starts `next dev` for THIS checkout (works inside any git worktree) on a free
+ *      port (or --port N), warms the route, then opens "/" with Playwright.
+ *   2. Captures 1440×900 and 390×844 at t = 0.5s, 2s and 5s after navigation.
+ *   3. Captures docs/reference/preview.html (served by a tiny built-in static server,
+ *      no redirects, no `npx serve` needed) at the same sizes and times.
+ *   4. Optional --variants (e.g. "vs=2|vs=4|vs=6") → extra 1440×900 captures at t=5s
+ *      of "/?<variant>", plus variants.png.
+ *   5. Writes docs/screens/<id>/grid.png: app vs preview.html vs groma-reference.png.
+ *   6. Writes docs/screens/<id>/perf.json: draw calls / triangles per frame (counted by
+ *      wrapping the WebGL draw calls — works with or without the ?perf overlay), FPS
+ *      over 2s, the GPU string, and city.bin raw + gzip size.
+ *
+ * Options:
+ *   --task <id>          output folder name under docs/screens/ (required)
+ *   --port <n>           dev-server port (default: first free port from 3100)
+ *   --url <url>          use an already-running server instead of starting one
+ *   --params "a=1&b=2"   query string added to every app capture (e.g. "gap=550")
+ *   --variants "a|b|c"   extra desktop captures at t=5s, one per query string
+ *   --times 0.5,2,5      capture times in seconds
+ *   --no-preview         skip preview.html
+ *   --mobile-only / --desktop-only
+ *
+ * Rendering uses Chromium's new headless mode with ANGLE/Metal, so it runs on the real
+ * GPU (FPS numbers mean something). Falls back to the SwiftShader headless shell.
  */
 import { chromium } from "playwright"
+import { spawn } from "node:child_process"
+import { createServer } from "node:http"
+import net from "node:net"
+import { mkdir, readFile, writeFile, stat } from "node:fs/promises"
+import { existsSync } from "node:fs"
+import { gzipSync } from "node:zlib"
+import path from "node:path"
 
-const [, , url = "http://localhost:3000", size = "390x844", out = "/tmp/shot.png", waitMs = "7000"] = process.argv
-const [w, h] = size.split("x").map(Number)
+const ROOT = new URL("../", import.meta.url).pathname
+const argv = process.argv.slice(2)
+const flag = (name) => argv.includes(`--${name}`)
+const opt = (name, def) => {
+  const i = argv.indexOf(`--${name}`)
+  return i >= 0 && argv[i + 1] && !argv[i + 1].startsWith("--") ? argv[i + 1] : def
+}
 
-const browser = await chromium.launch()
-const page = await browser.newPage({ viewport: { width: w, height: h }, deviceScaleFactor: 2 })
-await page.goto(url, { waitUntil: "networkidle" })
-await page.waitForTimeout(Number(waitMs))
-await page.screenshot({ path: out })
-await browser.close()
-console.log(`saved ${out} (${w}x${h}) from ${url}`)
+const task = opt("task")
+if (!task) {
+  console.error("usage: npm run shots -- --task <id> [--port N] [--url URL] [--params q] [--variants 'a|b'] [--times 0.5,2,5]")
+  process.exit(1)
+}
+const OUT = path.join(ROOT, "docs/screens", task)
+const TIMES = opt("times", "0.5,2,5").split(",").map(Number)
+const PARAMS = opt("params", "")
+const VARIANTS = opt("variants", "") ? opt("variants").split("|") : []
+const VIEWPORTS = [
+  { name: "desktop", width: 1440, height: 900, dsf: 1 },
+  { name: "mobile", width: 390, height: 844, dsf: 2 },
+].filter(v => !(flag("mobile-only") && v.name === "desktop") && !(flag("desktop-only") && v.name === "mobile"))
+
+const log = (...a) => console.log("[shots]", ...a)
+
+// ── helpers ────────────────────────────────────────────────────────────────
+function portFree(port) {
+  return new Promise(res => {
+    const s = net.createServer().once("error", () => res(false)).once("listening", () => s.close(() => res(true)))
+    s.listen(port, "127.0.0.1")
+  })
+}
+async function freePort(start) {
+  for (let p = start; p < start + 200; p++) if (await portFree(p)) return p
+  throw new Error("no free port")
+}
+async function waitHttp(url, timeoutMs, cancel = { done: false }) {
+  const t0 = Date.now()
+  while (!cancel.done && Date.now() - t0 < timeoutMs) {
+    try { const r = await fetch(url); if (r.ok) return } catch {}
+    await new Promise(r => setTimeout(r, 500))
+  }
+  if (!cancel.done) throw new Error(`timed out waiting for ${url}`)
+}
+const withQuery = (base, q) => (q ? `${base}${base.includes("?") ? "&" : "?"}${q}` : base)
+
+// Static server for docs/reference (preview.html, reference PNGs). No redirects.
+const TYPES = { ".html": "text/html", ".png": "image/png", ".js": "text/javascript", ".json": "application/json", ".css": "text/css" }
+async function startStatic(dir) {
+  const port = await freePort(4748)
+  const server = createServer(async (req, res) => {
+    const rel = decodeURIComponent((req.url || "/").split("?")[0]).replace(/^\/+/, "") || "preview.html"
+    const file = path.join(dir, rel)
+    if (!file.startsWith(dir) || !existsSync(file)) { res.writeHead(404); res.end(); return }
+    res.writeHead(200, { "content-type": TYPES[path.extname(file)] || "application/octet-stream" })
+    res.end(await readFile(file))
+  })
+  await new Promise(r => server.listen(port, "127.0.0.1", r))
+  return { server, url: `http://127.0.0.1:${port}` }
+}
+
+// Counts WebGL draw calls and triangles per animation frame, plus FPS.
+const PERF_INIT = () => {
+  const st = { calls: 0, tris: 0, frames: [], t: [] }
+  window.__shotsPerf = st
+  const wrap = (proto) => {
+    if (!proto) return
+    const tri = (mode, count, inst) => (mode === 4 ? (count / 3) * (inst || 1) : 0)
+    const w = (name, fn) => {
+      const orig = proto[name]
+      if (!orig) return
+      proto[name] = function (...a) { st.calls++; st.tris += fn(a); return orig.apply(this, a) }
+    }
+    w("drawArrays", a => tri(a[0], a[2]))
+    w("drawElements", a => tri(a[0], a[1]))
+    w("drawArraysInstanced", a => tri(a[0], a[2], a[3]))
+    w("drawElementsInstanced", a => tri(a[0], a[1], a[4]))
+  }
+  wrap(window.WebGL2RenderingContext && WebGL2RenderingContext.prototype)
+  wrap(window.WebGLRenderingContext && WebGLRenderingContext.prototype)
+  const loop = (now) => {
+    st.frames.push({ calls: st.calls, tris: st.tris }); st.t.push(now)
+    if (st.frames.length > 600) { st.frames.shift(); st.t.shift() }
+    st.calls = 0; st.tris = 0
+    requestAnimationFrame(loop)
+  }
+  requestAnimationFrame(loop)
+}
+
+async function launch() {
+  try {
+    const b = await chromium.launch({ channel: "chromium", args: ["--use-angle=metal", "--ignore-gpu-blocklist", "--enable-gpu"] })
+    return { browser: b, mode: "chromium new-headless (ANGLE/Metal GPU)" }
+  } catch (e) {
+    log("GPU headless unavailable, falling back to SwiftShader:", e.message.split("\n")[0])
+    return { browser: await chromium.launch(), mode: "headless shell (SwiftShader, FPS not representative)" }
+  }
+}
+
+async function capture(browser, url, vp, times, prefix) {
+  const ctx = await browser.newContext({ viewport: { width: vp.width, height: vp.height }, deviceScaleFactor: vp.dsf })
+  await ctx.addInitScript(PERF_INIT)
+  const page = await ctx.newPage()
+  const errors = []
+  page.on("pageerror", e => errors.push(String(e.message || e)))
+  page.on("console", m => { if (m.type() === "error") errors.push(m.text()) })
+  const t0 = Date.now()
+  await page.goto(url, { waitUntil: "commit", timeout: 180000 })
+  const files = []
+  for (const t of times) {
+    const wait = t0 + t * 1000 - Date.now()
+    if (wait > 0) await page.waitForTimeout(wait)
+    const file = path.join(OUT, `${prefix}-${vp.name}-t${t}s.png`)
+    await page.screenshot({ path: file })
+    files.push({ t, file })
+  }
+  // Perf: sample 2s of frames after the last capture.
+  await page.evaluate(() => { const s = window.__shotsPerf; if (s) { s.frames = []; s.t = [] } })
+  await page.waitForTimeout(2000)
+  const perf = await page.evaluate(() => {
+    const s = window.__shotsPerf
+    if (!s || s.frames.length < 2) return null
+    const fr = s.frames.slice(1).filter(f => f.calls > 0)
+    const calls = fr.map(f => f.calls).sort((a, b) => a - b)
+    const tris = fr.map(f => f.tris).sort((a, b) => a - b)
+    const dur = (s.t[s.t.length - 1] - s.t[0]) / 1000
+    const gl = document.createElement("canvas").getContext("webgl2")
+    const ext = gl && gl.getExtension("WEBGL_debug_renderer_info")
+    return {
+      drawCallsMedian: calls[Math.floor(calls.length / 2)] ?? 0,
+      drawCallsMax: calls[calls.length - 1] ?? 0,
+      trianglesMedian: Math.round(tris[Math.floor(tris.length / 2)] ?? 0),
+      fps: Math.round(((s.frames.length - 1) / dur) * 10) / 10,
+      renderedFrames: fr.length,
+      gpu: ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : null,
+      cityPerf: window.__cityPerf ?? null, // filled by Lane A's ?perf overlay when present
+    }
+  })
+  await ctx.close()
+  return { files, perf, errors: [...new Set(errors)].slice(0, 20) }
+}
+
+async function toDataUri(file) {
+  return `data:image/png;base64,${(await readFile(file)).toString("base64")}`
+}
+
+async function grid(browser, rows, outFile, title) {
+  const cell = async (c) => c.file
+    ? `<figure><img src="${await toDataUri(c.file)}" style="height:${c.h}px"/><figcaption>${c.label}</figcaption></figure>`
+    : `<figure><div class="empty" style="height:${c.h}px;width:${c.w || 200}px"></div><figcaption>${c.label}</figcaption></figure>`
+  let html = `<html><body style="margin:0;background:#111;color:#ddd;font:12px ui-monospace,Menlo,monospace">
+    <style>figure{margin:0 8px 8px 0;display:inline-block;vertical-align:top}figcaption{padding:4px 0}
+    .row{white-space:nowrap;padding:8px}.empty{background:#222}h1{font-size:14px;padding:8px 8px 0;margin:0}</style>
+    <h1>${title}</h1>`
+  for (const row of rows) {
+    html += `<div class="row"><div style="padding:0 0 4px">${row.label}</div>`
+    for (const c of row.cells) html += await cell(c)
+    html += `</div>`
+  }
+  html += `</body></html>`
+  const ctx = await browser.newContext({ viewport: { width: 800, height: 600 } })
+  const page = await ctx.newPage()
+  await page.setContent(html, { waitUntil: "load" })
+  await page.screenshot({ path: outFile, fullPage: true })
+  await ctx.close()
+}
+
+// ── main ───────────────────────────────────────────────────────────────────
+await mkdir(OUT, { recursive: true })
+let dev = null
+let base = opt("url")
+const cleanup = () => {
+  if (dev && !dev.killed) { try { process.kill(-dev.pid, "SIGTERM") } catch {} }
+}
+process.on("SIGINT", () => { cleanup(); process.exit(130) })
+
+try {
+  if (!base) {
+    const port = opt("port") ? Number(opt("port")) : await freePort(3100)
+    if (!(await portFree(port))) throw new Error(`port ${port} is busy (pass --url to reuse a running server)`)
+    log(`starting next dev on :${port} in ${path.join(ROOT, "apps/web")}`)
+    dev = spawn(path.join(ROOT, "node_modules/.bin/next"), ["dev", "-p", String(port)], {
+      cwd: path.join(ROOT, "apps/web"), detached: true, stdio: ["ignore", "pipe", "pipe"],
+      env: { ...process.env, NEXT_TELEMETRY_DISABLED: "1" },
+    })
+    let devLog = ""
+    base = `http://127.0.0.1:${port}`
+    // Next 16 refuses a second dev server per directory and prints the running one's
+    // URL; reuse it (never kill a server this script didn't start).
+    const cancel = { done: false }
+    const ready = new Promise((resolve, reject) => {
+      let reused = false
+      const onData = d => {
+        devLog += d
+        const m = !reused && devLog.match(/existing server at (http:\/\/[^\s,]+)/)
+        if (m) { reused = true; base = m[1].replace(/\/$/, ""); log(`reusing the dev server already running for this checkout: ${base}`); resolve() }
+      }
+      dev.stdout.on("data", onData)
+      dev.stderr.on("data", onData)
+      dev.on("exit", code => setTimeout(() => reject(new Error(`next dev exited (${code})`)), 300))
+      waitHttp(`${base}/`, 180000, cancel).then(resolve, reject)
+    })
+    try { await ready } catch (e) { console.error(devLog.slice(-3000)); throw e } finally { cancel.done = true }
+    await waitHttp(`${base}/`, 180000)
+  }
+  const appUrl = withQuery(`${base}/`, PARAMS)
+
+  const { browser, mode } = await launch()
+  log("browser:", mode)
+
+  // Warm-up: compile the route and fetch the data once so t=0.5s means a warm load.
+  for (const f of ["/data/city.bin", "/data/subway.json", "/data/boroughs.json"]) { try { await fetch(base + f) } catch {} }
+  {
+    const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } })
+    const p = await ctx.newPage()
+    await p.goto(appUrl, { waitUntil: "load", timeout: 180000 })
+    await p.waitForTimeout(4000)
+    await ctx.close()
+  }
+
+  const results = { task, when: new Date().toISOString(), browser: mode, url: appUrl, app: {}, preview: {}, variants: {} }
+
+  for (const vp of VIEWPORTS) {
+    log(`app ${vp.name} ${vp.width}x${vp.height}`)
+    results.app[vp.name] = await capture(browser, appUrl, vp, TIMES, "app")
+  }
+
+  let stat_ = null
+  if (!flag("no-preview")) {
+    stat_ = await startStatic(path.join(ROOT, "docs/reference"))
+    for (const vp of VIEWPORTS) {
+      log(`preview.html ${vp.name}`)
+      results.preview[vp.name] = await capture(browser, `${stat_.url}/preview.html`, vp, TIMES, "preview")
+    }
+  }
+
+  for (const v of VARIANTS) {
+    log(`variant ${v}`)
+    const vp = VIEWPORTS.find(x => x.name === "desktop") || VIEWPORTS[0]
+    const r = await capture(browser, withQuery(`${base}/`, [PARAMS, v].filter(Boolean).join("&")), vp, [TIMES[TIMES.length - 1]], `variant-${v.replace(/[^a-z0-9=.-]/gi, "_")}`)
+    results.variants[v] = r
+  }
+
+  // Grid: one row per viewport: app t=0.5/2/5 | preview t=5 | groma-reference (desktop row).
+  const ref = path.join(ROOT, "docs/reference/groma-reference.png")
+  const rows = []
+  for (const vp of VIEWPORTS) {
+    const h = vp.name === "desktop" ? 300 : 420
+    const cells = results.app[vp.name].files.map(f => ({ file: f.file, label: `app t=${f.t}s`, h }))
+    const pv = results.preview[vp.name]?.files.at(-1)
+    if (pv) cells.push({ file: pv.file, label: `preview.html t=${pv.t}s`, h })
+    if (vp.name === "desktop") cells.push({ file: ref, label: "groma-reference.png", h })
+    const p = results.app[vp.name].perf
+    rows.push({ label: `${vp.name} ${vp.width}×${vp.height}${p ? ` · ${p.drawCallsMedian} draw calls · ${p.fps} fps` : ""}`, cells })
+  }
+  await grid(browser, rows, path.join(OUT, "grid.png"), `${task} · ${results.when} · ${mode}`)
+  if (VARIANTS.length) {
+    const cells = VARIANTS.map(v => ({ file: results.variants[v].files[0].file, label: `?${v}`, h: 300 }))
+    await grid(browser, [{ label: "variants (1440×900, t=5s)", cells }], path.join(OUT, "variants.png"), `${task} variants`)
+  }
+  await browser.close()
+  if (stat_) stat_.server.close()
+
+  // Data sizes.
+  const cityFile = path.join(ROOT, "apps/web/public/data/city.bin")
+  if (existsSync(cityFile)) {
+    const buf = await readFile(cityFile)
+    results.data = { cityBinRawBytes: (await stat(cityFile)).size, cityBinGzipBytes: gzipSync(buf).length }
+  }
+
+  const rel = p => path.relative(ROOT, p)
+  const summary = JSON.parse(JSON.stringify(results, (k, v) => (k === "file" ? rel(v) : v)))
+  await writeFile(path.join(OUT, "perf.json"), JSON.stringify(summary, null, 2) + "\n")
+
+  log(`grid → ${rel(path.join(OUT, "grid.png"))}`)
+  if (VARIANTS.length) log(`variants → ${rel(path.join(OUT, "variants.png"))}`)
+  for (const [vp, r] of Object.entries(results.app)) {
+    log(`${vp}: ${r.perf ? `${r.perf.drawCallsMedian} draw calls (max ${r.perf.drawCallsMax}), ${r.perf.trianglesMedian} tris, ${r.perf.fps} fps` : "no perf"}${r.errors.length ? ` · ${r.errors.length} console errors` : ""}`)
+  }
+  if (results.data) log(`city.bin raw ${(results.data.cityBinRawBytes / 1e6).toFixed(2)} MB, gzip ${(results.data.cityBinGzipBytes / 1e6).toFixed(2)} MB`)
+} finally {
+  cleanup()
+}

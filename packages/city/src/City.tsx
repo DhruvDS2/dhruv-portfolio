@@ -11,6 +11,7 @@ import { CityBuildings } from "./scene/Buildings"
 import { Boroughs } from "./scene/Boroughs"
 import { Entrances } from "./scene/Entrances"
 import { SectionSlabs } from "./scene/SectionSlabs"
+import { LAYERS } from "./constants"
 
 // Axis-aligned bounds of the building data in scene units — drives both the
 // plane/grid size and the camera auto-fit, so nothing is hardcoded.
@@ -46,7 +47,7 @@ function coreBox(fullBounds: CityBounds | null): CityBounds | null {
   }
 }
 
-export function City({ data, sections, onFocus, layerGap = 160, reducedMotion = false }: CityProps) {
+export function City({ data, sections, onFocus, layerGap = LAYERS.gapDefault, reducedMotion = false }: CityProps) {
   const [cityData, setCityData] = useState<CityData | null>(null)
   const [subwayData, setSubwayData] = useState<SubwayData | null>(null)
   const [boroughData, setBoroughData] = useState<BoroughData | null>(null)

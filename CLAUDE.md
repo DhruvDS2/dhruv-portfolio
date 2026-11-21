@@ -1,7 +1,9 @@
 # CLAUDE.md: instructions for AI coding agents
 
-## Pending orchestrator job
-docs/ORCHESTRATOR.md holds the next job: run Phase 1 of docs/CITY-BUILD.md with parallel sub-agents. Do NOT start it until Dhruv says the exact code word: **do it for new york**. When you hear it, read docs/ORCHESTRATOR.md and execute it from step 1. Until then, only do what he asks in chat.
+**Active build brief: docs/CITY-BUILD.md. Every agent reads it at the start of every session.**
+
+## Orchestrator job (docs/ORCHESTRATOR.md)
+Phase 1 of docs/CITY-BUILD.md was started on 2026-11-21 after Dhruv's code word. Lanes run in git worktrees at `../dp-<lane>` on `lane/<lane>-<task>` branches; only Lane I (the integrator) merges to `master`. The job stops at **Gate 1**: post the packet and wait for Dhruv. Don't start Phase 2 until he approves Gate 1.
 
 You're working on Dhruv Sharma's portfolio. **In your first session, follow docs/KICKOFF.md.** Read this file and RULES.md before any change.
 

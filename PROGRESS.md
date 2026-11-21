@@ -2,6 +2,21 @@
 
 Newest first. One line per meaningful change; link PRs once the repo is on GitHub.
 
+## 2026-11-21: Phase 1 (orchestrator run, stops at Gate 1)
+- **Orchestrator housekeeping (Lane I):** deleted agenttalk.md; CLAUDE.md now names docs/CITY-BUILD.md as the active brief; contracts in code (`packages/city/src/constants.ts`, `types.ts` §2 additions, exported from `@dhruv/city`); `LAYERS.gapDefault = 550` wired as `<City>`'s default; slabs + hero SECTIONS moved to the §2.6 anchors (Say hi = Flushing–Main St, GTFS stop 701); finished the I1 harness (`npm run shots -- --task <id>`, GPU headless Chromium, draw-call/FPS counter, grid vs preview.html + groma-reference); leva 0.10.1 added as a dev dependency for A2's `?tune` panel (dev-only, React 19 compatible). Baseline: 88 draw calls desktop / 106 mobile, 60 fps, city.bin 1.03 MB gzip.
+
+## Lane D
+
+## Lane A
+
+## Lane B
+
+## Lane C
+
+## Lane F
+
+## Lane G
+
 ## 2026-11-21: City rebuild — Gate 0 done (steps 0–4), workflow + orchestrator set up
 
 **Where we are:** Gate 0 passed. The hero shows 40k real Manhattan buildings (one draw call), the shader look, the corrected axonometric camera, tight-core framing, subway ribbons, and map zoom/pan — all on `master`, `npm run check` green, working tree clean. `docs/CITY-BUILD.md` is now the master build brief; `agenttalk.md` is superseded (still in the tree — the orchestrator deletes it when Phase 1 starts).

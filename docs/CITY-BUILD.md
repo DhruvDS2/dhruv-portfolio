@@ -1,13 +1,13 @@
 # CITY-BUILD.md: master build brief (multi-agent)
 
-**Every agent reads this file at the start of every session**, after CLAUDE.md and RULES.md. It replaces `agenttalk.md`; delete agenttalk.md once this file is in the repo.
+**Every agent reads this file at the start of every session**, after CLAUDE.md and RULES.md. It replaces `agenttalk.md` (deleted 2026-11-21).
 
 - docs/HERO-NYC.md: what the finished city *is*
 - TASKS.md: the checklist
 - PROGRESS.md: the log
 - This file: **how to build the rest, and who builds what**
 
-Last updated: Nov 21, 2026, after Gate 0 (steps 0–3 done).
+Last updated: Nov 21, 2026, at the start of Phase 1 (orchestrator housekeeping: contracts + status).
 
 ---
 
@@ -62,20 +62,28 @@ At each gate, Lane I posts one message containing:
   - east = +x, north = −z
 - `check-orientation.mjs` runs after `npm run data`. It checks that Flushing is east, Coney Island south, Pelham Bay north-east, and that subway vertices fall within the boroughs (300 m tolerance).
 - Borough outlines on both layers. Subway orientation verified: the 7 runs east into Queens, nothing goes to NJ.
+- **A1 framing (desktop)** `7bc57bf`: default view fits the tight core in the right ~64% of the screen.
+- **C1 ribbons + C2 bundling (runtime)** `225cc1b`: all 29 routes in one ribbon mesh, constant screen width, MTA colors, round joins; shared corridors bundled side by side at runtime (snapped corridor key), no `build-corridors.mjs` yet.
+- **A4 zoom/pan (desktop)** `24c9cc2`: ctrl/⌘+wheel and trackpad pinch zoom to the cursor, clamped island..6×; drag-pan when zoomed; double-click 2×; Esc / RESET VIEW chip.
+- **I1 harness** (`d728b38`, finished in the orchestrator commit): `npm run shots -- --task <id>`; see Lane I.
+- **Contracts** live in code: `packages/city/src/constants.ts` and `packages/city/src/types.ts` (§2).
+
+**Phase 1 baseline** (`docs/screens/baseline/`, 2026-11-21, gap 550): **88 draw calls desktop / 106 mobile** (over the 50 budget; most are the 117 borough rings drawn one `lineLoop` each, per layer), 60 fps on an M2 in headless Chromium, city.bin 1.12 MB raw / 1.03 MB gzip.
 
 **Known gaps (these become the tasks below):**
-- Heights barely show. `HEIGHT_SCALE` is 0.5, there's no vertical exaggeration, and the framing is too wide.
-- The subway is drawn as thin 1px lines and needs ribbons.
-- The layer gap is too subtle.
+- Heights barely show. `HEIGHT_SCALE` is 0.5 and there's no vertical exaggeration yet (D1, B1, A2).
+- Draw calls are over budget (borough rings, A3).
+- Mobile framing is cramped: the city sits behind the copy (A1 mobile, F1).
+- A4 leftovers: one-finger/two-finger touch handling (`touch-action: pan-y`, touch pinch), eased (critically damped) camera moves, and `CityApi.resetView` (today it's a `city:reset-view` window event). Phase 2, with A6.
 - No labels, landmarks or section-slab text.
-- Pinch zoom zooms the whole page instead of the map.
 - Only Manhattan has buildings.
-- Mobile screenshots aren't possible through claude-in-chrome, so use Playwright.
+- Mobile screenshots aren't possible through claude-in-chrome, so use the Playwright harness.
 - HeroCopy and Nav polish, the left fade, reduced motion, the off-screen pause, the poster fallback and the perf overlay are incomplete.
 
 **Decisions already made (don't reopen):**
 - The camera looks from the south toward the north, with FiDi in front.
 - The default framing is the **tight core**: 59th St down through FiDi, plus Downtown Brooklyn. The whole island is available by zooming out.
+- **Layer gap default = 550** (Dhruv picked it from the 300 / 550 / 800 captures). `LAYERS.gapDefault = 550`, and `<City>` defaults to it.
 - Slabs stay teal (`#2E6E5E`, hover `#3B8F79`). Section accent colors appear only in label bullets and panels.
 - Real data only. No procedural "fabric" blocks, ever.
 - Labels use drei `<Text>` (troika) with a self-hosted JetBrains Mono `.ttf`. **Never drei `<Html>`**, which crashes on React 19.
@@ -83,6 +91,8 @@ At each gate, Lane I posts one message containing:
 ---
 
 ## 2. Shared contracts (frozen; changed only by Lane I)
+
+> **The code is the source of truth:** `packages/city/src/constants.ts` and `packages/city/src/types.ts`, both exported from `@dhruv/city`. The snippets below are the original brief. Reconciled differences (working values won): `LAYERS.gapDefault` 550 and `gapMax` 800; `ZOOM.marginPct` 0.08; `CORE_BOUNDS_LATLON` = the shipped `{ north: 40.7664, south: 40.688, west: -74.02, east: -73.95 }`; new `FRAMING`, `UNITS_PER_METRE = 1`, `COLORS.planeFill/planeFillOpacity`, `COLORS.entranceOpacity`, `COLORS.lineGap`; the data file is `/data/city.bin` (CTY2 inside), not `city2.bin`; `subway.json` uses `routes[].shapes` and `stations[].{x, y}` (y = scene z), not `polylines`/`z`/`routes`.
 
 ### 2.1 `packages/city/src/constants.ts`
 ```ts
@@ -178,7 +188,7 @@ Lanes can run in parallel unless a "depends on" says otherwise.
 ### Lane A: scene core (camera, framing, zoom, layers, lifecycle)
 **Owns:** `packages/city/src/City.tsx`, `scene/CameraRig.tsx`, `scene/GridPlane.tsx`, `scene/Boroughs.tsx`, `src/controls/*`, `src/hooks/*`.
 
-**A1. Framing to the tight core** (no dependencies)
+**A1. Framing to the tight core** (no dependencies) — ✅ desktop (`7bc57bf`); ⏳ mobile (<768px) is Phase 1 Lane A work
 - Fit `CORE_BOUNDS_LATLON` (Manhattan core plus Downtown Brooklyn), projected with the layer gap included, with 10% margin.
 - Place the city in the right two-thirds of the viewport: shift the target so the hero copy on the left (0–480px) never overlaps the island's main mass.
 - Recompute on resize. On mobile (<768px), fit the core into the full width and leave the top 45% of the screen for the copy.
@@ -194,7 +204,7 @@ Lanes can run in parallel unless a "depends on" says otherwise.
 - Produce three options (subtle, mock-like, dramatic) for Gate 1.
 - The L1 plane gets the borough outlines at 12%. No New Jersey on L1.
 
-**A4. Map zoom and pan** (doesn't hijack page scroll)
+**A4. Map zoom and pan** (doesn't hijack page scroll) — ✅ desktop (`24c9cc2`); ⏳ touch handling, eased moves and `CityApi.resetView` (see §1 known gaps)
 - Pinch or ctrl/⌘+wheel over the canvas: `preventDefault`, then zoom the orthographic camera **toward the cursor**. Clamp between "whole island" and 6× the core view.
 - A plain wheel scrolls the page.
 - Drag pans only when zoomed in, clamped to the city bounds.
@@ -255,12 +265,12 @@ Lanes can run in parallel unless a "depends on" says otherwise.
 ### Lane C: subway
 **Owns:** `scene/SubwayLines.tsx`, `scene/Entrances.tsx`, `scene/Trains.tsx`, `scripts/data/build-subway.mjs`, `scripts/data/build-corridors.mjs`.
 
-**C1. Ribbons, one mesh**
+**C1. Ribbons, one mesh** — ✅ (`225cc1b`); Phase 1 polish against dark-subway-map.png
 - Build a single BufferGeometry of quads for all routes. The width is computed in the vertex shader from the screen-space width (3.5px at the default zoom, scaled with √zoom so lines don't get fat), with rounded joins (miter limit, then round caps).
 - Vertex colors come from `routes.txt`. One draw call.
 - Acceptance: lines are clearly visible in MTA colors at the core view and crisp at 6× zoom.
 
-**C2. Bundling**
+**C2. Bundling** — ✅ at runtime (`225cc1b`), no `build-corridors.mjs`/`corridors.json` yet; Phase 1 polish: 1px dark gap, stable route order
 - `build-corridors.mjs`: detect where routes share a corridor (polylines within 30 m for more than 300 m).
 - Assign each route a lane index within its corridor, ordered by a stable route order (1 2 3 | 4 5 6 | 7 | A C E | B D F M | G | J Z | L | N Q R W | S).
 - Offset each route by `laneIndex × (ribbonWidth + gap)` perpendicular to the corridor, with a 1px dark gap (`#141516`) between lanes, like `docs/reference/dark-subway-map.png`.
@@ -398,7 +408,7 @@ Acceptance: 60fps, one or two draw calls, and it works under reduced motion (sta
 ### Lane I: integration and QA
 **Owns:** `tests/visual/*`, `playwright.config.ts`, `docs/screens/*`, `docs/handoffs/*`, merges, all the frozen shared files (§0.1).
 
-**I1. Screenshot harness** (do this FIRST; everyone depends on it)
+**I1. Screenshot harness** (do this FIRST; everyone depends on it) — ✅ `scripts/shots.mjs`, run with `npm run shots -- --task <id>` (options in the file header: `--port`, `--params`, `--variants "vs=2|vs=4|vs=6"`). Commits only `grid.png`, `variants.png`, `variant-*.png` and `perf.json`; individual frames are gitignored.
 - `npm run shots -- --task <id>` starts the dev server, opens `/` with Playwright at 1440×900 and 390×844, and captures at 0.5s, 2s and 5s, plus `?tune` presets.
 - It also captures `docs/reference/preview.html`, served without redirects (`npx serve docs/reference -l 4748`). The output is a side-by-side grid PNG in `docs/screens/<task>/grid.png`.
 

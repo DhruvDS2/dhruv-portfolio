@@ -8,13 +8,15 @@ const City = dynamic<CityProps>(
   { ssr: false, loading: () => <div style={{ width: "100%", height: "100%", background: "#050607" }} /> }
 )
 
+// Section anchors: CITY-BUILD.md §2.6. Say hi = the end of the 7 at Flushing–Main St
+// (stop 701 in MTA GTFS stops.txt: 40.759600, −73.830030).
 const SECTIONS: SectionDef[] = [
-  { id: "about",      label: "About",      borough: "Manhattan",      anchor: [-73.9857, 40.758], accent: "#0039A6" },
-  { id: "projects",   label: "Projects",   borough: "Brooklyn",       anchor: [-73.990,  40.692], accent: "#FF6319" },
-  { id: "experience", label: "Experience", borough: "The Bronx",      anchor: [-73.907,  40.837], accent: "#00933C" },
-  { id: "travel",     label: "Travel",     borough: "Queens",         anchor: [-73.794,  40.728], accent: "#B933AD" },
-  { id: "interests",  label: "Interests",  borough: "Staten Island",  anchor: [-74.151,  40.579], accent: "#808183" },
-  { id: "sayhi",      label: "Say hi",     borough: "Last stop",      anchor: [-73.990,  40.750], accent: "#FCCC0A" },
+  { id: "about",      label: "About",      place: "Times Square",        lat: 40.7580, lon: -73.9855, letter: "A", accent: "#FCCC0A" },
+  { id: "projects",   label: "Projects",   place: "Downtown Brooklyn",   lat: 40.6925, lon: -73.9875, letter: "P", accent: "#00933C" },
+  { id: "experience", label: "Experience", place: "The Bronx",           lat: 40.8270, lon: -73.9230, letter: "E", accent: "#0039A6" },
+  { id: "travel",     label: "Travel",     place: "Queens · LIC",        lat: 40.7447, lon: -73.9485, letter: "T", accent: "#FF6319" },
+  { id: "interests",  label: "Interests",  place: "Staten Island Ferry", lat: 40.7013, lon: -74.0132, letter: "I", accent: "#EE352E" },
+  { id: "sayhi",      label: "Say hi",     place: "Last stop",           lat: 40.7596, lon: -73.8300, letter: "S", accent: "#808183" },
 ]
 
 function useReducedMotion() {

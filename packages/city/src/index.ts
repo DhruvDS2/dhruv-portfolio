@@ -1,2 +1,7 @@
 export { City } from "./City"
-export type { CityProps, SectionDef, BuildingRecord, SubwayData, BoroughData } from "./types"
+export { project } from "./projection"
+export * from "./constants"
+export type {
+  CityProps, CityApi, SectionId, SectionDef, LandmarkDef,
+  BuildingRecord, SubwayData, BoroughData,
+} from "./types"

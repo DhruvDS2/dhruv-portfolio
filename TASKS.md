@@ -5,23 +5,23 @@ Ordered backlog for the NYC 3D direction (Nov 20, 2026). Work top to bottom. Che
 **The first goal is one slice that wows: real 3D Manhattan with the real subway, in the groma look.** Everything else waits until that looks right.
 
 ## M0: Prove the city (do this first)
-- [ ] Add dependencies to `apps/web` / `packages/city`: `three`, `@react-three/fiber`, `@react-three/drei`. Write the reason in the commit message, per RULES.
-- [ ] Scaffold `packages/city` (`@dhruv/city`) the same way as `@dhruv/ui`: TS source, `transpilePackages`, an `index.ts` export.
-- [ ] `scripts/data/fetch.mjs`: download into `data-raw/` (gitignored):
-  - [ ] NYC Open Data **Building Footprints**. Find the current dataset on data.cityofnewyork.us and record its ID and the height/elevation field names in the script header.
-  - [ ] NYC Open Data **Borough Boundaries**
-  - [ ] MTA **GTFS static** subway feed: `shapes.txt`, `trips.txt`, `routes.txt`, `stops.txt`
-- [ ] `build-subway.mjs` → `public/data/subway.json`: routes with official colors, simplified polylines, parent stations
-- [ ] `build-boroughs.mjs` → `public/data/boroughs.json`
+- [x] Add dependencies to `apps/web` / `packages/city`: `three`, `@react-three/fiber`, `@react-three/drei`. Write the reason in the commit message, per RULES.
+- [x] Scaffold `packages/city` (`@dhruv/city`) the same way as `@dhruv/ui`: TS source, `transpilePackages`, an `index.ts` export.
+- [x] `scripts/data/fetch.mjs`: download into `data-raw/` (gitignored):
+  - [x] NYC Open Data **Building Footprints**. Find the current dataset on data.cityofnewyork.us and record its ID and the height/elevation field names in the script header.
+  - [x] NYC Open Data **Borough Boundaries**
+  - [x] MTA **GTFS static** subway feed: `shapes.txt`, `trips.txt`, `routes.txt`, `stops.txt`
+- [x] `build-subway.mjs` → `public/data/subway.json`: routes with official colors, simplified polylines, parent stations
+- [x] `build-boroughs.mjs` → `public/data/boroughs.json`
 - [x] `build-city.mjs` → `public/data/city.bin`: **Manhattan only**, CTY2 format — one oriented box per building (`cx,cz,w,d,angle,h,delay`), Midtown+FiDi dense / ≥12 m elsewhere. 40,149 buildings, 1.03 MB gzip. Per-instance `aDelay` (distance from Times Square)
-- [ ] `<City/>` v0:
+- [x] `<City/>` v0:
   - two layers with grids
   - subway ribbons on L1
   - borough outlines on L2
   - merged buildings
   - orthographic isometric camera
   - colors from DESIGN.md
-- [ ] Screenshot it next to `docs/reference/groma-reference.png` and `docs/reference/canvas-designs/Groma.dc.html`. Show Dhruv. **Stop here until he says it's right.**
+- [x] Screenshot it next to `docs/reference/groma-reference.png` and `docs/reference/canvas-designs/Groma.dc.html`. Show Dhruv. **Stop here until he says it's right.**
 
 ## M1: The full hero
 - [ ] Add Downtown Brooklyn at full detail, plus low-detail boxes for the rest of Brooklyn, Queens and the Bronx (LOD rules in ARCHITECTURE §3)
@@ -29,7 +29,10 @@ Ordered backlog for the NYC 3D direction (Nov 20, 2026). Work top to bottom. Che
 - [ ] Landmarks with teal markers and mono labels: Empire State, 270 Park (JPMC), One WTC, 432 Park, Hudson Yards, Times Square
 - [ ] Section slabs, using the mapping in HERO-NYC.md: hover lift, teal top, mono label and place name
 - [x] Subway ribbons: all 29 routes in one mesh, constant screen width, MTA colors, parallel bundling, round joins
-- [x] Map zoom/pan: ctrl/⌘+wheel + pinch zoom-to-cursor (clamped island..6×), drag-pan, dbl-click 2×, Esc/Reset
+- [x] Map zoom/pan (desktop): ctrl/⌘+wheel + trackpad pinch zoom-to-cursor (clamped island..6×), drag-pan, dbl-click 2×, Esc/Reset. Open: touch pinch + `touch-action: pan-y`, eased moves, `CityApi.resetView` (CITY-BUILD A4)
+- [~] Default framing = tight core (59th St → FiDi + Downtown Brooklyn): desktop done (`7bc57bf`); mobile (<768px) still cramped (CITY-BUILD A1, Phase 1 Lane A)
+- [x] Screenshot harness: `npm run shots -- --task <id>` (1440×900 + 390×844, t = 0.5/2/5s, grid vs preview.html + groma-reference, draw calls/FPS) (CITY-BUILD I1)
+- [x] Layer gap decided: 550 (`LAYERS.gapDefault`)
 - [~] Intro sequence (DESIGN §5), done with the `uRise` shader uniform and the `aDelay` attribute (rise implemented; skip/replay-once polish pending)
 - [ ] Trains: instanced points moving along the route polylines
 - [x] Mouse parallax (ambient drift still pending)
