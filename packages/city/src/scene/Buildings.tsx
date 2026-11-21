@@ -1,49 +1,57 @@
-import { useMemo } from "react"
+"use client"
+import { useMemo, useRef, useLayoutEffect } from "react"
 import * as THREE from "three"
-import type { CityBin } from "../types"
+import type { CityData } from "../loaders"
 
-const BIN_COLORS = ["#2A2E35", "#323840", "#3A3F47", "#4A5058"]
+// One InstancedMesh for every Manhattan building — a single draw call.
+// The unit box is translated +0.5 so its base sits at local y=0; instances are
+// positioned at y=0 and scaled by height, so the step-2 rise shader can grow
+// each building up from the ground by scaling local y.
+export function CityBuildings({ city }: { city: CityData }) {
+  const meshRef = useRef<THREE.InstancedMesh>(null)
 
-export function Buildings({ data }: { data: CityBin }) {
-  const meshes = useMemo(() => {
-    const { positions, delays: _delays, binIndices, indices, bins } = data
-    return bins.map((_, binIdx) => {
-      const vertMap = new Map<number, number>()
-      const newPos: number[] = []
-      const newIdx: number[] = []
-      for (let i = 0; i < indices.length; i += 3) {
-        const a = indices[i], b = indices[i + 1], c = indices[i + 2]
-        if (binIndices[a] !== binIdx) continue
-        for (const v of [a, b, c]) {
-          if (!vertMap.has(v)) {
-            vertMap.set(v, newPos.length / 3)
-            newPos.push(positions[v * 3], positions[v * 3 + 1], positions[v * 3 + 2])
-          }
-          newIdx.push(vertMap.get(v)!)
-        }
-      }
-      if (newPos.length === 0) return null
-      const geo = new THREE.BufferGeometry()
-      geo.setAttribute("position", new THREE.Float32BufferAttribute(newPos, 3))
-      geo.setIndex(newIdx)
-      geo.computeVertexNormals()
-      const edgesGeo = new THREE.EdgesGeometry(geo)
-      return { geo, edgesGeo, color: BIN_COLORS[binIdx] ?? "#3A3F47" }
-    })
-  }, [data])
+  // Geometry carries the per-instance attributes (aDelay, aHeight) the shader reads.
+  const geometry = useMemo(() => {
+    const geo = new THREE.BoxGeometry(1, 1, 1)
+    geo.translate(0, 0.5, 0)
+    const { count, data } = city
+    const delay = new Float32Array(count)
+    const height = new Float32Array(count)
+    for (let i = 0; i < count; i++) {
+      height[i] = data[i * 7 + 5]
+      delay[i] = data[i * 7 + 6]
+    }
+    geo.setAttribute("aHeight", new THREE.InstancedBufferAttribute(height, 1))
+    geo.setAttribute("aDelay", new THREE.InstancedBufferAttribute(delay, 1))
+    return geo
+  }, [city])
+
+  useLayoutEffect(() => {
+    const mesh = meshRef.current
+    if (!mesh) return
+    const { count, data } = city
+    const dummy = new THREE.Object3D()
+    for (let i = 0; i < count; i++) {
+      const o = i * 7
+      const cx = data[o], cz = data[o + 1], w = data[o + 2], d = data[o + 3]
+      const angle = data[o + 4], h = data[o + 5]
+      dummy.position.set(cx, 0, cz)
+      dummy.rotation.set(0, angle, 0)
+      dummy.scale.set(w, h, d)
+      dummy.updateMatrix()
+      mesh.setMatrixAt(i, dummy.matrix)
+    }
+    mesh.instanceMatrix.needsUpdate = true
+    mesh.count = count
+  }, [city])
 
   return (
-    <>
-      {meshes.map((m, i) => m && (
-        <group key={i}>
-          <mesh geometry={m.geo}>
-            <meshLambertMaterial color={m.color} />
-          </mesh>
-          <lineSegments geometry={m.edgesGeo}>
-            <lineBasicMaterial color="#ffffff" transparent opacity={0.08} />
-          </lineSegments>
-        </group>
-      ))}
-    </>
+    <instancedMesh
+      ref={meshRef}
+      args={[geometry, undefined, city.count]}
+      frustumCulled={false}
+    >
+      <meshLambertMaterial color="#2A2E35" />
+    </instancedMesh>
   )
 }

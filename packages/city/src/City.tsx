@@ -2,23 +2,25 @@
 import { Canvas } from "@react-three/fiber"
 import { Suspense, useState, useEffect } from "react"
 import type { CityProps, SubwayData, BoroughData } from "./types"
-import { loadSubway, loadBoroughs } from "./loaders"
+import { loadSubway, loadBoroughs, loadCity2, type CityData } from "./loaders"
 import { CameraRig } from "./scene/CameraRig"
 import { GridPlane } from "./scene/GridPlane"
 import { SubwayLines } from "./scene/SubwayLines"
-import { Landmarks } from "./scene/Landmarks"
+import { CityBuildings } from "./scene/Buildings"
 import { Boroughs } from "./scene/Boroughs"
 import { Entrances } from "./scene/Entrances"
 import { SectionSlabs } from "./scene/SectionSlabs"
 
 export function City({ data, sections, onFocus, layerGap = 160, reducedMotion = false }: CityProps) {
+  const [cityData, setCityData] = useState<CityData | null>(null)
   const [subwayData, setSubwayData] = useState<SubwayData | null>(null)
   const [boroughData, setBoroughData] = useState<BoroughData | null>(null)
 
   useEffect(() => {
+    loadCity2(data.city).then(d => { if (d) setCityData(d) }).catch(() => {})
     loadSubway(data.subway).then(d => { if (d) setSubwayData(d) }).catch(() => {})
     loadBoroughs(data.boroughs).then(d => { if (d) setBoroughData(d) }).catch(() => {})
-  }, [data.subway, data.boroughs])
+  }, [data.city, data.subway, data.boroughs])
 
   return (
     <Canvas
@@ -43,7 +45,7 @@ export function City({ data, sections, onFocus, layerGap = 160, reducedMotion = 
         <group position={[0, layerGap, 0]}>
           <GridPlane size={8000} divisions={60} />
           {boroughData && <Boroughs data={boroughData} />}
-          <Landmarks />
+          {cityData && <CityBuildings city={cityData} />}
           {sections && <SectionSlabs sections={sections} onFocus={onFocus} />}
         </group>
       </Suspense>

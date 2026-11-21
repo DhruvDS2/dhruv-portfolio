@@ -2,6 +2,18 @@
 
 Newest first. One line per meaningful change; link PRs once the repo is on GitHub.
 
+## 2026-11-21: City rebuild (agenttalk.md) — steps 0–1
+
+- **Step 0:** baseline commit; git already initialized, `.gitignore` covers node_modules/.next/data-raw/.env*.
+- **agenttalk.md corrected** (10 fixes: camera tilt -34° not -56°, exact face colors, rise via geometry +0.5, metre-based Midtown/FiDi filter, no hardcoded extents, frameloop pause, teal slabs, .ttf font, real-data-only, approval gates). Committed as "fix agenttalk.md".
+- **Step 1 — real buildings, one draw call:**
+  - `build-city.mjs` rewritten to **CTY2** format: one oriented box per building (`cx,cz,w,d,angle,h,delay`), oriented by longest footprint edge. Filter keeps all of Midtown (40.748–40.768°N) + FiDi (<40.715°N) and only ≥12 m elsewhere.
+  - Output: **40,149 buildings**, raw 1.12 MB, gzip 1.03 MB (under the 2 MB/1.5 MB target).
+  - `loadCity2()` + `CityData` in loaders; `BuildingRecord` type; removed CTY1 `loadCity`/`CityBin`/`HeightBin`.
+  - `Buildings.tsx` → `<CityBuildings>`: one `instancedMesh`, unit box translated +0.5, instances at y=0 scaled by height, `aDelay`/`aHeight` instanced attributes. One draw call for all 40k buildings.
+  - `Landmarks.tsx` reduced to a projected data list (markers/labels come in step 5); fabric blocks deleted.
+  - Screenshot at 1440×900 shows real Manhattan footprints following the street grid.
+
 ## 2026-11-20: M0 scene live + visual polish started (PAUSED — resuming later)
 
 **What's working at localhost:3000:**

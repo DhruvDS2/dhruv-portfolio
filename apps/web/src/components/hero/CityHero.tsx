@@ -35,6 +35,7 @@ export function CityHero() {
     <div style={{ width: "100vw", height: "100vh", position: "relative", overflow: "hidden" }}>
       <City
         data={{
+          city: "/data/city.bin",
           subway: "/data/subway.json",
           boroughs: "/data/boroughs.json",
         }}

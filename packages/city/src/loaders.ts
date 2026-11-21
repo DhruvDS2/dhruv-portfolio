@@ -1,54 +1,49 @@
-import type { CityBin, SubwayData, BoroughData, HeightBin } from "./types"
+import type { BuildingRecord, SubwayData, BoroughData } from "./types"
 
-const MAGIC = "CTY1"
+const CITY_MAGIC = "CTY2"
 
-export async function loadCity(url: string): Promise<CityBin | null> {
+// Parses the CTY2 binary: one oriented box per building.
+// Returns the flat Float32Array (count × 7: cx,cz,w,d,angle,h,delay) plus a count,
+// so the renderer can write instance matrices without per-building object churn.
+export interface CityData {
+  count: number
+  data: Float32Array   // length = count × 7, field order cx,cz,w,d,angle,h,delay
+}
+
+export async function loadCity2(url: string): Promise<CityData | null> {
   try {
     const res = await fetch(url)
     if (!res.ok) return null
     const buf = await res.arrayBuffer()
     const view = new DataView(buf)
-    let off = 0
 
-    // Check magic
     const magic = String.fromCharCode(
       view.getUint8(0), view.getUint8(1), view.getUint8(2), view.getUint8(3)
     )
-    if (magic !== MAGIC) return null
-    off = 4
+    if (magic !== CITY_MAGIC) return null
 
-    const vertexCount = view.getUint32(off, true); off += 4
-    const indexCount = view.getUint32(off, true); off += 4
-    const binCount = view.getUint8(off); off += 1
-    off += 3 // padding
-
-    const bins: HeightBin[] = []
-    for (let i = 0; i < binCount; i++) {
-      const min = view.getFloat32(off, true); off += 4
-      const max = view.getFloat32(off, true); off += 4
-      bins.push({ min, max })
-    }
-
-    // positions: Float32 × vertexCount × 3
-    const positions = new Float32Array(buf, off, vertexCount * 3)
-    off += vertexCount * 3 * 4
-
-    // delays: Float32 × vertexCount
-    const delays = new Float32Array(buf, off, vertexCount)
-    off += vertexCount * 4
-
-    // binIndices: Uint8 × vertexCount, padded to 4-byte boundary
-    const binIndices = new Uint8Array(buf, off, vertexCount)
-    const binPad = vertexCount % 4 === 0 ? 0 : 4 - (vertexCount % 4)
-    off += vertexCount + binPad
-
-    // indices: Uint32 × indexCount
-    const indices = new Uint32Array(buf, off, indexCount)
-
-    return { positions, delays, binIndices, indices, bins }
+    const count = view.getUint32(4, true)
+    const fields = view.getUint8(8) // 7
+    // header is 12 bytes (4 magic + 4 count + 1 per_record + 3 pad)
+    const data = new Float32Array(buf, 12, count * fields)
+    return { count, data }
   } catch {
     return null
   }
+}
+
+// Convenience: expand the flat buffer into typed records (used where ergonomics matter).
+export function toBuildingRecords(city: CityData): BuildingRecord[] {
+  const out: BuildingRecord[] = []
+  const { data, count } = city
+  for (let i = 0; i < count; i++) {
+    const o = i * 7
+    out.push({
+      cx: data[o], cz: data[o + 1], w: data[o + 2], d: data[o + 3],
+      angle: data[o + 4], h: data[o + 5], delay: data[o + 6],
+    })
+  }
+  return out
 }
 
 export async function loadSubway(url: string): Promise<SubwayData | null> {

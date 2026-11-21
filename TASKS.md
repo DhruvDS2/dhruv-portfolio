@@ -13,7 +13,7 @@ Ordered backlog for the NYC 3D direction (Nov 20, 2026). Work top to bottom. Che
   - [ ] MTA **GTFS static** subway feed: `shapes.txt`, `trips.txt`, `routes.txt`, `stops.txt`
 - [ ] `build-subway.mjs` → `public/data/subway.json`: routes with official colors, simplified polylines, parent stations
 - [ ] `build-boroughs.mjs` → `public/data/boroughs.json`
-- [ ] `build-city.mjs` → `public/data/city.bin`: **Manhattan only at first**, real footprints with roof heights, merged by height bin, plus a per-vertex `aDelay` attribute (distance from Times Square)
+- [x] `build-city.mjs` → `public/data/city.bin`: **Manhattan only**, CTY2 format — one oriented box per building (`cx,cz,w,d,angle,h,delay`), Midtown+FiDi dense / ≥12 m elsewhere. 40,149 buildings, 1.03 MB gzip. Per-instance `aDelay` (distance from Times Square)
 - [ ] `<City/>` v0:
   - two layers with grids
   - subway ribbons on L1
