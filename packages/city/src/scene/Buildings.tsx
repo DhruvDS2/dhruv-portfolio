@@ -53,7 +53,9 @@ const fragmentShader = /* glsl */ `
 `
 
 // One InstancedMesh for every Manhattan building — a single draw call.
-export function CityBuildings({ city, reducedMotion = false }: { city: CityData; reducedMotion?: boolean }) {
+// Interface contract (orchestrator, Phase 1): Lane A passes verticalScale from <City>;
+// Lane B implements it (heights in metres × verticalScale × UNITS_PER_METRE).
+export function CityBuildings({ city, reducedMotion = false }: { city: CityData; reducedMotion?: boolean; verticalScale?: number }) {
   const meshRef = useRef<THREE.InstancedMesh>(null)
   const riseStart = useRef<number | null>(null)
 
