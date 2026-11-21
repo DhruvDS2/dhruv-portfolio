@@ -1,7 +1,7 @@
 "use client"
 import { Canvas } from "@react-three/fiber"
 import { Suspense, useState, useEffect, useMemo } from "react"
-import type { CityProps, SubwayData, BoroughData } from "./types"
+import type { CityProps, SubwayData, BoroughData, CityBounds } from "./types"
 import { loadSubway, loadBoroughs, loadCity2, type CityData } from "./loaders"
 import { CameraRig } from "./scene/CameraRig"
 import { GridPlane } from "./scene/GridPlane"
@@ -11,20 +11,22 @@ import { Boroughs } from "./scene/Boroughs"
 import { Entrances } from "./scene/Entrances"
 import { SectionSlabs } from "./scene/SectionSlabs"
 
-// Bounds of the building data in scene units — drives the plane/grid size so
-// nothing is hardcoded. Returns a square size centred on the origin that covers
-// the whole city with ~12% margin.
-function cityExtent(city: CityData | null): number {
-  if (!city) return 8000
-  let maxAbs = 0
+// Axis-aligned bounds of the building data in scene units — drives both the
+// plane/grid size and the camera auto-fit, so nothing is hardcoded.
+function computeBounds(city: CityData | null, layerGap: number): CityBounds | null {
+  if (!city) return null
+  let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity, maxH = 0
   const { count, data } = city
   for (let i = 0; i < count; i++) {
-    const cx = Math.abs(data[i * 7]) + data[i * 7 + 2] * 0.5
-    const cz = Math.abs(data[i * 7 + 1]) + data[i * 7 + 3] * 0.5
-    if (cx > maxAbs) maxAbs = cx
-    if (cz > maxAbs) maxAbs = cz
+    const cx = data[i * 7], cz = data[i * 7 + 1]
+    const halfW = data[i * 7 + 2] * 0.5, halfD = data[i * 7 + 3] * 0.5, h = data[i * 7 + 5]
+    if (cx - halfW < minX) minX = cx - halfW
+    if (cx + halfW > maxX) maxX = cx + halfW
+    if (cz - halfD < minZ) minZ = cz - halfD
+    if (cz + halfD > maxZ) maxZ = cz + halfD
+    if (h > maxH) maxH = h
   }
-  return Math.ceil((maxAbs * 2 * 1.12) / 500) * 500
+  return { minX, maxX, minZ, maxZ, maxY: layerGap + maxH }
 }
 
 export function City({ data, sections, onFocus, layerGap = 160, reducedMotion = false }: CityProps) {
@@ -38,7 +40,12 @@ export function City({ data, sections, onFocus, layerGap = 160, reducedMotion = 
     loadBoroughs(data.boroughs).then(d => { if (d) setBoroughData(d) }).catch(() => {})
   }, [data.city, data.subway, data.boroughs])
 
-  const planeSize = useMemo(() => cityExtent(cityData), [cityData])
+  const bounds = useMemo(() => computeBounds(cityData, layerGap), [cityData, layerGap])
+  const planeSize = useMemo(() => {
+    if (!bounds) return 8000
+    const span = Math.max(bounds.maxX - bounds.minX, bounds.maxZ - bounds.minZ)
+    return Math.ceil((span * 1.2) / 500) * 500
+  }, [bounds])
   const divisions = Math.round(planeSize / 130)
 
   return (
@@ -53,10 +60,11 @@ export function City({ data, sections, onFocus, layerGap = 160, reducedMotion = 
         <ambientLight intensity={0.5} />
         <directionalLight position={[300, 500, 300]} intensity={0.9} />
         <directionalLight position={[0, -200, 0]} intensity={0.15} color="#3A3F47" />
-        <CameraRig reducedMotion={reducedMotion} />
+        <CameraRig reducedMotion={reducedMotion} bounds={bounds} />
         {/* L1 — underground */}
         <group position={[0, 0, 0]}>
           <GridPlane size={planeSize} divisions={divisions} fillColor="#0C0E10" fillOpacity={0.42} gridOpacity={0.045} />
+          {boroughData && <Boroughs data={boroughData} opacity={0.08} />}
           {subwayData && <SubwayLines routes={subwayData.routes} />}
         </group>
         {subwayData && <Entrances stations={subwayData.stations} layerGap={layerGap} />}

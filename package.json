@@ -9,7 +9,7 @@
     "start": "npm run start -w @dhruv/web",
     "typecheck": "npm run typecheck -w @dhruv/web",
     "check": "npm run typecheck && npm run build",
-    "data": "node scripts/data/fetch.mjs && node scripts/data/build-city.mjs && node scripts/data/build-subway.mjs && node scripts/data/build-boroughs.mjs"
+    "data": "node scripts/data/fetch.mjs && node scripts/data/build-city.mjs && node scripts/data/build-subway.mjs && node scripts/data/build-boroughs.mjs && node scripts/data/check-orientation.mjs"
   },
   "engines": { "node": ">=20.9" }
 }

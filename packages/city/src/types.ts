@@ -10,6 +10,9 @@ export interface BuildingRecord {
   h: number                // height in scene units
   delay: number            // 0-1 distance from Times Square
 }
+export interface CityBounds {
+  minX: number; maxX: number; minZ: number; maxZ: number; maxY: number
+}
 export interface SectionDef {
   id: string; label: string; sub?: string
   borough: string; anchor: [number, number]; accent: string

@@ -8,10 +8,9 @@
  */
 import { readFile, writeFile, mkdir } from "fs/promises"
 import path from "path"
+import { project as projectLonLat } from "./projection.mjs"
 const ROOT = new URL("../../", import.meta.url).pathname
-const LON0 = -73.9855, LAT0 = 40.758, K = 111320
-const cosLat = Math.cos(LAT0 * Math.PI / 180)
-function project([lon, lat]) { return [(lon - LON0) * cosLat * K, (lat - LAT0) * K] }
+function project([lon, lat]) { return projectLonLat(lon, lat) }
 function simplify(pts, tol) {
   if (pts.length < 3) return pts
   let maxD = 0, idx = 0

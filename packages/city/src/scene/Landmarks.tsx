@@ -1,15 +1,8 @@
-// Landmark data — projected in code at render time with the shared constants,
+// Landmark data — projected in code at render time with the shared projection,
 // never hand-computed. Markers and labels are rendered in step 5.
 // Coordinates and heights (metres) are from public sources (Wikipedia / NYC open data).
 
-export const LON0 = -73.9855
-export const LAT0 = 40.758
-export const K = 111320
-export const cosLat = Math.cos((LAT0 * Math.PI) / 180)
-
-export function project(lon: number, lat: number): [number, number] {
-  return [(lon - LON0) * cosLat * K, (lat - LAT0) * K]
-}
+export { project, LON0, LAT0, K, cosLat } from "../projection"
 
 export interface Landmark {
   id: string

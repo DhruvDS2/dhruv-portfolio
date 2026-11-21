@@ -26,11 +26,10 @@
 import { readFile, writeFile, mkdir } from "fs/promises"
 import { gzipSync } from "zlib"
 import path from "path"
+import { project } from "./projection.mjs"
 
 const ROOT = new URL("../../", import.meta.url).pathname
-const LON0 = -73.9855, LAT0 = 40.758, K = 111320, HEIGHT_SCALE = 0.5
-const cosLat = Math.cos(LAT0 * Math.PI / 180)
-function project(lon, lat) { return [(lon - LON0) * cosLat * K, (lat - LAT0) * K] }
+const HEIGHT_SCALE = 0.5
 
 // Keep-everything areas (dense cores); elsewhere only tall buildings survive the filter.
 const MIDTOWN_LAT = [40.748, 40.768]

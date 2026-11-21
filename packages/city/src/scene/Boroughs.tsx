@@ -2,7 +2,7 @@ import { useMemo } from "react"
 import * as THREE from "three"
 import type { BoroughData } from "../types"
 
-function BoroughRing({ ring }: { ring: [number, number][] }) {
+function BoroughRing({ ring, opacity }: { ring: [number, number][]; opacity: number }) {
   const geometry = useMemo(() => {
     const pts: number[] = []
     for (const [x, y] of ring) {
@@ -36,17 +36,17 @@ function BoroughRing({ ring }: { ring: [number, number][] }) {
 
   return (
     <lineLoop geometry={lineDistGeo}>
-      <lineDashedMaterial color="#ffffff" transparent opacity={0.15} dashSize={30} gapSize={15} />
+      <lineDashedMaterial color="#ffffff" transparent opacity={opacity} dashSize={30} gapSize={15} />
     </lineLoop>
   )
 }
 
-export function Boroughs({ data }: { data: BoroughData }) {
+export function Boroughs({ data, opacity = 0.15 }: { data: BoroughData; opacity?: number }) {
   return (
     <>
       {data.boroughs.map(borough =>
         borough.rings.map((ring, i) => (
-          <BoroughRing key={`${borough.id}-${i}`} ring={ring} />
+          <BoroughRing key={`${borough.id}-${i}`} ring={ring} opacity={opacity} />
         ))
       )}
     </>

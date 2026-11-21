@@ -8,11 +8,9 @@
  */
 import { readFile, writeFile, mkdir } from "fs/promises"
 import path from "path"
+import { project } from "./projection.mjs"
 const ROOT = new URL("../../", import.meta.url).pathname
 const GTFS = path.join(ROOT, "data-raw/gtfs")
-const LON0 = -73.9855, LAT0 = 40.758, K = 111320
-const cosLat = Math.cos(LAT0 * Math.PI / 180)
-function project(lat, lon) { return [(lon - LON0) * cosLat * K, (lat - LAT0) * K] }
 function splitCsvLine(line) {
   const fields = [], n = line.length
   let i = 0, field = ""
@@ -77,14 +75,14 @@ for (const [routeId, shapeIds] of routeShapes) {
   const shapes = []
   for (const sid of shapeIds) {
     const pts = (rawShapes.get(sid) ?? []).sort((a,b) => a.seq - b.seq)
-      .map(p => project(p.lat, p.lon))
+      .map(p => project(p.lon, p.lat))
     shapes.push(dpSimplify(pts, 20))
   }
   routes.push({ id: routeId, color, shapes })
 }
 const stations = stopsCsv
   .filter(s => !s.parent_station)
-  .map(s => { const [x,y] = project(+s.stop_lat, +s.stop_lon); return { id: s.stop_id, name: s.stop_name, x, y } })
+  .map(s => { const [x,y] = project(+s.stop_lon, +s.stop_lat); return { id: s.stop_id, name: s.stop_name, x, y } })
 const out = path.join(ROOT, "apps/web/public/data")
 await mkdir(out, { recursive: true })
 await writeFile(path.join(out, "subway.json"), JSON.stringify({ routes, stations }))

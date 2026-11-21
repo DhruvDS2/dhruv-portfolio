@@ -4,14 +4,7 @@ import { useFrame } from "@react-three/fiber"
 import * as THREE from "three"
 import type { SectionDef } from "../types"
 
-const LON0 = -73.9855
-const LAT0 = 40.758
-const K = 111320
-const cosLat = Math.cos((LAT0 * Math.PI) / 180)
-
-function project(lon: number, lat: number): [number, number] {
-  return [(lon - LON0) * cosLat * K, (lat - LAT0) * K]
-}
+import { project } from "../projection"
 
 const POSITIONS: Record<string, [number, number]> = {
   about:      project(-73.9857, 40.758),
