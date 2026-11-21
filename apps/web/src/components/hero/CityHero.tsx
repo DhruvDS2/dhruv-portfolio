@@ -29,8 +29,19 @@ function useReducedMotion() {
   return rm
 }
 
+function useViewZoomed() {
+  const [zoomed, setZoomed] = useState(false)
+  useEffect(() => {
+    const onState = (e: Event) => setZoomed(!(e as CustomEvent).detail?.atDefault)
+    window.addEventListener("city:viewstate", onState)
+    return () => window.removeEventListener("city:viewstate", onState)
+  }, [])
+  return zoomed
+}
+
 export function CityHero() {
   const rm = useReducedMotion()
+  const zoomed = useViewZoomed()
   return (
     <div style={{ width: "100vw", height: "100vh", position: "relative", overflow: "hidden" }}>
       <City
@@ -42,6 +53,20 @@ export function CityHero() {
         sections={SECTIONS}
         reducedMotion={rm}
       />
+      {zoomed && (
+        <button
+          onClick={() => window.dispatchEvent(new CustomEvent("city:reset-view"))}
+          style={{
+            position: "absolute", right: 24, bottom: 24, zIndex: 10,
+            padding: "8px 14px", border: "1px solid #2A2E35", borderRadius: 6,
+            background: "rgba(5,6,7,0.8)", color: "#EDEDED",
+            font: "500 12px/1 ui-monospace, 'JetBrains Mono', monospace", letterSpacing: "0.04em",
+            cursor: "pointer", backdropFilter: "blur(4px)",
+          }}
+        >
+          RESET VIEW
+        </button>
+      )}
     </div>
   )
 }
