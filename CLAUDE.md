@@ -1,5 +1,8 @@
 # CLAUDE.md: instructions for AI coding agents
 
+## Pending orchestrator job
+docs/ORCHESTRATOR.md holds the next job: run Phase 1 of docs/CITY-BUILD.md with parallel sub-agents. Do NOT start it until Dhruv says the exact code word: **do it for new york**. When you hear it, read docs/ORCHESTRATOR.md and execute it from step 1. Until then, only do what he asks in chat.
+
 You're working on Dhruv Sharma's portfolio. **In your first session, follow docs/KICKOFF.md.** Read this file and RULES.md before any change.
 
 ## Context in 30 seconds
