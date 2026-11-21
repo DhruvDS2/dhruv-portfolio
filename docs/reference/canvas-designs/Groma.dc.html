@@ -1,0 +1,347 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>8 — Groma NYC</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500;700&amp;family=JetBrains+Mono:wght@400;500;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#050607}
+.gr a{color:inherit;text-decoration:none}
+.gr .bul{display:inline-flex;align-items:center;justify-content:center;border-radius:50%;font-weight:700;flex:none;line-height:1}
+</style>
+</helmet>
+<div class="gr" style="font-family: 'Helvetica Neue', Helvetica, 'Inter Tight', Arial, sans-serif; background: #050607; color: #EDEDED; -webkit-font-smoothing: antialiased;">
+  <header style="background: #050607; padding-top: 10px;">
+    <div style="border-top: 1.5px solid #EDEDED; display: flex; align-items: center; justify-content: space-between; padding: 16px 80px 18px;">
+      <span style="font-size: 22px; font-weight: 700; letter-spacing: -0.01em;">Dhruv Sharma</span>
+      <nav aria-label="Primary" style="display: flex; gap: 24px; font-size: 14px; font-weight: 500;">
+        <a href="#" style="display: flex; align-items: center; gap: 9px;"><span class="bul" style="width: 28px; height: 28px; font-size: 15px; background: #FCCC0A; color: #0B0B0B;">A</span>About</a>
+        <a href="#" style="display: flex; align-items: center; gap: 9px;"><span class="bul" style="width: 28px; height: 28px; font-size: 15px; background: #00933C; color: #fff;">P</span>Projects</a>
+        <a href="#" style="display: flex; align-items: center; gap: 9px;"><span class="bul" style="width: 28px; height: 28px; font-size: 15px; background: #0039A6; color: #fff;">E</span>Experience</a>
+        <a href="#" style="display: flex; align-items: center; gap: 9px;"><span class="bul" style="width: 28px; height: 28px; font-size: 15px; background: #FF6319; color: #fff;">T</span>Travel</a>
+        <a href="#" style="display: flex; align-items: center; gap: 9px;"><span class="bul" style="width: 28px; height: 28px; font-size: 15px; background: #EE352E; color: #fff;">I</span>Interests</a>
+        <a href="#" style="display: flex; align-items: center; gap: 9px;"><span class="bul" style="width: 28px; height: 28px; font-size: 15px; background: #808183; color: #fff;">S</span>Say hi</a>
+      </nav>
+    </div>
+  </header>
+  <section style="position: relative; height: 940px; overflow: hidden;">
+    <canvas ref="{{ setCanvas }}" aria-label="Layered isometric New York: subway underground, Manhattan and Brooklyn rising above" style="position: absolute; inset: 0; width: 100%; height: 100%; display: block;"></canvas>
+    <div style="position: absolute; left: 80px; top: 110px; width: 420px; pointer-events: none;">
+      <div style="display: inline-flex; align-items: center; gap: 10px; background: #FCCC0A; color: #0B0B0B; padding: 7px 12px 7px 9px; font-size: 12px; font-weight: 700; letter-spacing: 0.08em;"><span style="width: 0; height: 0; border-left: 7px solid transparent; border-right: 7px solid transparent; border-bottom: 12px solid #0B0B0B;"></span>UNDER CONSTRUCTION</div>
+      <h1 style="margin: 22px 0 0; font-size: 100px; line-height: 0.92; font-weight: 700; letter-spacing: -0.045em;">Dhruv<br>Sharma</h1>
+      <div style="margin-top: 22px; font-size: 17px; font-weight: 700;">Engineer <span style="color: #7C828C; font-weight: 400;">→</span> Researcher <span style="color: #7C828C; font-weight: 400;">→</span> Curious, casually</div>
+      <p style="margin: 16px 0 0; font-size: 22px; line-height: 1.38;">Hey, I'm Dhruv. I work at the intersection of ML research, RL environments and applied AI.</p>
+      <div style="margin-top: 14px; font-size: 14px; color: #7C828C;">CS at UT Dallas, May 2027</div>
+    </div>
+    <div style="position: absolute; left: 80px; bottom: 50px; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px; color: #7C828C; line-height: 1.8;">
+      <div><span style="display: inline-block; width: 18px; border-top: 1.5px dashed #E8A33D; vertical-align: middle; margin-right: 8px;"></span>station entrance</div>
+      <div><span style="display: inline-block; width: 12px; height: 9px; background: #2E6E5E; vertical-align: middle; margin-right: 14px;"></span>section, click to open</div>
+    </div>
+    <div style="position: absolute; right: 60px; bottom: 34px; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px; color: #7C828C;">{{hint}}</div>
+  </section>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"layerGap":{"editor":"range","default":90,"min":30,"max":180,"step":5,"section":"Scene"},"heightScale":{"editor":"range","default":1,"min":0.4,"max":2,"step":0.1,"section":"Scene"},"tilt":{"editor":"range","default":56,"min":35,"max":70,"step":1,"unit":"°","section":"Scene"},"trains":{"editor":"enum","default":"on","options":["on","off"],"section":"Scene"},"$preview":{"width":1440,"height":1015}}'>
+class Component extends DCLogic {
+  componentDidMount() {
+    var self = this;
+    this._alive = true; this._mx = 0; this._my = 0; this._sx = 0; this._sy = 0;
+    this._onMove = function (e) {
+      self._mx = e.clientX / (window.innerWidth || 1) - 0.5; self._my = e.clientY / (window.innerHeight || 1) - 0.5;
+      if (self._cv) { var r = self._cv.getBoundingClientRect(); self._pt = [e.clientX - r.left, e.clientY - r.top]; }
+    };
+    window.addEventListener('pointermove', this._onMove);
+    this._setup();
+    var last = performance.now(), T = 0;
+    var frame = function (now) {
+      if (!self._alive) return;
+      var dt = Math.min(0.05, (now - last) / 1000); last = now; T += dt;
+      self._draw(T);
+      self._raf = requestAnimationFrame(frame);
+    };
+    this._raf = requestAnimationFrame(frame);
+  }
+  componentWillUnmount() {
+    this._alive = false;
+    if (this._raf) cancelAnimationFrame(this._raf);
+    window.removeEventListener('pointermove', this._onMove);
+  }
+  _rand(seed) { var s = seed >>> 0; return function () { s = (Math.imul(s ^ (s >>> 15), 2246822519) + 3266489917) >>> 0; s ^= s >>> 13; return (s >>> 0) / 4294967296; }; }
+  _inside(p, poly) {
+    var c = false;
+    for (var i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+      if (((poly[i][1] > p[1]) !== (poly[j][1] > p[1])) && (p[0] < (poly[j][0] - poly[i][0]) * (p[1] - poly[i][1]) / (poly[j][1] - poly[i][1]) + poly[i][0])) c = !c;
+    }
+    return c;
+  }
+  _setup() {
+    this._land = {
+      nj: [[-260, -330], [250, -330], [250, 640], [170, 760], [-260, 760]],
+      si: [[60, 850], [330, 830], [360, 1000], [220, 1120], [40, 1060]],
+      qn: [[485, 205], [1120, 205], [1120, 600], [640, 600], [560, 520], [478, 520], [478, 215]],
+      bk: [[478, 520], [560, 520], [640, 600], [1120, 600], [1120, 1120], [400, 1120], [400, 790], [478, 700]],
+      bx: [[300, -330], [880, -330], [880, 175], [478, 175], [462, -95], [300, -95]],
+      mh: [[284, -80], [452, -80], [462, 190], [446, 650], [372, 735], [284, 650]]
+    };
+    var L = function (c, pts) { return { c: c, pts: pts }; };
+    this._lines = [
+      L('#EE352E', [[322, -300], [322, 620], [360, 660], [470, 770], [470, 1080]]),
+      L('#0039A6', [[302, -300], [302, 640], [362, 700], [760, 700], [860, 800], [1100, 800]]),
+      L('#0039A6', [[302, 300], [470, 300], [520, 250], [700, 250], [760, 190], [1060, 190]]),
+      L('#FF6319', [[420, -300], [420, 30], [376, 74], [376, 630], [420, 674], [540, 794], [540, 1100]]),
+      L('#FF6319', [[376, 320], [520, 320], [580, 380], [1100, 380]]),
+      L('#FCCC0A', [[600, 200], [600, 270], [530, 340], [392, 340], [392, 620], [440, 668], [610, 838], [610, 1100]]),
+      L('#00933C', [[470, -300], [470, 150], [412, 208], [412, 640], [452, 680], [530, 758], [740, 968], [740, 1080]]),
+      L('#B933AD', [[330, 360], [500, 360], [540, 320], [1080, 320]]),
+      L('#A7A9AC', [[312, 470], [480, 470], [560, 550], [820, 550], [900, 630], [900, 700]]),
+      L('#6CBE45', [[540, 230], [540, 420], [600, 480], [600, 660], [560, 700], [560, 900]]),
+      L('#996633', [[404, 600], [500, 600], [640, 460], [1100, 460]])
+    ];
+    for (var i = 0; i < this._lines.length; i++) {
+      var ln = this._lines[i], len = 0, segs = [];
+      for (var j = 1; j < ln.pts.length; j++) { var d = Math.hypot(ln.pts[j][0] - ln.pts[j - 1][0], ln.pts[j][1] - ln.pts[j - 1][1]); segs.push(d); len += d; }
+      ln.segs = segs; ln.len = len;
+    }
+    this._sections = [
+      { t: 'About', sub: 'Times Square', p: [352, 318], w: 64, d: 46, h: 22, c: '#FCCC0A' },
+      { t: 'Projects', sub: 'Downtown Brooklyn', p: [600, 780], w: 110, d: 72, h: 22, c: '#00933C' },
+      { t: 'Experience', sub: 'The Bronx', p: [620, -60], w: 110, d: 72, h: 22, c: '#0039A6' },
+      { t: 'Travel', sub: 'Queens · JFK', p: [860, 420], w: 110, d: 72, h: 22, c: '#FF6319' },
+      { t: 'Interests', sub: 'Staten Island', p: [205, 950], w: 90, d: 64, h: 18, c: '#EE352E' },
+      { t: 'Say hi', sub: 'Last stop', p: [1040, 270], w: 80, d: 54, h: 16, c: '#808183' }
+    ];
+    this._landmarks = [
+      { t: 'Empire State', p: [372, 395], w: 13, d: 13, h: 150 },
+      { t: '270 Park · JPMC', p: [414, 352], w: 14, d: 12, h: 128 },
+      { t: 'One WTC', p: [352, 618], w: 14, d: 14, h: 175 },
+      { t: '432 Park', p: [432, 268], w: 8, d: 8, h: 150 },
+      { t: 'Hudson Yards', p: [300, 372], w: 15, d: 13, h: 118 }
+    ];
+    var rnd = this._rand(1904), B = [];
+    var self = this;
+    var tall = function (x, y) {
+      var mid = Math.exp(-(Math.pow(x - 380, 2) + Math.pow(y - 360, 2)) / (2 * 75 * 75));
+      var fidi = Math.exp(-(Math.pow(x - 390, 2) + Math.pow(y - 630, 2)) / (2 * 50 * 50));
+      var bk = Math.exp(-(Math.pow(x - 545, 2) + Math.pow(y - 715, 2)) / (2 * 45 * 45));
+      var lic = Math.exp(-(Math.pow(x - 540, 2) + Math.pow(y - 330, 2)) / (2 * 30 * 30));
+      return Math.max(mid * 1, fidi * 1.05, bk * 0.55, lic * 0.5);
+    };
+    for (var gx = 160; gx < 1120; gx += 17) {
+      for (var gy = -240; gy < 1080; gy += 17) {
+        var pt = [gx + 8, gy + 8], where = null;
+        if (this._inside(pt, this._land.mh)) where = 'mh';
+        else if (this._inside(pt, this._land.bk)) where = 'bk';
+        else if (this._inside(pt, this._land.qn)) where = 'qn';
+        else if (this._inside(pt, this._land.bx)) where = 'bx';
+        else if (this._inside(pt, this._land.si)) where = 'si';
+        if (!where) continue;
+        var tv = tall(pt[0], pt[1]), keep = where === 'mh' ? 0.88 : (tv > 0.15 ? 0.75 : 0.07);
+        if (rnd() > keep) continue;
+        var near = false;
+        for (var s = 0; s < this._sections.length; s++) if (Math.abs(pt[0] - this._sections[s].p[0]) < this._sections[s].w / 2 + 10 && Math.abs(pt[1] - this._sections[s].p[1]) < this._sections[s].d / 2 + 10) near = true;
+        for (var l = 0; l < this._landmarks.length; l++) if (Math.abs(pt[0] - this._landmarks[l].p[0]) < 14 && Math.abs(pt[1] - this._landmarks[l].p[1]) < 14) near = true;
+        if (near) continue;
+        var h = (where === 'mh' ? 8 : 4) + rnd() * (where === 'mh' ? 14 : 6) + tv * (40 + rnd() * 80);
+        B.push({ p: pt, w: 11 + rnd() * 3, d: 11 + rnd() * 3, h: h, kind: 0, delay: Math.hypot(pt[0] - 360, pt[1] - 330) / 900 + rnd() * 0.15 });
+      }
+    }
+    for (var m = 0; m < this._landmarks.length; m++) { var LM = this._landmarks[m]; B.push({ p: LM.p, w: LM.w, d: LM.d, h: LM.h, kind: 1, name: LM.t, delay: 0.1 + m * 0.05 }); }
+    for (var q = 0; q < this._sections.length; q++) { var S = this._sections[q]; B.push({ p: S.p, w: S.w, d: S.d, h: S.h, kind: 2, sec: q, delay: 0.5 + q * 0.06 }); }
+    this._bld = B;
+    this._stations = [[362, 340], [412, 360], [412, 470], [404, 600], [530, 758], [540, 320], [760, 380], [470, -100], [610, 1100], [1080, 320], [600, 480], [880, 460]];
+    this._lift = {};
+  }
+  _proj(x, y, z) {
+    var C = this._cam, dx = x - C.fx, dy = y - C.fy;
+    var X = dx * C.cy - dy * C.sy, Y = dx * C.sy + dy * C.cy;
+    return [C.ox + X * C.s, C.oy + (Y * C.cp - z * C.sp) * C.s, Y * C.sp + z * C.cp];
+  }
+  _poly(g, pts, z) {
+    g.beginPath();
+    for (var i = 0; i < pts.length; i++) { var q = this._proj(pts[i][0], pts[i][1], z); if (i) g.lineTo(q[0], q[1]); else g.moveTo(q[0], q[1]); }
+    g.closePath();
+  }
+  _at(ln, d) {
+    for (var i = 0; i < ln.segs.length; i++) {
+      if (d <= ln.segs[i] || i === ln.segs.length - 1) { var f = ln.segs[i] ? Math.min(1, d / ln.segs[i]) : 0, a = ln.pts[i], b = ln.pts[i + 1]; return [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f]; }
+      d -= ln.segs[i];
+    }
+    return ln.pts[ln.pts.length - 1];
+  }
+  _partial(ln, frac) {
+    var target = ln.len * frac, out = [ln.pts[0]], acc = 0;
+    for (var i = 0; i < ln.segs.length; i++) { if (acc + ln.segs[i] >= target) { out.push(this._at(ln, target)); return out; } acc += ln.segs[i]; out.push(ln.pts[i + 1]); }
+    return out;
+  }
+  _ease(x) { x = Math.max(0, Math.min(1, x)); return x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2; }
+  _back(x) { x = Math.max(0, Math.min(1, x)); var c1 = 1.4, c3 = c1 + 1; return 1 + c3 * Math.pow(x - 1, 3) + c1 * Math.pow(x - 1, 2); }
+  _grid(g, z, x0, y0, x1, y1, step, col) {
+    g.strokeStyle = col; g.lineWidth = 1; g.beginPath();
+    for (var x = x0; x <= x1; x += step) { var a = this._proj(x, y0, z), b = this._proj(x, y1, z); g.moveTo(a[0], a[1]); g.lineTo(b[0], b[1]); }
+    for (var y = y0; y <= y1; y += step) { var c = this._proj(x0, y, z), d = this._proj(x1, y, z); g.moveTo(c[0], c[1]); g.lineTo(d[0], d[1]); }
+    g.stroke();
+  }
+  _box(g, b, z0, h, top, left, right, edge) {
+    var x0 = b.p[0] - b.w / 2, x1 = b.p[0] + b.w / 2, y0 = b.p[1] - b.d / 2, y1 = b.p[1] + b.d / 2;
+    var base = [[x0, y0], [x1, y0], [x1, y1], [x0, y1]];
+    var P = base.map(function (c) { return this._proj(c[0], c[1], z0); }, this), Q = base.map(function (c) { return this._proj(c[0], c[1], z0 + h); }, this);
+    for (var i = 0; i < 4; i++) {
+      var j = (i + 1) % 4, cross = (P[j][0] - P[i][0]) * (Q[i][1] - P[i][1]) - (P[j][1] - P[i][1]) * (Q[i][0] - P[i][0]);
+      if (cross >= 0) continue;
+      g.beginPath(); g.moveTo(P[i][0], P[i][1]); g.lineTo(P[j][0], P[j][1]); g.lineTo(Q[j][0], Q[j][1]); g.lineTo(Q[i][0], Q[i][1]); g.closePath();
+      g.fillStyle = (i % 2) ? left : right; g.fill();
+      if (edge) { g.strokeStyle = edge; g.lineWidth = 1; g.stroke(); }
+    }
+    g.beginPath(); g.moveTo(Q[0][0], Q[0][1]); for (var k = 1; k < 4; k++) g.lineTo(Q[k][0], Q[k][1]); g.closePath();
+    g.fillStyle = top; g.fill();
+    if (edge) { g.strokeStyle = edge; g.lineWidth = 1; g.stroke(); }
+    return Q;
+  }
+  _draw(T) {
+    var cv = this._cv; if (!cv) return;
+    var p = this.props || {};
+    var dpr = Math.min(2, window.devicePixelRatio || 1), W = cv.clientWidth, H = cv.clientHeight;
+    if (!W || !H) return;
+    if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); }
+    var g = cv.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    g.fillStyle = '#050607'; g.fillRect(0, 0, W, H);
+    this._sx += (this._mx - this._sx) * 0.04; this._sy += (this._my - this._sy) * 0.04;
+    var intro = this._ease(T / 2.2);
+    var gap = (p.layerGap == null ? 90 : p.layerGap) * this._ease((T - 0.6) / 1.6), hs = p.heightScale == null ? 1 : p.heightScale;
+    var yaw = (-32 + this._sx * 14 + Math.sin(T * 0.1) * 2) * Math.PI / 180, tilt = ((p.tilt == null ? 56 : p.tilt) - 18 * (1 - intro) + this._sy * 6) * Math.PI / 180;
+    var s = Math.min(W / 1440, H / 940) * (0.6 + 0.1 * intro);
+    this._cam = { fx: 600, fy: 420, cy: Math.cos(yaw), sy: Math.sin(yaw), cp: Math.cos(tilt), sp: Math.sin(tilt), s: s, ox: W * 0.66, oy: H * 0.56 };
+    var zS = gap;
+    var mono = '"JetBrains Mono", ui-monospace, Menlo, monospace';
+
+    g.globalAlpha = Math.min(1, T / 0.8);
+    this._poly(g, [[160, -240], [1120, -240], [1120, 1080], [160, 1080]], 0);
+    g.fillStyle = 'rgba(255,255,255,0.015)'; g.fill(); g.strokeStyle = 'rgba(255,255,255,0.16)'; g.lineWidth = 1; g.stroke();
+    this._grid(g, 0, 160, -240, 1120, 1080, 40, 'rgba(255,255,255,0.045)');
+    var lab = this._proj(170, 1070, 0);
+    g.fillStyle = 'rgba(255,255,255,0.38)'; g.font = '500 ' + Math.max(10, 11 * s * 1.7) + 'px ' + mono; g.textAlign = 'left';
+    g.fillText('L1  underground · subway', lab[0] + 6, lab[1] - 6);
+
+    var draw = this._ease((T - 0.3) / 1.8);
+    g.lineCap = 'round'; g.lineJoin = 'round';
+    for (var li = 0; li < this._lines.length; li++) {
+      var pts = this._partial(this._lines[li], draw);
+      g.beginPath();
+      for (var k = 0; k < pts.length; k++) { var q = this._proj(pts[k][0], pts[k][1], 0); if (k) g.lineTo(q[0], q[1]); else g.moveTo(q[0], q[1]); }
+      g.strokeStyle = this._lines[li].c; g.lineWidth = 3 * s * 1.7; g.globalAlpha = 1; g.stroke();
+    }
+    g.globalAlpha = 1;
+    if (p.trains !== 'off' && T > 2.2) {
+      for (var t = 0; t < this._lines.length; t++) {
+        var Lt = this._lines[t], ph = ((T * 45 / Lt.len) + t * 0.21) % 2, u = ph > 1 ? 2 - ph : ph, tp = this._at(Lt, u * Lt.len), tq = this._proj(tp[0], tp[1], 0);
+        g.fillStyle = '#FFFFFF'; g.fillRect(tq[0] - 2, tq[1] - 2, 4, 4);
+      }
+    }
+
+    var planeA = this._ease((T - 0.8) / 1);
+    if (planeA > 0) {
+      g.globalAlpha = planeA;
+      this._poly(g, [[160, -240], [1120, -240], [1120, 1080], [160, 1080]], zS);
+      g.fillStyle = 'rgba(12,14,16,0.42)'; g.fill(); g.strokeStyle = 'rgba(255,255,255,0.18)'; g.stroke();
+      this._grid(g, zS, 160, -240, 1120, 1080, 40, 'rgba(255,255,255,0.035)');
+      var keys = ['nj', 'si', 'qn', 'bk', 'bx', 'mh'];
+      for (var kk = 0; kk < keys.length; kk++) {
+        this._poly(g, this._land[keys[kk]], zS);
+        g.fillStyle = keys[kk] === 'nj' ? 'rgba(255,255,255,0.02)' : 'rgba(255,255,255,0.045)'; g.fill();
+        g.strokeStyle = 'rgba(255,255,255,0.22)'; g.setLineDash([3, 3]); g.stroke(); g.setLineDash([]);
+      }
+      var lab2 = this._proj(170, 1070, zS);
+      g.fillStyle = 'rgba(255,255,255,0.38)'; g.font = '500 ' + Math.max(10, 11 * s * 1.7) + 'px ' + mono;
+      g.fillText('L2  street level · 5 boroughs', lab2[0] + 6, lab2[1] - 6);
+      g.globalAlpha = 1;
+    }
+
+    var entA = this._ease((T - 1.8) / 0.8);
+    if (entA > 0) {
+      g.strokeStyle = 'rgba(232,163,61,' + (0.75 * entA).toFixed(3) + ')'; g.lineWidth = 1; g.setLineDash([3, 3]);
+      for (var e = 0; e < this._stations.length; e++) {
+        var st = this._stations[e], a0 = this._proj(st[0], st[1], 0), a1 = this._proj(st[0], st[1], zS * entA);
+        g.beginPath(); g.moveTo(a0[0], a0[1]); g.lineTo(a1[0], a1[1]); g.stroke();
+      }
+      g.setLineDash([]);
+      for (var e2 = 0; e2 < this._stations.length; e2++) {
+        var s2 = this._stations[e2], b0 = this._proj(s2[0], s2[1], 0), b1 = this._proj(s2[0], s2[1], zS);
+        g.fillStyle = '#FFFFFF'; g.fillRect(b0[0] - 2.5, b0[1] - 2.5, 5, 5);
+        g.globalAlpha = entA; g.fillStyle = '#E8A33D'; g.fillRect(b1[0] - 3, b1[1] - 2, 6, 4); g.globalAlpha = 1;
+      }
+    }
+
+    var hover = -1;
+    var order = this._bld.map(function (b, i) { return i; });
+    var self = this;
+    var depth = this._bld.map(function (b) { return self._proj(b.p[0], b.p[1], 0)[2]; });
+    order.sort(function (a, b) { return depth[a] - depth[b]; });
+    var tops = [];
+    for (var oi = 0; oi < order.length; oi++) {
+      var b = this._bld[order[oi]], rise = this._back((T - 1.4 - b.delay * 1.6) / 0.9);
+      if (rise <= 0) continue;
+      var lift = this._lift[order[oi]] || 0;
+      var h = b.h * hs * rise + lift;
+      if (b.kind === 2) {
+        var Q = this._box(g, b, zS, h, b.hot ? '#3B8F79' : '#2E6E5E', '#22262B', '#1A1D21', 'rgba(255,255,255,0.12)');
+        tops.push({ b: b, Q: Q, i: order[oi] });
+      } else if (b.kind === 1) {
+        var Q1 = this._box(g, b, zS, h, '#4A505A', '#2C3036', '#22252A', 'rgba(255,255,255,0.10)');
+        tops.push({ b: b, Q: Q1, i: order[oi] });
+      } else {
+        var tone = 0.75 + Math.min(0.25, b.h / 400);
+        this._box(g, b, zS, h, 'rgb(' + Math.round(54 * tone) + ',' + Math.round(58 * tone) + ',' + Math.round(65 * tone) + ')', '#202328', '#181A1E', null);
+      }
+    }
+
+    if (this._pt) {
+      for (var ti = tops.length - 1; ti >= 0; ti--) {
+        var tq2 = tops[ti]; if (tq2.b.kind !== 2) continue;
+        g.beginPath(); g.moveTo(tq2.Q[0][0], tq2.Q[0][1]); for (var z = 1; z < 4; z++) g.lineTo(tq2.Q[z][0], tq2.Q[z][1]); g.closePath();
+        if (g.isPointInPath(this._pt[0] * dpr, this._pt[1] * dpr)) { hover = tq2.i; break; }
+      }
+    }
+    for (var bi = 0; bi < this._bld.length; bi++) {
+      var BB = this._bld[bi]; if (BB.kind !== 2) continue;
+      BB.hot = bi === hover;
+      this._lift[bi] = (this._lift[bi] || 0) + ((BB.hot ? 14 : 0) - (this._lift[bi] || 0)) * 0.18;
+    }
+    cv.style.cursor = hover >= 0 ? 'pointer' : 'default';
+    this._hoverSec = hover >= 0 ? this._bld[hover].sec : null;
+
+    var labA = this._ease((T - 2.4) / 0.7);
+    if (labA > 0) {
+      g.globalAlpha = labA;
+      for (var tl = 0; tl < tops.length; tl++) {
+        var TT = tops[tl], cx = (TT.Q[0][0] + TT.Q[2][0]) / 2, cy = (TT.Q[0][1] + TT.Q[2][1]) / 2;
+        if (TT.b.kind === 2) {
+          var S = this._sections[TT.b.sec];
+          
+          g.fillStyle = '#F2F2F2'; g.font = '700 ' + Math.round(13 * s * 1.7) + 'px ' + mono; g.textAlign = 'center';
+          g.fillText(S.t, cx, cy - 2 * s * 1.7);
+          g.fillStyle = 'rgba(242,242,242,0.6)'; g.font = '400 ' + Math.round(9.5 * s * 1.7) + 'px ' + mono;
+          g.fillText(S.sub, cx, cy + 10 * s * 1.7);
+        } else {
+          g.fillStyle = 'rgba(242,242,242,0.75)'; g.font = '500 ' + Math.round(9.5 * s * 1.7) + 'px ' + mono; g.textAlign = 'left';
+          g.fillText(TT.b.name, cx + 8, cy - 4);
+          g.fillStyle = '#4FD1B5'; g.fillRect(cx - 3, cy - 3, 6, 6);
+        }
+      }
+      g.globalAlpha = 1;
+    }
+  }
+  renderVals() {
+    var self = this;
+    if (!this._setCanvas) this._setCanvas = function (el) { self._cv = el; };
+    return { setCanvas: this._setCanvas, hint: 'hover a section · move to orbit' };
+  }
+}
+</script>
+</body>
+</html>

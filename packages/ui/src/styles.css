@@ -1,0 +1,221 @@
+/* ==========================================================================
+   @dhruv/ui — design tokens + journal components
+   Theme is driven by <html data-theme="light|dark">. Everything reads tokens,
+   so a new project gets the full look by importing this file.
+   ========================================================================== */
+
+:root,
+[data-theme="light"] {
+  --paper: #f2efe8;          /* page background (warm off-white) */
+  --paper-raised: #fbfaf6;   /* cards, nav pill */
+  --paper-sunk: #e9e6df;     /* photo placeholders, wells */
+  --ink: #1a1917;            /* primary text */
+  --ink-2: #3a3833;          /* body text */
+  --muted: #55524c;          /* labels, meta (4.5:1 on --paper) */
+  --line: #d9d4ca;           /* hairlines */
+  --dot: rgba(26, 25, 23, 0.09); /* dotted-grid paper */
+  --shadow: 0 14px 30px rgba(0, 0, 0, 0.14);
+  --hero-ink: #16181b;       /* text over the day skyline */
+  --hero-shadow: 0 1px 14px rgba(230, 238, 246, 0.85), 0 0 2px rgba(230, 238, 246, 0.9);
+
+  --hl-yellow: #f7d55c;      /* highlighter marks */
+  --hl-blue: #c9d3f5;
+  --hl-pink: #f3b8cf;
+  --tag-blue: #e4eef8;
+  --tag-purple: #f1e5f2;
+  --tag-green: #e6f2e6;
+
+  --industry: #1f4fa3;       /* lanyard + badge band colors */
+  --research: #d6467e;
+  --stamp-red: #a4442c;
+  --stamp-blue: #1f4fa3;
+  --stamp-green: #2f6b4f;
+  --metro-yellow: #f7c33c;   /* MetroCard stat tiles */
+  --metro-blue: #1f4fa3;
+
+  --feature-bg: #121316;     /* dark feature card */
+  --feature-ink: #edebe6;
+
+  --font-script: "Playwrite US Trad", "Caveat", cursive;
+  --font-serif: "Cormorant Garamond", Georgia, serif;
+  --font-sans: "Inter Tight", "Helvetica Neue", Arial, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, monospace;
+  --font-hand: "Caveat", cursive;
+
+  --radius-card: 10px;
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  color-scheme: light;
+}
+
+[data-theme="dark"] {
+  --paper: #0f1216;
+  --paper-raised: #171b21;
+  --paper-sunk: #1f242b;
+  --ink: #edebe6;
+  --ink-2: #cfccc5;
+  --muted: #a3a09a;
+  --line: #2c323a;
+  --dot: rgba(237, 235, 230, 0.06);
+  --shadow: 0 14px 34px rgba(0, 0, 0, 0.5);
+  --hero-ink: #f4f4f4;
+  --hero-shadow: 0 2px 16px rgba(4, 10, 24, 0.85), 0 0 2px rgba(4, 10, 24, 0.9);
+
+  --hl-yellow: rgba(247, 213, 92, 0.45);
+  --hl-blue: rgba(140, 160, 240, 0.4);
+  --hl-pink: rgba(243, 140, 180, 0.4);
+  --tag-blue: rgba(120, 160, 220, 0.22);
+  --tag-purple: rgba(190, 140, 200, 0.22);
+  --tag-green: rgba(120, 190, 130, 0.22);
+
+  --feature-bg: #070809;
+  color-scheme: dark;
+}
+
+/* ---- Paper ------------------------------------------------------------- */
+.ds-paper {
+  background-color: var(--paper);
+  background-image: radial-gradient(var(--dot) 1px, transparent 1px);
+  background-size: 22px 22px;
+  color: var(--ink);
+  font-family: var(--font-sans);
+  transition: background-color 0.6s var(--ease-out), color 0.6s var(--ease-out);
+}
+
+/* ---- Type -------------------------------------------------------------- */
+.ds-script-heading {
+  font-family: var(--font-script);
+  font-weight: 400;
+  font-size: clamp(40px, 6vw, 72px);
+  line-height: 1.4;
+  margin: 0;
+}
+.ds-serif { font-family: var(--font-serif); }
+.ds-mono { font-family: var(--font-mono); }
+.ds-hand { font-family: var(--font-hand); }
+.ds-label {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.1em;
+  color: var(--muted);
+  text-transform: uppercase;
+}
+
+/* Highlighter mark behind a word */
+.ds-hl {
+  padding: 0 0.15em;
+  background: linear-gradient(transparent 38%, var(--hl, var(--hl-yellow)) 38%, var(--hl, var(--hl-yellow)) 88%, transparent 88%);
+}
+.ds-hl[data-color="blue"] { --hl: var(--hl-blue); }
+.ds-hl[data-color="pink"] { --hl: var(--hl-pink); }
+
+.ds-tag { padding: 0 0.25em; border-radius: 4px; background: var(--tag, var(--tag-blue)); }
+.ds-tag[data-color="purple"] { --tag: var(--tag-purple); }
+.ds-tag[data-color="green"] { --tag: var(--tag-green); }
+
+/* ---- Polaroid ---------------------------------------------------------- */
+.ds-polaroid {
+  position: relative;
+  display: inline-block;
+  background: #fff;
+  padding: 12px 12px 42px;
+  box-shadow: var(--shadow);
+  transform: rotate(var(--tilt, -3deg));
+  transition: transform 0.5s var(--ease-out);
+}
+.ds-polaroid:hover { transform: rotate(0deg) scale(1.03); }
+.ds-polaroid__tape {
+  position: absolute; top: -12px; left: 50%; width: 70px; height: 22px; margin-left: -35px;
+  background: rgba(247, 213, 92, 0.8);
+}
+.ds-polaroid__img { display: block; width: var(--w, 200px); height: var(--h, 220px); object-fit: cover; background: #d9d4ca; }
+.ds-polaroid__caption {
+  position: absolute; left: 14px; bottom: 8px; font-family: var(--font-hand); font-size: 22px; color: #1a1917;
+}
+
+/* ---- Passport stamp ---------------------------------------------------- */
+.ds-stamp {
+  display: inline-flex; align-items: center; justify-content: center; text-align: center;
+  border: 3px solid var(--stamp, var(--stamp-red)); color: var(--stamp, var(--stamp-red));
+  font-family: var(--font-mono); font-size: 11px; font-weight: 700; letter-spacing: 0.06em; line-height: 1.35;
+  transform: rotate(var(--tilt, -8deg));
+  opacity: 0.88;
+  padding: 8px 12px; border-radius: 6px;
+}
+.ds-stamp[data-shape="round"] { width: 92px; height: 92px; border-radius: 50%; padding: 0; }
+.ds-stamp[data-color="blue"] { --stamp: var(--stamp-blue); }
+.ds-stamp[data-color="green"] { --stamp: var(--stamp-green); }
+
+/* ---- Lanyard badge ----------------------------------------------------- */
+.ds-rail {
+  height: 12px; border-radius: 6px;
+  background: linear-gradient(#b9b6af, #8e8b84); box-shadow: 0 3px 6px rgba(0, 0, 0, 0.2);
+}
+.ds-badge-wrap { display: flex; flex-direction: column; align-items: center; transform-origin: top center; }
+.ds-badge-wrap:hover { animation: ds-swing 1.6s var(--ease-out); }
+@keyframes ds-swing {
+  0% { transform: rotate(0deg); } 20% { transform: rotate(4deg); } 45% { transform: rotate(-3deg); }
+  70% { transform: rotate(1.5deg); } 100% { transform: rotate(0deg); }
+}
+.ds-badge-strap { width: 14px; height: var(--strap, 44px); background: var(--band, var(--industry)); }
+.ds-badge {
+  width: 100%; background: #fff; color: #1a1917; border-radius: var(--radius-card);
+  box-shadow: var(--shadow); overflow: hidden; transform: rotate(var(--tilt, 0deg));
+}
+.ds-badge__band {
+  display: flex; justify-content: space-between; align-items: center;
+  background: var(--band, var(--industry)); color: #fff;
+  font-family: var(--font-mono); font-size: 11px; font-weight: 700; letter-spacing: 0.12em; padding: 6px 12px;
+}
+.ds-badge__now { background: #1a1917; padding: 0 6px; border-radius: 3px; }
+.ds-badge__body { padding: 18px; display: flex; flex-direction: column; gap: 8px; }
+.ds-badge__metric { font-size: 34px; font-weight: 800; letter-spacing: -0.02em; line-height: 1.05; }
+.ds-badge__dates { border-top: 1px dashed #c9c5bc; padding-top: 8px; font-family: var(--font-mono); font-size: 12px; font-weight: 700; }
+.ds-badge[data-kind="research"], .ds-badge-wrap[data-kind="research"] { --band: var(--research); }
+
+/* ---- MetroCard stat ---------------------------------------------------- */
+.ds-metro {
+  border: 2px solid #1a1917; border-radius: 8px; overflow: hidden; box-shadow: 0 4px 0 #1a1917;
+  background: #fff; color: #1a1917; transition: transform 0.3s var(--ease-out), box-shadow 0.3s var(--ease-out);
+}
+.ds-metro:hover { transform: translateY(-3px); box-shadow: 0 7px 0 #1a1917; }
+.ds-metro__top { height: 14px; background: var(--metro-yellow); }
+.ds-metro__body { padding: 10px 12px; }
+.ds-metro__value { font-size: 26px; font-weight: 800; line-height: 1.1; }
+.ds-metro__label { font-family: var(--font-mono); font-size: 11px; color: #3a3833; }
+.ds-metro__stripe { height: 6px; background: var(--metro-blue); }
+
+/* ---- Pill nav + buttons ----------------------------------------------- */
+.ds-pill-nav {
+  display: flex; align-items: center; gap: 2px; padding: 5px;
+  background: var(--paper-raised); border: 1px solid var(--line); border-radius: 999px;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.12);
+  font-family: var(--font-mono); font-size: 12px; font-weight: 700; letter-spacing: 0.06em;
+}
+.ds-pill-nav a { color: var(--ink); text-decoration: none; padding: 10px 12px; border-radius: 999px; }
+.ds-pill-nav a:hover, .ds-pill-nav a[aria-current="true"] { background: var(--ink); color: var(--paper); }
+.ds-btn {
+  display: inline-flex; align-items: center; gap: 8px; cursor: pointer; border: 0;
+  font: inherit; font-weight: 700; padding: 10px 14px; border-radius: 999px;
+  background: var(--ink); color: var(--paper);
+}
+.ds-btn-hand {
+  font-family: var(--font-hand); font-size: 24px; font-weight: 700; text-decoration: none; color: #1a1917;
+  border: 2px solid #1a1917; padding: 4px 16px; box-shadow: 3px 3px 0 #1a1917; background: #fff;
+  transition: transform 0.2s, box-shadow 0.2s;
+}
+.ds-btn-hand:hover { transform: translate(-1px, -1px); box-shadow: 4px 4px 0 #1a1917; }
+
+/* ---- Cards ------------------------------------------------------------- */
+.ds-card { background: var(--paper-raised); border: 1px solid var(--line); border-radius: 8px; }
+.ds-feature-dark { background: var(--feature-bg); color: var(--feature-ink); border-radius: 6px; box-shadow: 0 30px 60px rgba(0, 0, 0, 0.3); }
+
+/* ---- Reveal on scroll -------------------------------------------------- */
+.ds-reveal { opacity: 0; transform: translateY(24px); transition: opacity 0.9s var(--ease-out), transform 0.9s var(--ease-out); }
+.ds-reveal.is-visible { opacity: 1; transform: none; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+  .ds-reveal { opacity: 1; transform: none; }
+}
+
+:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }

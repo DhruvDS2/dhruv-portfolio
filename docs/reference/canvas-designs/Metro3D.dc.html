@@ -1,0 +1,476 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>7 — Metro 3D</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+.m3 a{color:inherit;text-decoration:none}
+.m3 .bul{display:inline-flex;align-items:center;justify-content:center;border-radius:50%;color:#fff;font-weight:700;flex:none;line-height:1}
+</style>
+</helmet>
+<div class="m3" style="font-family: 'Helvetica Neue', Helvetica, 'Inter Tight', Arial, sans-serif; background: {{bg}}; color: {{ink}}; -webkit-font-smoothing: antialiased;">
+  <header style="background: #0B0B0B; color: #fff; padding-top: 10px;">
+    <div style="border-top: 1.5px solid #fff; display: flex; align-items: center; justify-content: space-between; padding: 16px 80px 18px;">
+      <span style="font-size: 22px; font-weight: 700; letter-spacing: -0.01em;">Dhruv Sharma</span>
+      <nav aria-label="Primary" style="display: flex; gap: 26px; font-size: 14px; font-weight: 500;">
+        <a href="#" style="display: flex; align-items: center; gap: 9px;"><span class="bul" style="width: 30px; height: 30px; font-size: 16px; background: #FCCC0A; color: #0B0B0B;">A</span>About</a>
+        <a href="#" style="display: flex; align-items: center; gap: 9px;"><span class="bul" style="width: 30px; height: 30px; font-size: 16px; background: #00933C; color: #fff;">P</span>Projects</a>
+        <a href="#" style="display: flex; align-items: center; gap: 9px;"><span class="bul" style="width: 30px; height: 30px; font-size: 16px; background: #0039A6; color: #fff;">E</span>Experience</a>
+        <a href="#" style="display: flex; align-items: center; gap: 9px;"><span class="bul" style="width: 30px; height: 30px; font-size: 16px; background: #FF6319; color: #fff;">T</span>Travel</a>
+        <a href="#" style="display: flex; align-items: center; gap: 9px;"><span class="bul" style="width: 30px; height: 30px; font-size: 16px; background: #EE352E; color: #fff;">I</span>Interests</a>
+        <a href="#" style="display: flex; align-items: center; gap: 9px;"><span class="bul" style="width: 30px; height: 30px; font-size: 16px; background: #808183; color: #fff;">S</span>Say hi</a>
+      </nav>
+    </div>
+  </header>
+  <section style="position: relative; height: 920px; overflow: hidden;">
+    <canvas ref="{{ setCanvas }}" aria-label="New York City subway map that tilts into 3D" style="position: absolute; inset: 0; width: 100%; height: 100%; display: block;"></canvas>
+    <div style="position: absolute; left: 80px; top: 110px; width: 430px; pointer-events: none; opacity: {{heroOp}}; transition: opacity .4s;">
+      <div style="display: inline-flex; align-items: center; gap: 10px; background: #FCCC0A; color: #0B0B0B; padding: 7px 12px 7px 9px; font-size: 12px; font-weight: 700; letter-spacing: 0.08em;"><span style="width: 0; height: 0; border-left: 7px solid transparent; border-right: 7px solid transparent; border-bottom: 12px solid #0B0B0B;"></span>UNDER CONSTRUCTION</div>
+      <h1 style="margin: 22px 0 0; font-size: 100px; line-height: 0.92; font-weight: 700; letter-spacing: -0.045em;">Dhruv<br>Sharma</h1>
+      <div style="margin-top: 22px; font-size: 17px; font-weight: 700;">Engineer <span style="color: {{sub}}; font-weight: 400;">→</span> Researcher <span style="color: {{sub}}; font-weight: 400;">→</span> Curious, casually</div>
+      <p style="margin: 16px 0 0; font-size: 22px; line-height: 1.38; max-width: 410px;">Hey, I'm Dhruv. I work at the intersection of ML research, RL environments and applied AI.</p>
+      <div style="margin-top: 14px; font-size: 14px; color: {{sub}};">CS at UT Dallas, May 2027</div>
+    </div>
+    <div style="position: absolute; left: 80px; top: 110px; width: 430px; opacity: {{panelOp}}; pointer-events: {{panelPE}}; transition: opacity .4s;">
+      <div style="display: flex; align-items: center; gap: 14px;"><span class="bul" style="width: 44px; height: 44px; font-size: 22px; background: {{pColor}}; color: {{pBulInk}};">{{pLetter}}</span><span style="font-size: 15px; font-weight: 500; color: {{sub}};">{{pBorough}}</span></div>
+      <h2 style="margin: 18px 0 0; font-size: 84px; line-height: 0.95; font-weight: 700; letter-spacing: -0.045em;">{{pTitle}}</h2>
+      <div style="display: {{globeDisp}}; margin-top: 14px;">
+        <canvas ref="{{ setGlobe }}" aria-label="Globe showing the ten cities Dhruv has lived in" style="width: 400px; height: 400px; display: block; cursor: grab; touch-action: none;"></canvas>
+        <div style="display: grid; grid-template-columns: repeat(5, auto); justify-content: space-between; gap: 8px 12px; font-size: 12px; color: {{sub}}; margin-top: 8px;"><span><b style="color:{{ink}}">1</b>&nbsp; Ahmedabad</span><span><b style="color:{{ink}}">2</b>&nbsp; Toronto</span><span><b style="color:{{ink}}">3</b>&nbsp; Mumbai</span><span><b style="color:{{ink}}">4</b>&nbsp; Bangalore</span><span><b style="color:{{ink}}">5</b>&nbsp; San Jose</span><span><b style="color:{{ink}}">6</b>&nbsp; Charlotte</span><span><b style="color:{{ink}}">7</b>&nbsp; Orlando</span><span><b style="color:{{ink}}">8</b>&nbsp; St. Louis</span><span><b style="color:{{ink}}">9</b>&nbsp; Austin</span><span><b style="color:{{ink}}">10</b>&nbsp; Dallas</span></div>
+        <div style="display: flex; align-items: center; gap: 8px; margin-top: 12px;">
+          <button type="button" onClick="{{ gWorld }}" style="font: inherit; font-size: 12px; font-weight: 500; cursor: pointer; background: {{bg}}; color: {{ink}}; border: 1.5px solid {{ink}}; padding: 6px 12px;">World</button>
+          <button type="button" onClick="{{ gUSA }}" style="font: inherit; font-size: 12px; font-weight: 500; cursor: pointer; background: {{bg}}; color: {{ink}}; border: 1.5px solid {{ink}}; padding: 6px 12px;">USA</button>
+          <button type="button" onClick="{{ gIndia }}" style="font: inherit; font-size: 12px; font-weight: 500; cursor: pointer; background: {{bg}}; color: {{ink}}; border: 1.5px solid {{ink}}; padding: 6px 12px;">India</button>
+          <button type="button" onClick="{{ gOut }}" aria-label="Zoom out" style="font: inherit; font-size: 12px; font-weight: 500; cursor: pointer; background: {{bg}}; color: {{ink}}; border: 1.5px solid {{ink}}; padding: 6px 12px; margin-left: auto; width: 32px; padding: 6px 0;">−</button>
+          <button type="button" onClick="{{ gIn }}" aria-label="Zoom in" style="font: inherit; font-size: 12px; font-weight: 500; cursor: pointer; background: {{bg}}; color: {{ink}}; border: 1.5px solid {{ink}}; padding: 6px 12px; width: 32px; padding: 6px 0;">+</button>
+        </div>
+        <div style="font-size: 12px; color: {{sub}}; margin-top: 10px;">Drag to spin, scroll or pinch to zoom, click a city to fly to it.</div>
+      </div>
+      <div style="display: {{rowsDisp}}; margin-top: 30px; border-top: 1.5px solid {{ink}};">
+<div style="display: flex; justify-content: space-between; align-items: baseline; gap: 16px; padding: 14px 0; border-bottom: 1px solid {{rule}};"><span style="font-size: 19px; font-weight: 700;">{{r1a}}</span><span style="font-size: 14px; color: {{sub}}; text-align: right;">{{r1b}}</span></div>
+<div style="display: flex; justify-content: space-between; align-items: baseline; gap: 16px; padding: 14px 0; border-bottom: 1px solid {{rule}};"><span style="font-size: 19px; font-weight: 700;">{{r2a}}</span><span style="font-size: 14px; color: {{sub}}; text-align: right;">{{r2b}}</span></div>
+<div style="display: flex; justify-content: space-between; align-items: baseline; gap: 16px; padding: 14px 0; border-bottom: 1px solid {{rule}};"><span style="font-size: 19px; font-weight: 700;">{{r3a}}</span><span style="font-size: 14px; color: {{sub}}; text-align: right;">{{r3b}}</span></div>
+<div style="display: flex; justify-content: space-between; align-items: baseline; gap: 16px; padding: 14px 0; border-bottom: 1px solid {{rule}};"><span style="font-size: 19px; font-weight: 700;">{{r4a}}</span><span style="font-size: 14px; color: {{sub}}; text-align: right;">{{r4b}}</span></div>
+<div style="display: flex; justify-content: space-between; align-items: baseline; gap: 16px; padding: 14px 0; border-bottom: 1px solid {{rule}};"><span style="font-size: 19px; font-weight: 700;">{{r5a}}</span><span style="font-size: 14px; color: {{sub}}; text-align: right;">{{r5b}}</span></div>
+      </div>
+      <button type="button" onClick="{{ back }}" style="margin-top: 28px; font: inherit; font-size: 13px; font-weight: 500; cursor: pointer; background: {{bg}}; color: {{ink}}; border: 1.5px solid {{ink}}; padding: 9px 16px;">Back to the map</button>
+    </div>
+    <button type="button" onClick="{{ replay }}" style="opacity: {{heroOp}}; position: absolute; left: 80px; bottom: 56px; font: inherit; font-size: 13px; font-weight: 500; cursor: pointer; background: {{bg}}; color: {{ink}}; border: 1.5px solid {{ink}}; padding: 9px 16px;">Replay</button>
+    <div style="position: absolute; right: 60px; bottom: 34px; font-size: 12px; color: {{sub}};">Click a borough. Move your mouse to orbit.</div>
+  </section>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"mode":{"editor":"enum","default":"night","options":["day","night"],"section":"Map"},"tilt":{"editor":"range","default":58,"min":20,"max":72,"step":1,"unit":"°","section":"Map"},"height":{"editor":"range","default":16,"min":0,"max":40,"step":1,"section":"Map"},"speed":{"editor":"range","default":1,"min":0.3,"max":2,"step":0.1,"section":"Map"},"trains":{"editor":"enum","default":"on","options":["on","off"],"section":"Map"},"$preview":{"width":1440,"height":995}}'>
+class Component extends DCLogic {
+  componentDidMount() {
+    var self = this;
+    this._alive = true; this._mx = 0; this._my = 0; this._sx = 0; this._sy = 0;
+    this._onMove = function (e) { self._cx = e.clientX; self._cy = e.clientY; self._mx = e.clientX / (window.innerWidth || 1) - 0.5; self._my = e.clientY / (window.innerHeight || 1) - 0.5; };
+    window.addEventListener('pointermove', this._onMove);
+    if (!this._sections) this._setup();
+    var last = performance.now(), T = 0, tick = 0;
+    var frame = function (now) {
+      if (!self._alive) return;
+      var dt = Math.min(0.05, (now - last) / 1000); last = now;
+      if (self._restart) { T = 0; self._restart = false; }
+      var sp = (self.props && self.props.speed) || 1;
+      T += dt * sp; tick += dt;
+      self._draw(T, tick);
+      if ((self.state || {}).focus === 0) self._drawGlobe(dt, tick); else self._gStart = null;
+      self._raf = requestAnimationFrame(frame);
+    };
+    this._raf = requestAnimationFrame(frame);
+  }
+  componentWillUnmount() {
+    this._alive = false;
+    if (this._raf) cancelAnimationFrame(this._raf);
+    window.removeEventListener('pointermove', this._onMove);
+  }
+  _setup() {
+    this._land = [
+      { n: 'nj', p: [[-420, -380], [250, -380], [250, 640], [170, 760], [-420, 760]] },
+      { n: 'si', sec: 4, p: [[60, 850], [330, 830], [360, 1000], [220, 1140], [40, 1060]] },
+      { n: 'qn', sec: 3, p: [[485, 205], [1180, 205], [1180, 600], [640, 600], [560, 520], [478, 520], [478, 215]] },
+      { n: 'bk', sec: 1, p: [[478, 520], [560, 520], [640, 600], [1180, 600], [1180, 1160], [400, 1160], [400, 790], [478, 700]] },
+      { n: 'bx', sec: 2, p: [[300, -380], [900, -380], [900, 175], [478, 175], [462, -95], [300, -95]] },
+      { n: 'mh', sec: 0, p: [[284, -80], [452, -80], [462, 190], [446, 650], [372, 735], [284, 650]] }
+    ];
+    this._parks = [
+      { p: [[352, 120], [400, 120], [400, 260], [352, 260]] },
+      { p: [[600, 760], [680, 760], [680, 840], [600, 840]] },
+      { p: [[700, -260], [800, -260], [800, -120], [700, -120]] }
+    ];
+    this._labels = [
+      { sec: 0, p: [262, 580], s: 30, a: 'right' },
+      { sec: 2, p: [600, -200], s: 30, a: 'center' },
+      { sec: 3, p: [930, 268], s: 30, a: 'center' },
+      { sec: 1, p: [880, 1010], s: 30, a: 'center' },
+      { sec: 4, p: [200, 955], s: 24, a: 'center' }
+    ];
+    this._contact = [1080, 320];
+    this._camC = [560, 380]; this._camZ = 1; this._lift = [0, 0, 0, 0, 0, 0];
+    this._sections = [
+      { b: 'Manhattan', t: 'About', l: 'A', c: '#FCCC0A', bi: '#0B0B0B', rows: [['CS at UT Dallas', 'Class of 2027'], ['ML research', 'LLM memory · Iyer Lab'], ['Based in', 'Richardson, TX'], ['Grew up', 'Ten cities, three countries'], ['Obsessed with', 'New York']] },
+      { b: 'Brooklyn', t: 'Projects', l: 'P', c: '#00933C', bi: '#FFFFFF', rows: [['Faxtract', '95.7% field accuracy'], ['Kindling', '73% PQL precision'], ['PhoneGym', 'Building'], ['PulseForge', '0.16 ms overhead'], ['ArgusLabs', 'HackUTD 2026']] },
+      { b: 'The Bronx', t: 'Experience', l: 'E', c: '#0039A6', bi: '#FFFFFF', rows: [['Koyal AI', 'SWE Intern · 2026'], ['Resolution', 'API Docs Intern · 2026'], ['Iyer Lab, UT Dallas', 'ML Researcher · now'], ['CUR decomposition', 'Researcher · 2025 – 26'], ['UT Dallas', 'BS CS · May 2027']] },
+      { b: 'Queens', t: 'Travel', l: 'T', c: '#FF6319', bi: '#FFFFFF', rows: [['New York', 'Visited · [next]'], ['San Francisco', 'Summer 2026'], ['[place]', '[when]'], ['[place]', '[when]'], ['[place]', '[when]']] },
+      { b: 'Staten Island', t: 'Interests', l: 'I', c: '#EE352E', bi: '#FFFFFF', rows: [['Basketball', '[favorite player]'], ['Hiking', '[favorite trail]'], ['New York', '[favorite spot]'], ['Travel', '[next trip]'], ['[one more]', '[detail]']] },
+      { b: 'Last stop', t: 'Say hi', l: 'S', c: '#808183', bi: '#FFFFFF', rows: [['Email', 'tosharmadhruv@gmail.com'], ['GitHub', 'DhruvDS2'], ['LinkedIn', 'dhruv-sharma182'], ['X', '@DhruvSharma182'], ['Devpost', 'dhruvds']] }
+    ];
+    var L = function (c, pts, name) { return { c: c, pts: pts, name: name }; };
+    this._lines = [
+      L('#EE352E', [[322, -360], [322, 620], [360, 660], [470, 770], [470, 1080]], '1 2 3'),
+      L('#0039A6', [[302, -330], [302, 640], [362, 700], [760, 700], [860, 800], [1120, 800]], 'A C E'),
+      L('#0039A6', [[302, 300], [470, 300], [520, 250], [700, 250], [760, 190], [1060, 190]], 'E'),
+      L('#FF6319', [[420, -300], [420, 30], [376, 74], [376, 630], [420, 674], [540, 794], [540, 1110]], 'B D F M'),
+      L('#FF6319', [[376, 320], [520, 320], [580, 380], [1100, 380]], 'F M'),
+      L('#FCCC0A', [[600, 200], [600, 270], [530, 340], [392, 340], [392, 620], [440, 668], [610, 838], [610, 1120]], 'N Q R W'),
+      L('#00933C', [[470, -360], [470, 150], [412, 208], [412, 640], [452, 680], [530, 758], [740, 968], [740, 1080]], '4 5 6'),
+      L('#B933AD', [[340, 320], [362, 342], [362, 360]].slice(0, 0).concat([[330, 360], [500, 360], [540, 320], [1080, 320]]), '7'),
+      L('#A7A9AC', [[312, 470], [480, 470], [560, 550], [820, 550], [900, 630], [900, 700]], 'L'),
+      L('#6CBE45', [[540, 230], [540, 420], [600, 480], [600, 660], [560, 700], [560, 900]], 'G'),
+      L('#996633', [[404, 600], [500, 600], [640, 460], [1120, 460]], 'J Z'),
+      L('#808183', [[330, 360], [404, 360]], 'S')
+    ];
+    for (var i = 0; i < this._lines.length; i++) {
+      var ln = this._lines[i], len = 0, segs = [];
+      for (var j = 1; j < ln.pts.length; j++) { var d = Math.hypot(ln.pts[j][0] - ln.pts[j - 1][0], ln.pts[j][1] - ln.pts[j - 1][1]); segs.push(d); len += d; }
+      ln.segs = segs; ln.len = len;
+    }
+    this._stations = [
+      { t: 'Times Sq', p: [362, 340] }, { t: 'Union Sq', p: [412, 470] },
+      { t: 'Fulton St', p: [404, 600] }, { t: 'Atlantic Av', p: [530, 758] }, { t: 'Court Sq', p: [540, 320] },
+      { t: 'Jackson Hts', p: [760, 380] }, { t: '161 St', p: [470, -100] }, { t: 'Coney Island', p: [610, 1120] }
+    ];
+    this._you = [345, 420];
+  }
+  _at(ln, d) {
+    for (var i = 0; i < ln.segs.length; i++) {
+      if (d <= ln.segs[i] || i === ln.segs.length - 1) {
+        var f = ln.segs[i] ? Math.min(1, d / ln.segs[i]) : 0, a = ln.pts[i], b = ln.pts[i + 1];
+        return [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f];
+      }
+      d -= ln.segs[i];
+    }
+    return ln.pts[ln.pts.length - 1];
+  }
+
+  _globeSetup() {
+    var rows = ["0000000000001200013f821ffffffffe0000001c20000000000000003800000000000000", "0000000000031c0dc2000051ffffffff00000000000000007c000008ffe0000000000000", "00000000000007001bff00003ffffffe000000000000000700000bffffc0000383800000", "000000000007f011ce37c0003ffffff3000000000000000c00003ffff8ec100060000000", "00000000000fffb1e8ef70000ffffff4000000000000003001c07fffffffff01f8000000", "c000300000043ff01c3ffe0001ffffee004000000800003807dddfffffffff7fff800001", "0003fffc01603ffe1c023fc00cfffff800000001bf00000007dfffffffffffffffff02c0", "801ffffffffff77227de0f8001ffffc00000000ffffc0022fdefffffffffffffffffffff", "f007ffffffffffbfeffe33f807fff8000000000fffff93ffffdeffffffffffffffffffff", "ff09ffffffffffffffe80fdc07fff0025000003fffe27fffffffffffffffffffffffffff", "0c1fffffffffffffffdc3fe003fe0007f800007f8ff4ffffffffffffffffffffffffffff", "0101ffffffffffffff2b01f801ff0000c000007f3ffffffffffffffffffffffffffffffe", "000ffffffffffffffc04206000fc0000000007fc7fffffffffffffffffffffffffffeff8", "000ffefffffffffff8003e00003c0000000003fc7ffffffffffffffffffffffffff89fc0", "0007fd01fffffffff0003f08000800000000077e21ffffffffffffffffffffffffe06000", "000078003ffffffff8007f9c0000000000040e7c1fffffffffffffffffffffff8001c000", "00002c000ffffffffc001ffe00000000001c00384fffffffffffffffffffffff0003c000", "0000800007ffffffffc09ffe00000000000c03307ffffffffffffffffffffffc0007e000", "0008000001fffffffffcffffc0000000006e0140fffffffffffffffffffffff0000fc000", "0020000000fffffffffc7fffe000000000e301ffffffffffffffffffffffffff00070000", "00000000007ffffffffe7fffe000000000e78fffffffffffffffffffffffffffe0060000", "00000000003fffffffffffff800000000007bfffffffffffffffffffffffffffa0040000", "00000000003fffffffffffc83000000000007fffffffffffffffffffffffffff20000000", "00000000000bfffffffffff87c000000000fffffffffffffffffffffffffffff00000000", "000000000003fffffffffff2040000000003fffffffffffffffffffffffffffe00000000", "000000000007fffffffffff9000000000001ffffff31fffffffffffffffffffc00000000", "000000000007ffffffffffcc000000000001ffdfff13fffffffffffffffffff840000000", "000000000007ffffffffff10000000000041fce7fe00fffffffffffffffffff070000000", "00000000000ffffffffffe0000000000007fe171fc007fffffffffffffffff8020000000", "000000000007fffffffff80000000000007f811cfffc7fffffffffffffffff0080000000", "000000000007fffffffff80000000000007f0102c7ffffffffffffffffff7c00c0000000", "000000000007fffffffff00000000000007f0000e7fffffffffffffffffc0e0080000000", "000000000003ffffffffe00000000000007e001063fffffffffffffffffec60580000000", "000000000001ffffffffe000000000000010ff000027ffffffffffffffff870700000000", "000000000001ffffffffe00000000000001fff800027fffffffffffffffe043e00000000", "0000000000003fffffff800000000000003fff80000fffffffffffffffff00b800000000", "0000000000003fffffff000000000000007ffff0c00fffffffffffffffff808000000000", "00000000000013fffffe00000000000000fffffcfcffffffffffffffffff800000000000", "00000000000013ffff8600000000000000fffffffffffcffffffffffffffc00000000000", "00000000000001ffe00300000000000001ffffffffdffe7fffffffffffff800000000000", "0000000000000cffc00300000000000007ffffffffe7fe3fffffffffffff800000000000", "000000000000027fc0010000000000000fffffffffe7ff83ffffffffffff000000000000", "000000000000027fc0004000000000000ffffffffff3ff8807fffffffffe000000000000", "000000000000001fc0000000000000001ffffffffff1fffe01fffffffffc800000000000", "000000000000001fc003c400000000001ffffffffff9ffff00fffffffff0800000000000", "000020000000000fc0e06400000000001ffffffffffdfffe00fff83ffc00000000000000", "000010000000000fe0c00400000000001ffffffffffcfffc003ff83ff980000000000000", "0000000000000007f1800b80000000001ffffffffffc7ff8003ff01ff900000000000000", "0000000000000001ff800000000000001ffffffffffe3ff0001fc00bf800c00000000000", "000000000000000037800000000000001ffffffffffe3fc0001f801bfc00c00000000000", "000000000000000003f80000000000083fffffffffffbf00001f0003fe00c00000000000", "000000000000000000f80000000000001fffffffffffdc00000f0001fe00200000000000", "000000000000000000380000000000001fffffffffffe000000f00013e00100000000000", "000000000000000000180780000000000fffffffffffe180000700013e00280000000000", "0000000000000000000c1dfc0000000007ffffffffffff80000600000800380000000000", "000000000000000000077fff0000000007ffffffffffff00000680010000080000000000", "000000000000000000013fff8000000003ffffffffffff00000080010000180000400000", "000000000000000000003fffc000000000ff8ffffffffe0000008000c004180000000000", "000000000000000000003ffffc00000000620ffffffffe000000000ce00c000000000000", "000000000000000000003ffffe000000000000fffffffc0000000002601c000000000000", "000000000000000000007ffffe000000000000fffffff80000000003207c020000000000", "000000000000000000007fffff000000000000ffffffe00000000001d1fe100000000000", "00000000000000000000fffffe000000000001ffffffc00000000000e1fc008000000000", "00000000000000000001fffffff00000000001ffffff800000000000f0f9c06000000000", "00000000000000000000fffffffc0000000000ffffff00000000000070f9c02780000000", "00000000000000000001ffffffff80000000007fffff0000000000003800403ff0000000", "00000000000000000001fffffffff0000000003ffffe00000000000018004003f8400000", "00000000000000000001fffffffff0000000003ffffe00000000000006000011fc080000", "00000000000000000000fffffffff0000000003ffffe00000000000003c00003fc000000", "000000000000000000007ffffffff0000000001fffff0000000000000006080066000000", "000000000000000000007fffffffe0000000001fffff0000000000000000900003000000", "000000000000000000003fffffffc0000000001fffff0000000000000000000000000000", "000000000000000000001fffffffc0000000001fffff010000000000000000f860000000", "020000000000000000001fffffff80000000003fffff030000000000000004f860000000", "000000000000000000000fffffff80000000003fffff03000000000000000ff870000200", "0000000000000000000007ffffff80000000007fffff0f000000000000001ffc70000201", "0000008000000000000001ffffff80000000007ffffc1f000000000000003ffff8000002", "0000000000000000000000ffffff00000000003ffff81e000000000000007ffff8000000", "0000000000000000000000ffffff00000000003ffff00e00000000000001fffffe000000", "0000000000000000000000fffffe00000000001ffff01e0000000000000ffffffe000800", "0000000000000000000000fffffc00000000000ffff01c0000000000001fffffff000000", "0000000000000000000000ffffe000000000000ffff01c0000000000001fffffff800000", "0000000000000000000000ffffc000000000000fffe0180000000000001fffffffe00000", "0000000000000000000001ffff8000000000000fffc0000000000000001fffffffc00000", "0000000800000000000001ffff8000000000000fffc0000000000000001fffffffe00000", "0000000000000000000001ffff80000000000007ffc0000000000000000fffffffe00000", "0000000000000000000001ffff00000000000003ff80000000000000000fffffffe00000", "0000000000000000000001fffc00000000000003ff00000000000000000fffffffc00000", "0000000000000000000001fffc00000000000001fe00000000000000000ff01fffc00000", "0000000000000000000001fff800000000000001f800000000000000000fe00bff800000", "0000000000000000000003ffc000000000000000000000000000000000000001ff800000", "0000000000000000000003ffe000000000000000000000000000000000000000ff000010", "0000000000000000000007ffc000000000000000000000000000000000000000ff00000a", "0000000000000000000007ff00000000000000000000000000000000000000000000000c", "0000000000000000000007fc000000000000000000000000000000000000000002000008", "0000000000000000000007f000000000000000000000000000000000000000000e000028", "0000000000000000000003f000000000000000000000000000000000000000000e000060", "0000000000000000000003f00000000000000000000000000000000000000000000001c0", "000000000000000000000fe0000000000000000000000000000000000000000000000380", "000000000000000000000fc0000000000000000000000000000000000000000000000100", "000000000000000000000fe0000000000000000000000000000000000000000000000000", "000000000000000000001fc0000000000000000000000000000000000000000000000000", "000000000000000000000f80000000000000000000000000000000000000000000000000", "000000000000000000000f81800000000000000000000000000000000000000000000000", "000000000000000000000580000000000000000000000000000000000000000000000000", "0000000000000000000007c0000000000000000000000000000000000000000000000000", "0000000000000000000000c0000000000000000000000000000000000000000000000000", "000000000000000000000000000000000000000000000000000000000000000000000000", "000000000000000000000000000000000000000000000000000000000000000000000000"], pts = [];
+    for (var r = 0; r < 109; r++) for (var c = 0; c < 288; c++) {
+      var v = parseInt(rows[r][c >> 2], 16);
+      if ((v >> (3 - (c & 3))) & 1) pts.push(this._vec(78 - (r + 0.5) * 1.25, -180 + (c + 0.5) * 1.25));
+    }
+    this._gPts = pts;
+    this._cities = [
+      ['Ahmedabad', 23.02, 72.57], ['Toronto', 43.65, -79.38], ['Mumbai', 19.08, 72.88], ['Bangalore', 12.97, 77.59],
+      ['San Jose', 37.34, -121.89], ['Charlotte', 35.23, -80.84], ['Orlando', 28.54, -81.38], ['St. Louis', 38.63, -90.2],
+      ['Austin', 30.27, -97.74], ['Dallas', 32.78, -96.8]
+    ].map(function (c, i) { return { n: c[0], lat: c[1], lon: c[2], i: i }; });
+    var self = this;
+    this._cities.forEach(function (c) { c.v = self._vec(c.lat, c.lon); });
+    this._legs = [];
+    for (var k = 1; k < this._cities.length; k++) {
+      var a = this._cities[k - 1].v, b = this._cities[k].v, dot = Math.max(-1, Math.min(1, a[0] * b[0] + a[1] * b[1] + a[2] * b[2])), om = Math.acos(dot), arc = [];
+      for (var t = 0; t <= 48; t++) {
+        var u = t / 48, sa = om ? Math.sin((1 - u) * om) / Math.sin(om) : 1 - u, sb = om ? Math.sin(u * om) / Math.sin(om) : u, h = 1 + Math.sin(Math.PI * u) * Math.min(0.16, om * 0.12);
+        arc.push([(a[0] * sa + b[0] * sb) * h, (a[1] * sa + b[1] * sb) * h, (a[2] * sa + b[2] * sb) * h]);
+      }
+      var m = arc[24], mn = Math.hypot(m[0], m[1], m[2]);
+      this._legs.push({ arc: arc, mid: this._cities[k], from: this._cities[k - 1], clat: Math.asin(m[2] / mn) * 180 / Math.PI, clon: Math.atan2(m[1], m[0]) * 180 / Math.PI, z: Math.max(1, Math.min(3.2, 0.5 / (om + 0.12))) });
+    }
+    this._gLon = 75; this._gLat = 18; this._gVel = 0; this._gHover = -1; this._gZoom = 0.25; this._gZoomT = 1;
+  }
+  _vec(lat, lon) { var p = lat * Math.PI / 180, l = lon * Math.PI / 180; return [Math.cos(p) * Math.cos(l), Math.cos(p) * Math.sin(l), Math.sin(p)]; }
+  _gp(v, R, cx, cy) {
+    var l0 = this._gLon * Math.PI / 180, p0 = this._gLat * Math.PI / 180;
+    var x1 = v[0] * Math.cos(-l0) - v[1] * Math.sin(-l0), y1 = v[0] * Math.sin(-l0) + v[1] * Math.cos(-l0), z1 = v[2];
+    var depth = x1 * Math.cos(p0) + z1 * Math.sin(p0), up = -x1 * Math.sin(p0) + z1 * Math.cos(p0);
+    return [cx + y1 * R, cy - up * R, depth, Math.hypot(y1, up)];
+  }
+  _drawGlobe(dt, tick) {
+    var cv = this._gl; if (!cv) return;
+    if (!this._gPts) this._globeSetup();
+    var self = this, night = (this.props || {}).mode !== 'day';
+    if (!cv._wired) {
+      cv._wired = true;
+      cv.addEventListener('wheel', function (e) { e.preventDefault(); self._gTouched = true; self._gZoomT = Math.max(0.9, Math.min(7, (self._gZoomT || 1) * Math.exp(-e.deltaY * 0.0015))); }, { passive: false });
+      cv.addEventListener('dblclick', function () { self._gTouched = true; self._gZoomT = Math.min(7, self._gZoomT * 1.8); });
+      cv.addEventListener('pointerdown', function (e) { self._pts = self._pts || {}; self._pts[e.pointerId] = [e.clientX, e.clientY]; self._pinch = null; self._gDrag = [e.clientX, e.clientY]; self._gTouched = true; cv.setPointerCapture(e.pointerId); cv.style.cursor = 'grabbing'; });
+      cv.addEventListener('pointermove', function (e) {
+        var r = cv.getBoundingClientRect(); self._gMouse = [e.clientX - r.left, e.clientY - r.top];
+        if (self._pts && Object.keys(self._pts).length === 2) {
+          self._pts[e.pointerId] = [e.clientX, e.clientY];
+          var pp = Object.keys(self._pts).map(function (k) { return self._pts[k]; }), dist = Math.hypot(pp[0][0] - pp[1][0], pp[0][1] - pp[1][1]);
+          if (self._pinch) self._gZoomT = Math.max(0.9, Math.min(7, self._gZoomT * dist / self._pinch));
+          self._pinch = dist; return;
+        }
+        if (self._gDrag) { var k = 0.4 / self._gZoom, dx = e.clientX - self._gDrag[0], dy = e.clientY - self._gDrag[1]; self._gLon -= dx * k; self._gLat = Math.max(-70, Math.min(75, self._gLat + dy * k)); self._gVel = -dx * k; self._gDrag = [e.clientX, e.clientY]; self._gTarget = null; }
+      });
+      var up = function (e) { if (self._pts) delete self._pts[e.pointerId]; self._pinch = null; self._gDrag = null; cv.style.cursor = 'grab'; };
+      cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up); cv.addEventListener('pointerleave', function () { self._gMouse = null; });
+      cv.addEventListener('click', function () { if (self._gHover >= 0) { var hc = self._cities[self._gHover]; self._gTarget = [hc.lon, hc.lat, Math.max(self._gZoomT, 3.2)]; self._gTouched = true; } });
+    }
+    var dpr = Math.min(2, window.devicePixelRatio || 1), W = cv.clientWidth, H = cv.clientHeight;
+    if (!W) return;
+    if (cv.width !== Math.round(W * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); }
+    var g = cv.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H);
+    if (this._gStart == null) { this._gStart = tick; this._gTouched = false; this._gTarget = null; this._gZoom = 0.25; this._gZoomT = 1; this._gLon = 75; this._gLat = 18; }
+    var age = tick - this._gStart, legT = 0.8, total = this._legs.length * legT + 0.6, prog = Math.max(0, (age - 0.6) / legT);
+    if (!this._gDrag) {
+      var aim = null;
+      if (this._gTarget != null) aim = this._gTarget;
+      else if (!this._gTouched && prog < this._legs.length) { var LG = this._legs[Math.min(this._legs.length - 1, Math.max(0, Math.floor(prog)))]; aim = [LG.clon, LG.clat, LG.z]; }
+      else if (!this._gTouched) aim = [-94, 35, 2.5];
+      if (aim) {
+        var dl = ((aim[0] - this._gLon + 540) % 360) - 180; this._gLon += dl * 0.06; this._gLat += (aim[1] - this._gLat) * 0.06; this._gZoomT = aim[2];
+        if (this._gTarget && Math.abs(dl) < 0.3 && Math.abs(aim[1] - this._gLat) < 0.3) this._gTarget = null;
+      } else { this._gVel *= 0.94; this._gLon += this._gVel + (this._gZoom < 1.4 ? 0.06 : 0); }
+    }
+    this._gZoom += (this._gZoomT - this._gZoom) * 0.07;
+    var R = W * 0.42 * this._gZoom, cx = W / 2, cy = H / 2;
+    g.save(); g.beginPath(); g.rect(0, 0, W, H); g.clip();
+    var ink = night ? [242, 242, 242] : [11, 11, 11];
+    g.fillStyle = night ? '#16191E' : '#F4F6F8'; g.beginPath(); g.arc(cx, cy, R, 0, 6.2832); g.fill();
+    g.strokeStyle = night ? '#2A2D33' : '#DADDE2'; g.lineWidth = 1; g.stroke();
+    var pts = this._gPts, ds = Math.max(1, Math.min(3.2, R / 150));
+    for (var i = 0; i < pts.length; i++) {
+      var q = this._gp(pts[i], R, cx, cy);
+      if (q[2] < 0 || q[0] < -ds || q[0] > W + ds || q[1] < -ds || q[1] > H + ds) continue;
+      g.fillStyle = 'rgba(' + ink[0] + ',' + ink[1] + ',' + ink[2] + ',' + (0.12 + q[2] * 0.55).toFixed(3) + ')';
+      var sz = ds * (0.55 + 0.45 * q[2]);
+      g.fillRect(q[0] - sz / 2, q[1] - sz / 2, sz, sz);
+    }
+    g.lineCap = 'round';
+    for (var L = 0; L < this._legs.length; L++) {
+      var lp = Math.max(0, Math.min(1, prog - L)); if (lp <= 0) break;
+      var arc = this._legs[L].arc, n = Math.max(1, Math.round(lp * 48));
+      for (var a = 1; a <= n; a++) {
+        var p0 = this._gp(arc[a - 1], R, cx, cy), p1 = this._gp(arc[a], R, cx, cy);
+        var hidden = p1[2] < 0 && p1[3] < R / R * 1.0 && p1[3] < 1;
+        g.strokeStyle = hidden ? 'rgba(255,99,25,0.18)' : '#FF6319'; g.lineWidth = hidden ? 1.5 : 2.6;
+        g.beginPath(); g.moveTo(p0[0], p0[1]); g.lineTo(p1[0], p1[1]); g.stroke();
+      }
+      if (lp < 1) { var hp = this._gp(arc[n], R, cx, cy); g.fillStyle = '#FF6319'; g.beginPath(); g.arc(hp[0], hp[1], 4.5, 0, 6.2832); g.fill(); }
+    }
+    if (age > total) {
+      var loopT = ((age - total) * 0.35) % this._legs.length, lk = Math.floor(loopT), lf = loopT - lk, la = this._legs[lk].arc, ip = la[Math.round(lf * 48)], tq = this._gp(ip, R, cx, cy);
+      if (tq[2] > -0.1 || tq[3] > 1) { g.fillStyle = night ? '#FFFFFF' : '#0B0B0B'; g.beginPath(); g.arc(tq[0], tq[1], 3.2, 0, 6.2832); g.fill(); }
+    }
+    var hov = -1, best = 14;
+    for (var c = 0; c < this._cities.length; c++) {
+      var C = this._cities[c], cq = this._gp(C.v, R, cx, cy); C.q = cq;
+      if (cq[2] < 0 || prog < c - 0.0) continue;
+      if (this._gMouse) { var dd = Math.hypot(this._gMouse[0] - cq[0], this._gMouse[1] - cq[1]); if (dd < best) { best = dd; hov = c; } }
+    }
+    this._gHover = hov;
+    if (!this._gDrag) cv.style.cursor = hov >= 0 ? 'pointer' : 'grab';
+    for (var c2 = 0; c2 < this._cities.length; c2++) {
+      var C2 = this._cities[c2], q2 = C2.q; if (q2[2] < 0 || prog < c2) continue;
+      var now = c2 === this._cities.length - 1, rr = (hov === c2 ? 7 : 5.5);
+      if (now) { var pu = (tick % 1.6) / 1.6; g.strokeStyle = 'rgba(238,53,46,' + (1 - pu).toFixed(3) + ')'; g.lineWidth = 2; g.beginPath(); g.arc(q2[0], q2[1], 6 + pu * 16, 0, 6.2832); g.stroke(); }
+      g.fillStyle = now ? '#EE352E' : (night ? '#0E0F12' : '#FFFFFF'); g.strokeStyle = night ? '#F2F2F2' : '#0B0B0B'; g.lineWidth = 2;
+      g.beginPath(); g.arc(q2[0], q2[1], rr, 0, 6.2832); g.fill(); g.stroke();
+      var show = hov === c2 || (now && hov < 0) || (this._gZoom > 2.4 && hov < 0 && q2[2] > 0.2);
+      if (show) {
+        var label = (c2 + 1) + '  ' + C2.n + (now ? '  · now' : '');
+        g.font = '700 ' + (hov === c2 ? 14 : 12) + 'px "Helvetica Neue", Helvetica, Arial, sans-serif';
+        g.textAlign = 'left'; var tw = g.measureText(label).width, lx = Math.min(W - tw - 8, q2[0] + 10), ly = q2[1] - 10;
+        if (hov === c2) { g.fillStyle = night ? '#F2F2F2' : '#0B0B0B'; g.fillRect(lx - 6, ly - 15, tw + 12, 22); g.fillStyle = night ? '#0B0B0B' : '#FFFFFF'; }
+        else { g.lineWidth = 4; g.lineJoin = 'round'; g.strokeStyle = night ? '#16191E' : '#F4F6F8'; g.strokeText(label, lx, ly); g.fillStyle = night ? '#F2F2F2' : '#0B0B0B'; }
+        g.fillText(label, lx, ly);
+      }
+    }
+    g.restore();
+  }
+  _tint(a, b, t) {
+    var A = parseInt(a.slice(1), 16), B = parseInt(b.slice(1), 16), o = [];
+    for (var sh = 16; sh >= 0; sh -= 8) o.push(Math.round(((A >> sh) & 255) + ((((B >> sh) & 255) - ((A >> sh) & 255)) * t)));
+    return 'rgb(' + o.join(',') + ')';
+  }
+  _ease(x) { x = Math.max(0, Math.min(1, x)); return x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2; }
+  _proj(x, y, z) {
+    var C = this._cam, dx = x - this._camC[0], dy = y - this._camC[1];
+    var X = dx * C.cy - dy * C.sy, Y = dx * C.sy + dy * C.cy;
+    var depth = -Y * C.sp + z * C.cp;
+    var f = 1400 / (1400 - depth * 0.55);
+    return [C.ox + X * C.s * f, C.oy + (Y * C.cp - z * C.sp) * C.s * f, f];
+  }
+  _poly(g, pts, z) {
+    g.beginPath();
+    for (var i = 0; i < pts.length; i++) { var q = this._proj(pts[i][0], pts[i][1], z); if (i) g.lineTo(q[0], q[1]); else g.moveTo(q[0], q[1]); }
+    g.closePath();
+  }
+  _path(g, pts, z, upto) {
+    g.beginPath();
+    var P = [], r = this._cornerR || 0;
+    for (var i = 0; i < pts.length; i++) P.push(this._proj(pts[i][0], pts[i][1], z));
+    g.moveTo(P[0][0], P[0][1]);
+    for (var j = 1; j < P.length - 1; j++) {
+      if (r > 0) g.arcTo(P[j][0], P[j][1], P[j + 1][0], P[j + 1][1], Math.min(r, Math.hypot(P[j][0] - P[j - 1][0], P[j][1] - P[j - 1][1]) / 2, Math.hypot(P[j + 1][0] - P[j][0], P[j + 1][1] - P[j][1]) / 2));
+      else g.lineTo(P[j][0], P[j][1]);
+    }
+    g.lineTo(P[P.length - 1][0], P[P.length - 1][1]);
+  }
+  _partial(ln, frac) {
+    var target = ln.len * frac, out = [ln.pts[0]], acc = 0;
+    for (var i = 0; i < ln.segs.length; i++) {
+      if (acc + ln.segs[i] >= target) { out.push(this._at(ln, target)); return out; }
+      acc += ln.segs[i]; out.push(ln.pts[i + 1]);
+    }
+    return out;
+  }
+  _draw(T, tick) {
+    var cv = this._cv; if (!cv) return;
+    var p = this.props || {}, night = p.mode !== 'day';
+    var dpr = Math.min(2, window.devicePixelRatio || 1), W = cv.clientWidth, H = cv.clientHeight;
+    if (!W || !H) return;
+    if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); }
+    var g = cv.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    var pal = night
+      ? { bg: '#18191B', water: '#111213', land: '#2C2E30', side: '#1B1C1E', park: '#2C2E30', edge: '#3B3E42', ink: '#F2F2F2', sub: '#8A9099', pillar: 'rgba(255,255,255,0.08)', shadow: 'rgba(0,0,0,0.55)', st: '#FFFFFF', stk: '#111111', casing: '#141516' }
+      : { bg: '#FFFFFF', water: '#B9D4EA', land: '#F4F1EA', side: '#D8D2C6', park: '#D9E8C8', edge: '#E3DED3', ink: '#0B0B0B', sub: '#6B6B6B', pillar: 'rgba(0,0,0,0.10)', shadow: 'rgba(0,0,0,0.13)', st: '#FFFFFF', stk: '#0B0B0B', casing: null };
+    g.fillStyle = pal.bg; g.fillRect(0, 0, W, H);
+
+    this._sx += (this._mx - this._sx) * 0.05; this._sy += (this._my - this._sy) * 0.05;
+    var draw = this._ease(T / 1.6), tilt = this._ease((T - 1.7) / 1.8), rise = this._ease((T - 2.6) / 1.2);
+    var tiltDeg = (p.tilt == null ? 58 : p.tilt) * tilt + this._sy * 8 * tilt;
+    var yaw = (-26 * tilt + Math.sin(tick * 0.15) * 3 * tilt + this._sx * 18 * tilt) * Math.PI / 180;
+    var foc = (this.state || {}).focus, tc = [560, 380], tz = 1;
+    if (foc != null) { if (foc === 5) tc = this._contact; else { var fp = this._land.filter(function (q) { return q.sec === foc; })[0].p, sx0 = 0, sy0 = 0; for (var fi = 0; fi < fp.length; fi++) { sx0 += fp[fi][0]; sy0 += fp[fi][1]; } tc = [sx0 / fp.length, sy0 / fp.length]; } tz = 1.75; }
+    this._camC[0] += (tc[0] - this._camC[0]) * 0.06; this._camC[1] += (tc[1] - this._camC[1]) * 0.06; this._camZ += (tz - this._camZ) * 0.06;
+    var ph = tiltDeg * Math.PI / 180, s = Math.min(W / 1440, H / 920) * (0.56 + 0.1 * tilt) * this._camZ;
+    this._cam = { cy: Math.cos(yaw), sy: Math.sin(yaw), cp: Math.cos(ph), sp: Math.sin(ph), s: s, ox: W * (0.66 + 0.02 * tilt), oy: H * (0.5 + 0.06 * tilt) };
+    var zH = (p.height == null ? 16 : p.height) * rise, slab = 22 * tilt;
+
+    g.save();
+    g.beginPath(); g.rect(0, 0, W, H); g.clip();
+    this._poly(g, [[-700, -700], [1500, -700], [1500, 1500], [-700, 1500]], -slab);
+    g.fillStyle = pal.water; g.fill();
+
+    var hovSec = null, ready = T > 3.4;
+    if (ready && this._cx != null) {
+      var rc = cv.getBoundingClientRect(), hx = (this._cx - rc.left) * dpr, hy = (this._cy - rc.top) * dpr;
+      var cq = this._proj(this._contact[0], this._contact[1], zH);
+      if (Math.hypot(this._cx - rc.left - cq[0], this._cy - rc.top - cq[1]) < 22) hovSec = 5;
+      for (var hl = this._land.length - 1; hl >= 0 && hovSec == null; hl--) {
+        if (this._land[hl].sec == null) continue;
+        this._poly(g, this._land[hl].p, 0);
+        if (g.isPointInPath(hx, hy)) hovSec = this._land[hl].sec;
+      }
+    }
+    this._hovSec = hovSec;
+    cv.style.cursor = hovSec != null ? 'pointer' : 'default';
+    if (!cv._wired) { var me = this; cv.addEventListener('click', function () { if (me._hovSec != null) me.setState({ focus: me._hovSec }); }); cv._wired = true; }
+    for (var li = 0; li < this._land.length; li++) {
+      var LD = this._land[li], land = LD.p, on = LD.sec != null && (LD.sec === hovSec || LD.sec === foc);
+      this._lift[li] = (this._lift[li] || 0) + ((on ? 9 : 0) - (this._lift[li] || 0)) * 0.15;
+      var top = this._lift[li];
+      if (slab > 0.5 || top > 0.5) {
+        for (var z = -slab; z < top; z += 2) { this._poly(g, land, z); g.fillStyle = pal.side; g.fill(); }
+      }
+      this._poly(g, land, top);
+      g.fillStyle = on ? this._tint(pal.land, this._sections[LD.sec].c, night ? 0.28 : 0.2) : pal.land; g.fill();
+      g.strokeStyle = pal.edge; g.lineWidth = 1; g.stroke();
+    }
+    for (var pk = 0; pk < this._parks.length; pk++) { this._poly(g, this._parks[pk].p, 0.5); g.fillStyle = pal.park; g.fill(); }
+
+    for (var lb = 0; lb < this._labels.length; lb++) {
+      var Lb = this._labels[lb], q = this._proj(Lb.p[0], Lb.p[1], 0), SC = this._sections[Lb.sec];
+      g.fillStyle = pal.ink; g.globalAlpha = 0.9;
+      g.font = '700 ' + Math.round(Lb.s * s * q[2] * 1.4) + 'px "Helvetica Neue", Helvetica, Arial, sans-serif';
+      g.textAlign = Lb.a; g.fillText(SC.t, q[0], q[1]);
+      g.fillStyle = pal.sub; g.font = '500 ' + Math.round(Lb.s * 0.45 * s * q[2] * 1.4) + 'px "Helvetica Neue", Helvetica, Arial, sans-serif';
+      g.fillText(SC.b, q[0], q[1] + Lb.s * 0.7 * s * q[2] * 1.4);
+    }
+    g.globalAlpha = 1;
+
+    var lw = 9 * s * 1.6; this._cornerR = 22 * s * 1.6;
+    g.lineCap = 'round'; g.lineJoin = 'round';
+    if (zH > 0.5) {
+      for (var a = 0; a < this._lines.length; a++) {
+        this._path(g, this._partial(this._lines[a], draw), 0); g.strokeStyle = pal.shadow; g.lineWidth = lw * 1.1; g.stroke();
+      }
+      g.strokeStyle = pal.pillar; g.lineWidth = Math.max(1, 1.5 * s);
+      for (var b = 0; b < this._lines.length; b++) {
+        var ln = this._lines[b];
+        for (var d = 30; d < ln.len; d += 70) {
+          var pt = this._at(ln, d), q0 = this._proj(pt[0], pt[1], 0), q1 = this._proj(pt[0], pt[1], zH);
+          g.beginPath(); g.moveTo(q0[0], q0[1]); g.lineTo(q1[0], q1[1]); g.stroke();
+        }
+      }
+    }
+
+    for (var c = 0; c < this._lines.length; c++) {
+      var Ln = this._lines[c], pts = this._partial(Ln, draw);
+      if (zH > 0.5) { this._path(g, pts, zH - 3 * rise, 0); g.strokeStyle = 'rgba(0,0,0,0.35)'; g.lineWidth = lw; g.stroke(); }
+      if (pal.casing) { this._path(g, pts, zH, 0); g.strokeStyle = pal.casing; g.lineWidth = lw * 1.5; g.stroke(); }
+      this._path(g, pts, zH, 0); g.strokeStyle = Ln.c; g.lineWidth = lw; g.stroke();
+    }
+
+    if (p.trains !== 'off' && T > 3.6) {
+      for (var t = 0; t < this._lines.length; t++) {
+        var Lt = this._lines[t];
+        for (var k = 0; k < 2; k++) {
+          var ph2 = ((tick * 60 / Lt.len) + k * 0.5 + t * 0.13) % 2, u = ph2 > 1 ? 2 - ph2 : ph2;
+          var tp = this._at(Lt, u * Lt.len), tq = this._proj(tp[0], tp[1], zH + 1);
+          g.fillStyle = night ? '#FFFFFF' : '#FFFFFF'; g.beginPath(); g.arc(tq[0], tq[1], 2.6 * s * 1.6, 0, 6.2832); g.fill();
+        }
+      }
+    }
+
+    var stA = Math.max(0, Math.min(1, (T - 1.2) / 0.6));
+    if (stA > 0) {
+      g.globalAlpha = stA;
+      for (var si = 0; si < this._stations.length; si++) {
+        var S = this._stations[si], sq = this._proj(S.p[0], S.p[1], zH + 0.5);
+        g.fillStyle = pal.st; g.strokeStyle = pal.stk; g.lineWidth = 2.2 * s * 1.6;
+        g.beginPath(); g.arc(sq[0], sq[1], 5.5 * s * 1.6, 0, 6.2832); g.fill(); g.stroke();
+        g.fillStyle = pal.ink; g.font = '700 ' + Math.round(11.5 * s * 1.6) + 'px "Helvetica Neue", Helvetica, Arial, sans-serif';
+        g.textAlign = 'left'; g.fillText(S.t, sq[0] + 10 * s * 1.6, sq[1] + 4 * s * 1.6);
+      }
+      var kq = this._proj(this._contact[0], this._contact[1], zH + 0.5), kr = (hovSec === 5 ? 12 : 10) * s * 1.6;
+      g.fillStyle = '#808183'; g.beginPath(); g.arc(kq[0], kq[1], kr, 0, 6.2832); g.fill();
+      g.strokeStyle = pal.ink; g.lineWidth = 2.5 * s * 1.6; g.stroke();
+      g.fillStyle = '#FFFFFF'; g.font = '700 ' + Math.round(11 * s * 1.6) + 'px "Helvetica Neue", Helvetica, Arial, sans-serif'; g.textAlign = 'center'; g.fillText('S', kq[0], kq[1] + 4 * s * 1.6);
+      g.fillStyle = pal.ink; g.font = '700 ' + Math.round(14 * s * 1.6) + 'px "Helvetica Neue", Helvetica, Arial, sans-serif'; g.textAlign = 'left'; g.fillText('Say hi', kq[0] + 16 * s * 1.6, kq[1] - 10 * s * 1.6);
+      var yq = this._proj(this._you[0], this._you[1], zH + 0.5), pulse = (tick % 2) / 2;
+      g.strokeStyle = '#EE352E'; g.lineWidth = 2;
+      g.globalAlpha = stA * (1 - pulse); g.beginPath(); g.arc(yq[0], yq[1], (10 + pulse * 30) * s * 1.6, 0, 6.2832); g.stroke();
+      g.globalAlpha = stA; g.fillStyle = '#EE352E'; g.beginPath(); g.arc(yq[0], yq[1], 7 * s * 1.6, 0, 6.2832); g.fill();
+      g.fillStyle = pal.ink; g.font = '700 ' + Math.round(13 * s * 1.6) + 'px "Helvetica Neue", Helvetica, Arial, sans-serif';
+      g.textAlign = 'right'; g.fillText('You are here', yq[0] - 14 * s * 1.6, yq[1] + 5 * s * 1.6);
+      g.globalAlpha = 1;
+    }
+    g.restore();
+
+    var fade = g.createLinearGradient(0, 0, W * 0.42, 0);
+    fade.addColorStop(0, pal.bg); fade.addColorStop(0.75, pal.bg); fade.addColorStop(1, night ? 'rgba(14,15,18,0)' : 'rgba(255,255,255,0)');
+    g.fillStyle = fade; g.fillRect(0, 0, W * 0.42, H);
+  }
+  renderVals() {
+    var self = this, night = (this.props || {}).mode !== 'day';
+    if (!this._setCanvas) { this._setCanvas = function (el) { self._cv = el; }; this._replay = function () { self._restart = true; self.setState({ focus: null }); }; this._back = function () { self.setState({ focus: null }); }; this._setGlobe = function (el) { self._gl = el; };
+      var fly = function (lon, lat, z) { self._gTouched = true; self._gTarget = [lon, lat, z]; };
+      this._gWorld = function () { fly(self._gLon, 15, 1); }; this._gUSA = function () { fly(-94, 36, 2.6); }; this._gIndia = function () { fly(76, 20, 3.6); };
+      this._gIn = function () { self._gTouched = true; self._gZoomT = Math.min(7, (self._gZoomT || 1) * 1.5); }; this._gOut = function () { self._gTouched = true; self._gZoomT = Math.max(0.9, (self._gZoomT || 1) / 1.5); }; }
+    if (!this._sections) this._setup();
+    var foc = (this.state || {}).focus, S = foc != null ? this._sections[foc] : this._sections[0];
+    var out = { setCanvas: this._setCanvas, replay: this._replay, back: this._back, bg: night ? '#0E0F12' : '#FFFFFF', ink: night ? '#F2F2F2' : '#0B0B0B', sub: night ? '#7C828C' : '#6B6B6B', rule: night ? '#2A2D33' : '#E3E3E3',
+      setGlobe: this._setGlobe, gWorld: this._gWorld, gUSA: this._gUSA, gIndia: this._gIndia, gIn: this._gIn, gOut: this._gOut, globeDisp: foc === 0 ? 'block' : 'none', rowsDisp: foc === 0 ? 'none' : 'block', heroOp: foc != null ? 0 : 1, panelOp: foc != null ? 1 : 0, panelPE: foc != null ? 'auto' : 'none',
+      pTitle: S.t, pBorough: S.b, pLetter: S.l, pColor: S.c, pBulInk: S.bi };
+    for (var i = 0; i < 5; i++) { out['r' + (i + 1) + 'a'] = S.rows[i][0]; out['r' + (i + 1) + 'b'] = S.rows[i][1]; }
+    return out;
+  }
+}
+</script>
+</body>
+</html>

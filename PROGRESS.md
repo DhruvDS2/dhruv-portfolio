@@ -1,0 +1,98 @@
+# PROGRESS
+
+Newest first. One line per meaningful change; link PRs once the repo is on GitHub.
+
+## 2026-11-20: M0 scene live + visual polish started (PAUSED — resuming later)
+
+**What's working at localhost:3000:**
+- 3D city canvas fills the full viewport (city IS the page — no scrollable sections below).
+- Real MTA subway lines rendered at correct positions with route colors (red 1/2/3, green 4/5/6, blue A/C/E, yellow N/Q/R/W, etc.) — 29 routes, 496 stations from real GTFS feed.
+- Amber dashed entrance connectors (Entrances.tsx) link subway layer (L1, y=0) to street layer (L2, y=160) with a single draw call.
+- SectionSlabs.tsx — 6 teal borough slabs at About/Projects/Experience/Travel/Interests/Say hi positions; hover lifts; onClick fires onFocus.
+- CityHero.tsx now passes all 6 SECTIONS to City so slabs render.
+- Two-layer separation: layerGap=160, camera at [900,600,900] looking at [0,80,0], zoom=0.9, near/far ±10000.
+
+**Bugs fixed this session:**
+- `<Html>` from drei crashed React 19 concurrent renderer in SectionSlabs — removed, labels will be an HTML overlay instead.
+- city.bin pipeline filtered to Manhattan via BoroCode which didn't exist in Socrata API → removed filter.
+- Orthographic camera near/far defaulted to 1000 → buildings at distance >1000 clipped → set near=-10000, far=10000 on Canvas and in CameraRig.
+
+**PAUSED — pending changes agreed with Dhruv:**
+- **Replace 44,959-building city.bin with 10 specific NYC landmarks** (too much data was making it look noisy and unreadable):
+  - One World Trade Center, Empire State Building, Chrysler Building, One Vanderbilt, Central Park Tower, 30 Hudson Yards, 30 Rockefeller Plaza, Flatiron Building, Woolworth Building, The Oculus
+  - Landmarks.tsx already created with InstancedMesh fabric blocks (background) + individual BoxGeometry per landmark with correct relative heights and EdgesGeometry outlines.
+  - Wire Landmarks.tsx into City.tsx replacing Buildings.tsx.
+  - Brooklyn gets ~45 small fabric blocks (Downtown Brooklyn area); Queens gets ~20 (LIC area); Bronx and Staten Island get no buildings (matches user intent).
+- Camera still needs fine-tuning after landmark swap (target: midtown focus showing ESB/Chrysler/1Vanderbilt/30Rock/Central Park Tower with WTC cluster visible south).
+- Section slab labels: replace removed `<Html>` with a CSS/HTML overlay layer in CityHero.
+
+**Data pipeline (all scripts in scripts/data/):**
+- fetch.mjs: Socrata buildings API, borough geojson (gthc-hcne), MTA GTFS zip (rrgtfsfeeds.s3.amazonaws.com)
+- build-city.mjs: CTY1 binary format → public/data/city.bin (2.86 MB gzipped, under 3 MB budget) — will be deprecated once Landmarks.tsx is wired
+- build-subway.mjs: MTA GTFS → public/data/subway.json (29 routes, 496 stations)
+- build-boroughs.mjs: → public/data/boroughs.json (5 boroughs)
+
+## 2026-11-20: M0 scaffold + UI components + preview
+
+**Code (npm run check passes):**
+- Scaffolded `packages/city` (`@dhruv/city`): types, binary loader (CTY1 format), City.tsx Canvas, GridPlane, SubwayLines, Buildings, Boroughs, CameraRig scene components.
+- Installed `three`, `@react-three/fiber`, `@react-three/drei`, `@types/three` into `apps/web`. Added `@dhruv/city` to `transpilePackages` and Tailwind `@source`.
+- Data scripts: `scripts/data/fetch.mjs`, `build-city.mjs`, `build-subway.mjs`, `build-boroughs.mjs`. Run `npm run data` (needs network) to generate `public/data/city.bin`, `subway.json`, `boroughs.json`.
+- `apps/web/src/components/hero/CityHero.tsx` — lazy-loads City via next/dynamic, useReducedMotion hook.
+- `apps/web/src/components/hero/HeroCopy.tsx` — UNDER CONSTRUCTION badge, name, roles, intro, school line. Server component.
+- `apps/web/src/components/Nav.tsx` — MTA-style fixed black nav bar with A/P/E/T/I/S route bullets.
+- `apps/web/src/components/LoadingScreen.tsx` — 7-segment SVG countdown clock, RAF-animated, reduced-motion safe.
+- `apps/web/src/lib/sections.ts` — canonical section definitions.
+
+**Preview:**
+- `docs/reference/preview.html` — full-fidelity 2D canvas preview using the same projection math, borough polygons, subway data, and building generation as `docs/reference/canvas-designs/Groma.dc.html`. Runs at localhost:4748/preview.html.
+
+**Tooling:**
+- groma initialized (`groma/`) and running at localhost:4747.
+- details.so MCP registered at user scope — active after Claude Code restart.
+
+## 2026-11-20: project extensibility + tooling setup
+- Added `category` (agents/ml-research/infra/product/graphics/hackathon) and `date` (YYYY-MM) fields to the `Project` type. Set category on all 8 existing projects; dates are `[PLACEHOLDER]` pending Dhruv filling them in.
+- Added "Projects: built to keep growing" section to HERO-NYC.md: each category is a subway branch line through Brooklyn, stations sorted by date, featured projects get teal slabs, 30-project label acceptance test specified.
+- Created `/add-project` slash command (`.claude/commands/add-project.md`) and `docs/ADDING-A-PROJECT.md`.
+- Added Brooklyn category-lines tasks to TASKS.md M2.
+- groma initialized (`groma/`) and `groma web` running at localhost:4747.
+- details.so MCP registered at user scope; active from next Claude Code session.
+
+## 2026-11-20: v0.3 direction locked (docs only, no new code yet)
+- **Direction:** a layered 3D NYC in the groma.md style. The subway is underground (L1), and Manhattan, FiDi and Downtown Brooklyn rise at street level (L2), connected by amber station entrances. The **boroughs are the navigation**: About (Manhattan), Projects (Brooklyn), Experience (Bronx), Travel (Queens), Interests (Staten Island), Say hi (last stop). Spec: docs/HERO-NYC.md. ADR 0004.
+- **About globe:** the 10 cities lived in, in order (Ahmedabad → Toronto → Mumbai → Bangalore → San Jose → Charlotte → Orlando → St. Louis → Austin → Dallas), with flight arcs, a follow camera, zoom, and World/USA/India shortcuts.
+- **Hero copy:** UNDER CONSTRUCTION badge · Engineer → Researcher → Curious, casually · "Hey, I'm Dhruv. I work at the intersection of ML research, RL environments and applied AI."
+- **Mocks** (2D canvas prototypes) on the design canvas, copied to docs/reference/canvas-designs/: Lines (Vignelli), Metro3D (flat-tilt map, boroughs, globe), Groma (layered NYC).
+- **Inspiration:** 12 details.so examples saved (docs/INSPIRATION.md). The content map follows kushagrabharti.com's structure (docs/CONTENT.md).
+- **Docs rewritten:** README, PRD, DESIGN, ARCHITECTURE, RULES, TASKS, CLAUDE; new docs/TOOLING.md (groma.md, details MCP, r3f stack, ways to raise the quality), docs/KICKOFF.md, docs/CONTENT.md, docs/INSPIRATION.md.
+- **Content:** `places` in site.ts now lists the 10 real cities with coordinates; years are still `[YEARS]`.
+- **Next:** TASKS M0. Prove the city with real Manhattan footprints and real subway routes.
+
+## 2026-11-18: v0.2 personal layer
+- **Map:** pixel world map from a real land mask, lived/visited/next pins, polaroid cards, counters (cities, countries, miles moved), night city lights, moderated guestbook (Upstash + CLI approval).
+- **Living skyline:** follows NYC time and sunset by default, live NYC weather (rain/snow particles), NYC clock and weather chip, click the ESB to cycle its lights, Konami-code plane.
+- **San Francisco:** SF skyline preset (555 California, Transamerica, Salesforce Tower, Bay Bridge, fog bank), SF chapter in the life path and on the map, "thank you, san francisco" postcard scene.
+- **Personal sections:** GitHub contribution skyline, basketball (trading cards, scouting report, mixtape), on rotation (Spotify boombox, top 5, shelf, NYC guide as subway lines, food passport), beliefs, lessons, hackathon wall, thank-you notes, local clocks, `/now`, `/uses`.
+- Verified: typecheck + build pass, rendered light and dark.
+
+## 2026-11-17: v0.1 scaffold
+- Explored about 10 design directions on a design canvas (Cloud Index, Editorial, Night City, Metro, Airport, Daylight Terminal, Passport, Window Seat, Route Map, Journal). Picked **Journal** content + **NYC skyline hero** with light/dark.
+- Built the **pixel NYC engine**: dithered sky, layered generic city, hand-drawn landmarks (ESB, One WTC, Chrysler, One Vanderbilt, 432 Park, 270 Park lit up, Times Square billboards), East River reflections, FDR traffic, mouse parallax, day↔night crossfade.
+- Set up the monorepo: `apps/web` (Next.js 16, React 19, Tailwind v4, TS strict), `@dhruv/skyline`, `@dhruv/ui`.
+- Home sections: Hero, Short version, Life path (scroll-drawn line), Work badges, Projects (light feature, dark feature, rest), Contact (copy email).
+- Case-study pages for every project via `generateStaticParams`.
+- Theme: persisted, no flash, OS default; the skyline follows it.
+- Verified: typecheck and production build pass; rendered day, night and mobile.
+- Docs: README, PRD, DESIGN, ARCHITECTURE, RULES, TASKS, LEARN, CLAUDE.md, docs/REUSE.md, ADRs.
+
+### Status
+| Area | State |
+| --- | --- |
+| Direction and docs | ✅ locked Nov 20 |
+| Content data | ✅ projects and experience · ⏳ see docs/CONTENT.md |
+| 3D city (`@dhruv/city`) | ⏳ M0 |
+| Globe (`@dhruv/globe`) | ⏳ M2 (working 2D reference in the Metro3D mock) |
+| Sections and fly-to | ⏳ M2 |
+| Deploy | ⏳ M3 |
+| v0.2 pixel skyline | legacy: remove in M3 |

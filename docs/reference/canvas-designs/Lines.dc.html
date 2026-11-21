@@ -1,0 +1,529 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>6 — Lines (Vignelli metro)</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500;700;800&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+.ln a{color:inherit;text-decoration:none}
+.ln a:hover{text-decoration:underline;text-underline-offset:4px}
+.ln .bul{display:inline-flex;align-items:center;justify-content:center;border-radius:50%;color:#fff;font-weight:700;flex:none;line-height:1}
+.ln .band{background:#0B0B0B;color:#fff;padding:10px 0 0}
+.ln .band>div{border-top:1.5px solid #fff}
+.ln .card:hover{outline:2px solid #00933C;outline-offset:-2px}
+.ln .navb:hover .bul{transform:scale(1.12)}
+.ln .bul{transition:transform .15s}
+</style>
+</helmet>
+<div class="ln" style="font-family: 'Helvetica Neue', Helvetica, 'Inter Tight', Arial, sans-serif; background: {{bg}}; color: {{ink}}; -webkit-font-smoothing: antialiased;">
+
+  <header class="band" style="position: relative; z-index: 3;">
+    <div style="display: flex; align-items: center; justify-content: space-between; padding: 16px 80px 18px;">
+      <a href="#top" style="font-size: 22px; font-weight: 700; letter-spacing: -0.01em; color: #fff;">Dhruv Sharma</a>
+      <nav aria-label="Primary" style="display: flex; gap: 26px; font-size: 14px; font-weight: 500;">
+        <a class="navb" href="#work" style="display: flex; align-items: center; gap: 9px; color: #fff;"><span class="bul" style="width: 30px; height: 30px; font-size: 16px; background: #0039A6;">W</span>Work</a>
+        <a class="navb" href="#research" style="display: flex; align-items: center; gap: 9px; color: #fff;"><span class="bul" style="width: 30px; height: 30px; font-size: 16px; background: #FF6319;">R</span>Research</a>
+        <a class="navb" href="#projects" style="display: flex; align-items: center; gap: 9px; color: #fff;"><span class="bul" style="width: 30px; height: 30px; font-size: 16px; background: #00933C;">P</span>Projects</a>
+        <a class="navb" href="#life" style="display: flex; align-items: center; gap: 9px; color: #fff;"><span class="bul" style="width: 30px; height: 30px; font-size: 16px; background: #EE352E;">L</span>Life</a>
+        <a class="navb" href="#contact" style="display: flex; align-items: center; gap: 9px; color: #fff;"><span class="bul" style="width: 30px; height: 30px; font-size: 16px; background: #808183;">S</span>Say hi</a>
+      </nav>
+    </div>
+  </header>
+
+  <section id="top" style="position: relative; height: 880px; overflow: hidden;">
+    <canvas ref="{{ setHero }}" aria-label="Transit map of Dhruv's work, research, projects and cities" style="position: absolute; inset: 0; width: 100%; height: 100%; display: block;"></canvas>
+    <div style="position: absolute; left: 80px; top: 120px; width: 440px; pointer-events: none;">
+      <div style="font-size: 15px; font-weight: 500; color: {{sub}}; letter-spacing: 0.01em;">Computer science, UT Dallas, May 2027</div>
+      <h1 style="margin: 18px 0 0; font-size: 100px; line-height: 0.92; font-weight: 700; letter-spacing: -0.045em;">Dhruv<br>Sharma</h1>
+      <p style="margin: 28px 0 0; font-size: 23px; line-height: 1.35; font-weight: 400; max-width: 400px;">Builds AI agents, researches how LLMs remember, and is always looking for a reason to be in New York.</p>
+      <div style="margin-top: 44px; display: grid; gap: 12px; font-size: 15px; font-weight: 500;">
+        <div style="display: flex; align-items: center; gap: 12px;"><span style="width: 34px; height: 7px; background: #0039A6;"></span>Work</div>
+        <div style="display: flex; align-items: center; gap: 12px;"><span style="width: 34px; height: 7px; background: #FF6319;"></span>Research</div>
+        <div style="display: flex; align-items: center; gap: 12px;"><span style="width: 34px; height: 7px; background: #00933C;"></span>Projects</div>
+        <div style="display: flex; align-items: center; gap: 12px;"><span style="width: 34px; height: 7px; background: #EE352E;"></span>Life</div>
+      </div>
+    </div>
+    <button type="button" onClick="{{ replay }}" style="position: absolute; left: 80px; bottom: 56px; font: inherit; font-size: 13px; font-weight: 500; cursor: pointer; background: transparent; color: {{ink}}; border: 1.5px solid {{ink}}; padding: 9px 16px;">Replay the map</button>
+    <div style="position: absolute; right: 60px; bottom: 34px; font-size: 12px; color: {{sub}};">Hover a line. Click a station.</div>
+  </section>
+
+  <div style="background: #0B0B0B; padding: 10px 0;">
+    <canvas ref="{{ setTicker }}" aria-label="Now: ML research on in-context memory for LLMs at UT Dallas" style="display: block; width: 100%; height: 46px;"></canvas>
+  </div>
+
+  <section style="padding: 120px 80px 110px; display: grid; grid-template-columns: 260px 1fr; gap: 40px; border-bottom: 1.5px solid {{rule}};">
+    <div style="font-size: 15px; font-weight: 700;">The short version</div>
+    <p style="margin: 0; font-size: 46px; line-height: 1.12; font-weight: 500; letter-spacing: -0.025em; max-width: 960px;">CS student at UT Dallas. ML research on in-context memory for LLMs with Prof. Rishabh Iyer. Summer 2026: agent tooling at Koyal AI and API docs at Resolution.</p>
+  </section>
+
+  <section id="work">
+    <div class="band"><div style="display: flex; align-items: center; gap: 18px; padding: 22px 80px 26px;"><span class="bul" style="width: 52px; height: 52px; font-size: 28px; background: #0039A6;">W</span><h2 style="margin: 0; font-size: 40px; font-weight: 700; letter-spacing: -0.02em;">Work</h2></div></div>
+    <div style="padding: 0 80px;">
+      <div style="display: grid; grid-template-columns: 80px 1.1fr 1.6fr 220px; gap: 32px; align-items: start; padding: 44px 0; border-bottom: 1.5px solid {{rule}};">
+        <div style="font-size: 14px; color: {{sub}}; padding-top: 8px;">2026</div>
+        <div><div style="font-size: 30px; font-weight: 700; letter-spacing: -0.02em;">Koyal AI</div><div style="font-size: 16px; color: {{sub}}; margin-top: 6px;">Software Engineering Intern · YC F25<br>May – Aug 2026</div></div>
+        <p style="margin: 0; font-size: 19px; line-height: 1.45;">Built a self-improving bug-fixing harness: Slack and Jira reports to fixes via Claude Code or Codex, with a gate that makes the agent reproduce a bug before fixing it.</p>
+        <div style="text-align: right;"><div style="font-size: 64px; font-weight: 700; letter-spacing: -0.04em; line-height: 1; color: #0039A6;">80%</div><div style="font-size: 14px; color: {{sub}}; margin-top: 8px;">bugs reproduced before any fix</div></div>
+      </div>
+      <div style="display: grid; grid-template-columns: 80px 1.1fr 1.6fr 220px; gap: 32px; align-items: start; padding: 44px 0;">
+        <div style="font-size: 14px; color: {{sub}}; padding-top: 8px;">2026</div>
+        <div><div style="font-size: 30px; font-weight: 700; letter-spacing: -0.02em;">Resolution Industry Trust</div><div style="font-size: 16px; color: {{sub}}; margin-top: 6px;">Product and API Docs Intern<br>May – Aug 2026</div></div>
+        <p style="margin: 0; font-size: 19px; line-height: 1.45;">Interactive, testable API docs in Mintlify used by engineers and product managers, plus engineering design docs.</p>
+        <div style="text-align: right;"><div style="font-size: 64px; font-weight: 700; letter-spacing: -0.04em; line-height: 1; color: #0039A6;">15</div><div style="font-size: 14px; color: {{sub}}; margin-top: 8px;">API endpoints documented</div></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="research">
+    <div class="band"><div style="display: flex; align-items: center; gap: 18px; padding: 22px 80px 26px;"><span class="bul" style="width: 52px; height: 52px; font-size: 28px; background: #FF6319;">R</span><h2 style="margin: 0; font-size: 40px; font-weight: 700; letter-spacing: -0.02em;">Research</h2></div></div>
+    <div style="padding: 0 80px;">
+      <div style="display: grid; grid-template-columns: 80px 1.1fr 1.6fr 220px; gap: 32px; align-items: start; padding: 44px 0; border-bottom: 1.5px solid {{rule}};">
+        <div style="font-size: 14px; color: {{sub}}; padding-top: 8px;">Now</div>
+        <div><div style="font-size: 30px; font-weight: 700; letter-spacing: -0.02em;">In-context memory</div><div style="font-size: 16px; color: {{sub}}; margin-top: 6px;">ML Researcher · Prof. Rishabh Iyer<br>Oct 2026 – present</div></div>
+        <p style="margin: 0; font-size: 19px; line-height: 1.45;">Context optimization for LLMs: summarizing chat history and condensing knowledge bases into context.</p>
+        <div style="text-align: right;"><div style="font-size: 64px; font-weight: 700; letter-spacing: -0.04em; line-height: 1; color: {{sub}};">[—]</div><div style="font-size: 14px; color: {{sub}}; margin-top: 8px;">[first result]</div></div>
+      </div>
+      <div style="display: grid; grid-template-columns: 80px 1.1fr 1.6fr 220px; gap: 32px; align-items: start; padding: 44px 0;">
+        <div style="font-size: 14px; color: {{sub}}; padding-top: 8px;">2025</div>
+        <div><div style="font-size: 30px; font-weight: 700; letter-spacing: -0.02em;">CUR decomposition</div><div style="font-size: 16px; color: {{sub}}; margin-top: 6px;">Undergraduate Researcher<br>Sep 2025 – May 2026</div></div>
+        <p style="margin: 0; font-size: 19px; line-height: 1.45;">A deterministic CUR algorithm 15% faster than full SVD, with error bounds tightened via spectral-radius parameterization.</p>
+        <div style="text-align: right;"><div style="font-size: 64px; font-weight: 700; letter-spacing: -0.04em; line-height: 1; color: #FF6319;">~25%</div><div style="font-size: 14px; color: {{sub}}; margin-top: 8px;">tighter error bounds</div></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="projects">
+    <div class="band"><div style="display: flex; align-items: center; gap: 18px; padding: 22px 80px 26px;"><span class="bul" style="width: 52px; height: 52px; font-size: 28px; background: #00933C;">P</span><h2 style="margin: 0; font-size: 40px; font-weight: 700; letter-spacing: -0.02em;">Projects</h2><span style="margin-left: auto; font-size: 14px; color: #BDBDBD;">8 stops</span></div></div>
+    <div style="padding: 56px 80px 100px; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1.5px; background: {{rule}}; background-clip: content-box;">
+      <a class="card" href="#projects" style="background: {{bg}}; padding: 30px 28px 34px; display: flex; flex-direction: column; gap: 14px; min-height: 300px;">
+        <div style="display: flex; justify-content: space-between; align-items: center;"><span class="bul" style="width: 40px; height: 40px; font-size: 20px; background: #00933C;">1</span><span style="font-size: 12px; color: {{sub}};">Shipped · 2026</span></div>
+        <div style="font-size: 28px; font-weight: 700; letter-spacing: -0.02em;">Faxtract</div>
+        <p style="margin: 0; font-size: 16px; line-height: 1.45;">An agentic pipeline that turns degraded faxed referrals into validated, insurance-verified imaging orders.</p>
+        <div style="margin-top: auto; display: flex; gap: 22px;"><div><div style="font-size: 26px; font-weight: 700; color: #00933C;">95.7%</div><div style="font-size: 12px; color: {{sub}};">field accuracy</div></div><div><div style="font-size: 26px; font-weight: 700; color: #00933C;">20 s</div><div style="font-size: 12px; color: {{sub}};">per referral, from 20 min</div></div></div>
+      </a>
+      <a class="card" href="#projects" style="background: {{bg}}; padding: 30px 28px 34px; display: flex; flex-direction: column; gap: 14px; min-height: 300px;">
+        <div style="display: flex; justify-content: space-between; align-items: center;"><span class="bul" style="width: 40px; height: 40px; font-size: 20px; background: #00933C;">2</span><span style="font-size: 12px; color: {{sub}};">Building</span></div>
+        <div style="font-size: 28px; font-weight: 700; letter-spacing: -0.02em;">Kindling</div>
+        <p style="margin: 0; font-size: 16px; line-height: 1.45;">Tells sales which free schools are ready to buy and customer success which paid schools are slipping, counting school days.</p>
+        <div style="margin-top: auto; display: flex; gap: 22px;"><div><div style="font-size: 26px; font-weight: 700; color: #00933C;">73%</div><div style="font-size: 12px; color: {{sub}};">PQL precision, vs 37%</div></div><div><div style="font-size: 26px; font-weight: 700; color: #00933C;">22 / 28</div><div style="font-size: 12px; color: {{sub}};">converters caught</div></div></div>
+      </a>
+      <a class="card" href="#projects" style="background: {{bg}}; padding: 30px 28px 34px; display: flex; flex-direction: column; gap: 14px; min-height: 300px;">
+        <div style="display: flex; justify-content: space-between; align-items: center;"><span class="bul" style="width: 40px; height: 40px; font-size: 20px; background: #00933C;">3</span><span style="font-size: 12px; color: {{sub}};">Building</span></div>
+        <div style="font-size: 28px; font-weight: 700; letter-spacing: -0.02em;">PhoneGym</div>
+        <p style="margin: 0; font-size: 16px; line-height: 1.45;">A simulated phone environment where companies can measure how well their agents actually perform.</p>
+        <div style="margin-top: auto;"><div style="font-size: 26px; font-weight: 700; color: {{sub}};">[ADD]</div><div style="font-size: 12px; color: {{sub}};">[first real metric]</div></div>
+      </a>
+      <a class="card" href="#projects" style="background: {{bg}}; padding: 30px 28px 34px; display: flex; flex-direction: column; gap: 14px; min-height: 300px;">
+        <div style="display: flex; justify-content: space-between; align-items: center;"><span class="bul" style="width: 40px; height: 40px; font-size: 20px; background: #00933C;">4</span><span style="font-size: 12px; color: {{sub}};">Shipped</span></div>
+        <div style="font-size: 28px; font-weight: 700; letter-spacing: -0.02em;">PulseForge</div>
+        <p style="margin: 0; font-size: 16px; line-height: 1.45;">A CI gate that catches changes that stay correct but get slower.</p>
+        <div style="margin-top: auto;"><div style="font-size: 26px; font-weight: 700; color: #00933C;">0.16 ms</div><div style="font-size: 12px; color: {{sub}};">capture middleware overhead</div></div>
+      </a>
+      <a class="card" href="#projects" style="background: {{bg}}; padding: 30px 28px 34px; display: flex; flex-direction: column; gap: 14px; min-height: 260px;">
+        <div style="display: flex; justify-content: space-between; align-items: center;"><span class="bul" style="width: 40px; height: 40px; font-size: 20px; background: #00933C;">5</span><span style="font-size: 12px; color: {{sub}};">Building · Koyal AI</span></div>
+        <div style="font-size: 28px; font-weight: 700; letter-spacing: -0.02em;">Bug-fix agent harness</div>
+        <p style="margin: 0; font-size: 16px; line-height: 1.45;">Bugs from Slack and Jira to fixes via Claude Code or Codex. No fix without a reproduction.</p>
+        <div style="margin-top: auto;"><div style="font-size: 26px; font-weight: 700; color: #00933C;">80%</div><div style="font-size: 12px; color: {{sub}};">bugs faithfully reproduced</div></div>
+      </a>
+      <a class="card" href="#projects" style="background: {{bg}}; padding: 30px 28px 34px; display: flex; flex-direction: column; gap: 14px; min-height: 260px;">
+        <div style="display: flex; justify-content: space-between; align-items: center;"><span class="bul" style="width: 40px; height: 40px; font-size: 20px; background: #B933AD;">6</span><span style="font-size: 12px; color: {{sub}};">HackUTD 2026</span></div>
+        <div style="font-size: 28px; font-weight: 700; letter-spacing: -0.02em;">ArgusLabs</div>
+        <p style="margin: 0; font-size: 16px; line-height: 1.45;">Safe legacy COBOL rewrites, verified with shadow diffs. I built the UI.</p>
+      </a>
+      <a class="card" href="#projects" style="background: {{bg}}; padding: 30px 28px 34px; display: flex; flex-direction: column; gap: 14px; min-height: 260px;">
+        <div style="display: flex; justify-content: space-between; align-items: center;"><span class="bul" style="width: 40px; height: 40px; font-size: 20px; background: #00933C;">7</span><span style="font-size: 12px; color: {{sub}};">Shipped · Koyal AI</span></div>
+        <div style="font-size: 28px; font-weight: 700; letter-spacing: -0.02em;">Treatment Studio</div>
+        <p style="margin: 0; font-size: 16px; line-height: 1.45;">AI film-treatment platform built on the TMDB and Brave APIs.</p>
+      </a>
+      <a class="card" href="#projects" style="background: {{bg}}; padding: 30px 28px 34px; display: flex; flex-direction: column; gap: 14px; min-height: 260px;">
+        <div style="display: flex; justify-content: space-between; align-items: center;"><span class="bul" style="width: 40px; height: 40px; font-size: 20px; background: #00933C;">8</span><span style="font-size: 12px; color: {{sub}};">Building</span></div>
+        <div style="font-size: 28px; font-weight: 700; letter-spacing: -0.02em;">Software rasterizer</div>
+        <p style="margin: 0; font-size: 16px; line-height: 1.45;">A C++ renderer from scratch, heading toward Gaussian Splatting.</p>
+      </a>
+    </div>
+  </section>
+
+  <section id="life">
+    <div class="band"><div style="display: flex; align-items: center; gap: 18px; padding: 22px 80px 26px;"><span class="bul" style="width: 52px; height: 52px; font-size: 28px; background: #EE352E;">L</span><h2 style="margin: 0; font-size: 40px; font-weight: 700; letter-spacing: -0.02em;">Life</h2><span style="margin-left: auto; font-size: 14px; color: #BDBDBD;">Moved around a lot growing up</span></div></div>
+    <div style="padding: 110px 80px 120px;">
+      <div style="position: relative; height: 150px;">
+        <div style="position: absolute; left: 0; right: 0; top: 0; height: 10px; background: #EE352E;"></div>
+        <div style="position: absolute; left: 0; width: 33.3%; top: 0; height: 10px; background: repeating-linear-gradient(90deg, #EE352E 0 18px, transparent 18px 30px); background-color: {{bg}};"></div>
+        <div style="position: absolute; left: 0; top: -9px; display: grid; grid-template-columns: repeat(6, 1fr); width: 100%;">
+          <div><span style="display: block; width: 28px; height: 28px; border-radius: 50%; background: {{bg}}; border: 3px dashed {{sub}}; box-sizing: border-box;"></span><div style="margin-top: 22px; font-size: 24px; font-weight: 700; color: {{sub}};">[city 1]</div><div style="font-size: 14px; color: {{sub}}; margin-top: 4px;">[years]</div></div>
+          <div><span style="display: block; width: 28px; height: 28px; border-radius: 50%; background: {{bg}}; border: 3px dashed {{sub}}; box-sizing: border-box;"></span><div style="margin-top: 22px; font-size: 24px; font-weight: 700; color: {{sub}};">[city 2]</div><div style="font-size: 14px; color: {{sub}}; margin-top: 4px;">[years]</div></div>
+          <div><span style="display: block; width: 28px; height: 28px; border-radius: 50%; background: {{bg}}; border: 4px solid {{ink}}; box-sizing: border-box;"></span><div style="margin-top: 22px; font-size: 24px; font-weight: 700;">Austin</div><div style="font-size: 14px; color: {{sub}}; margin-top: 4px;">[years]</div></div>
+          <div><span style="display: block; width: 28px; height: 28px; border-radius: 50%; background: {{bg}}; border: 4px solid {{ink}}; box-sizing: border-box; box-shadow: 0 0 0 4px {{bg}}, 0 0 0 7px {{ink}};"></span><div style="margin-top: 22px; font-size: 24px; font-weight: 700;">Dallas</div><div style="font-size: 14px; color: {{sub}}; margin-top: 4px;">2025 – now · UT Dallas</div></div>
+          <div><span style="display: block; width: 28px; height: 28px; border-radius: 50%; background: {{bg}}; border: 4px solid {{ink}}; box-sizing: border-box;"></span><div style="margin-top: 22px; font-size: 24px; font-weight: 700;">San Francisco</div><div style="font-size: 14px; color: {{sub}}; margin-top: 4px;">Summer 2026</div></div>
+          <div style="text-align: right;"><span style="display: inline-block; width: 28px; height: 28px; border-radius: 50%; background: #EE352E; border: 4px solid {{ink}}; box-sizing: border-box;"></span><div style="margin-top: 22px; font-size: 24px; font-weight: 700;">New York</div><div style="font-size: 14px; color: {{sub}}; margin-top: 4px;">Visited · [next]</div></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="contact" style="background: #0B0B0B; color: #fff; padding: 10px 0 0;">
+    <div style="border-top: 1.5px solid #fff; padding: 90px 80px 70px; display: grid; grid-template-columns: 1fr 1fr; gap: 60px; align-items: end;">
+      <div>
+        <span class="bul" style="width: 64px; height: 64px; font-size: 34px; background: #808183;">S</span>
+        <h2 style="margin: 26px 0 0; font-size: 112px; line-height: 0.92; font-weight: 700; letter-spacing: -0.045em;">Say hi.</h2>
+        <p style="margin: 26px 0 0; font-size: 20px; color: #BDBDBD; max-width: 460px; line-height: 1.4;">[What you're looking for right now.] Email is fastest.</p>
+      </div>
+      <div style="font-size: 22px; font-weight: 500;">
+        <a href="mailto:tosharmadhruv@gmail.com" style="display: flex; justify-content: space-between; padding: 18px 0; border-top: 1.5px solid #333;"><span>Email</span><span style="color: #BDBDBD;">tosharmadhruv@gmail.com</span></a>
+        <a href="https://github.com/DhruvDS2" style="display: flex; justify-content: space-between; padding: 18px 0; border-top: 1.5px solid #333;"><span>GitHub</span><span style="color: #BDBDBD;">DhruvDS2</span></a>
+        <a href="https://linkedin.com/in/dhruv-sharma182" style="display: flex; justify-content: space-between; padding: 18px 0; border-top: 1.5px solid #333;"><span>LinkedIn</span><span style="color: #BDBDBD;">dhruv-sharma182</span></a>
+        <a href="https://x.com/DhruvSharma182" style="display: flex; justify-content: space-between; padding: 18px 0; border-top: 1.5px solid #333;"><span>X</span><span style="color: #BDBDBD;">@DhruvSharma182</span></a>
+        <a href="https://devpost.com/dhruvds" style="display: flex; justify-content: space-between; padding: 18px 0; border-top: 1.5px solid #333; border-bottom: 1.5px solid #333;"><span>Devpost</span><span style="color: #BDBDBD;">dhruvds</span></a>
+      </div>
+    </div>
+    <div style="padding: 0 80px 40px; display: flex; justify-content: space-between; font-size: 13px; color: #808183;">
+      <span>Set in Helvetica. Map after Massimo Vignelli's 1972 New York subway diagram.</span>
+      <span>Richardson, TX</span>
+    </div>
+  </section>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"mode":{"editor":"enum","default":"light","options":["light","dark"],"section":"Page"},"pixelTangle":{"editor":"enum","default":"on","options":["on","off"],"section":"Hero map"},"pixelSize":{"editor":"range","default":4,"min":2,"max":8,"step":1,"unit":"px","section":"Hero map"},"speed":{"editor":"range","default":1,"min":0.3,"max":2,"step":0.1,"section":"Hero map"},"trains":{"editor":"enum","default":"on","options":["on","off"],"section":"Hero map"},"$preview":{"width":1440,"height":4390}}'>
+class Component extends DCLogic {
+  componentDidMount() {
+    var self = this;
+    this._alive = true;
+    this._t0 = performance.now();
+    this._mouse = null;
+    this._hover = -1;
+    this._onMove = function (e) {
+      if (!self._cv) return;
+      var r = self._cv.getBoundingClientRect();
+      var x = e.clientX - r.left, y = e.clientY - r.top;
+      self._mouse = (x >= 0 && y >= 0 && x <= r.width && y <= r.height) ? [x, y] : null;
+    };
+    this._onClick = function () { self._clickStation(); };
+    window.addEventListener('pointermove', this._onMove);
+    this._setup();
+    this._run();
+  }
+  componentWillUnmount() {
+    this._alive = false;
+    if (this._raf) cancelAnimationFrame(this._raf);
+    window.removeEventListener('pointermove', this._onMove);
+    if (this._cv) this._cv.removeEventListener('click', this._onClick);
+  }
+  _rand(seed) {
+    var s = seed >>> 0;
+    return function () { s = (Math.imul(s ^ (s >>> 15), 2246822519) + 3266489917) >>> 0; s ^= s >>> 13; return (s >>> 0) / 4294967296; };
+  }
+  _resample(pts, n) {
+    var segs = [], total = 0;
+    for (var i = 1; i < pts.length; i++) {
+      var dx = pts[i][0] - pts[i - 1][0], dy = pts[i][1] - pts[i - 1][1], l = Math.hypot(dx, dy);
+      segs.push(l); total += l;
+    }
+    var out = [];
+    for (var k = 0; k < n; k++) {
+      var d = total * k / (n - 1), j = 0;
+      while (j < segs.length - 1 && d > segs[j]) { d -= segs[j]; j++; }
+      var f = segs[j] ? Math.min(1, d / segs[j]) : 0;
+      out.push([pts[j][0] + (pts[j + 1][0] - pts[j][0]) * f, pts[j][1] + (pts[j + 1][1] - pts[j][1]) * f]);
+    }
+    return { pts: out, len: total };
+  }
+  _setup() {
+    var N = 180;
+    this._N = N;
+    this._clusters = [[800, 320], [1150, 420], [930, 640]];
+    this._lines = [
+      { name: 'Work', color: '#0039A6', cl: 0, pts: [[600, 480], [960, 480]], target: 'work',
+        st: [{ p: [640, 480], n: 'Resolution', s: 'Summer 2026', dx: 0, dy: -36, a: 'center' }, { p: [800, 480], n: 'Koyal AI', s: 'Summer 2026', dx: 0, dy: -36, a: 'center' }] },
+      { name: 'Research', color: '#FF6319', cl: 0, pts: [[640, 280], [760, 280], [960, 480], [960, 180]], target: 'research',
+        st: [{ p: [640, 280], n: 'CUR decomposition', s: '2025 – 26', dx: 0, dy: -36, a: 'center' }, { p: [960, 180], n: 'LLM memory', s: 'Iyer Lab · now', dx: 22, dy: -4, a: 'left' }] },
+      { name: 'Life', color: '#EE352E', cl: 2, pts: [[620, 700], [740, 700], [960, 480], [1120, 480], [1260, 340], [1380, 340]], target: 'life',
+        st: [{ p: [620, 700], n: 'Austin', s: '[years]', dx: 0, dy: 30, a: 'center' }, { p: [1120, 480], n: 'San Francisco', s: 'Summer 2026', dx: 14, dy: 30, a: 'left' }, { p: [1380, 340], n: 'New York', s: 'Visited', dx: 0, dy: -36, a: 'right' }] },
+      { name: 'Projects', color: '#00933C', cl: 1, pts: [[960, 480], [960, 580], [1040, 660], [1400, 660]], target: 'projects',
+        st: [{ p: [1080, 660], n: 'Faxtract', s: '', dx: 0, dy: -24, a: 'center' }, { p: [1160, 660], n: 'Kindling', s: '', dx: 0, dy: 34, a: 'center' }, { p: [1240, 660], n: 'PhoneGym', s: '', dx: 0, dy: -24, a: 'center' }, { p: [1320, 660], n: 'PulseForge', s: '', dx: 0, dy: 34, a: 'center' }, { p: [1400, 660], n: 'ArgusLabs', s: '', dx: 0, dy: -24, a: 'right' }] }
+    ];
+    this._hub = { p: [960, 480], n: 'UT Dallas', s: 'Richardson, TX', dx: 24, dy: -40, a: 'left' };
+    var rnd = this._rand(1972);
+    for (var i = 0; i < this._lines.length; i++) {
+      var L = this._lines[i], r = this._resample(L.pts, N);
+      L.fin = r.pts; L.len = r.len;
+      L.tg = this._tangleParams(rnd, this._clusters[L.cl], 120);
+      L.delay = i * 0.22;
+    }
+    this._decoys = [];
+    for (var d = 0; d < 46; d++) {
+      var c = this._clusters[d % 3];
+      this._decoys.push({ tg: this._tangleParams(rnd, c, 70 + rnd() * 90), shade: 0.35 + rnd() * 0.45, w: 0.8 + rnd() * 1.2 });
+    }
+  }
+  _tangleParams(rnd, c, R) {
+    return {
+      cx: c[0] + (rnd() - 0.5) * 60, cy: c[1] + (rnd() - 0.5) * 50, R: R * (0.7 + rnd() * 0.5),
+      k1: 1 + Math.floor(rnd() * 3), k2: 3 + Math.floor(rnd() * 5), k3: 1 + Math.floor(rnd() * 3), k4: 4 + Math.floor(rnd() * 5),
+      p1: rnd() * 6.28, p2: rnd() * 6.28, p3: rnd() * 6.28, p4: rnd() * 6.28, w: 0.4 + rnd() * 0.9
+    };
+  }
+  _tangleAt(g, u, time) {
+    var a = u * 6.2832, tt = time * g.w;
+    return [
+      g.cx + g.R * (0.75 * Math.sin(g.k1 * a + g.p1 + tt * 0.6) + 0.35 * Math.sin(g.k2 * a + g.p2 - tt * 0.9)),
+      g.cy + g.R * 0.8 * (0.75 * Math.cos(g.k3 * a + g.p3 - tt * 0.5) + 0.35 * Math.sin(g.k4 * a + g.p4 + tt * 0.8))
+    ];
+  }
+  _ease(x) { x = Math.max(0, Math.min(1, x)); return x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2; }
+  _back(x) { x = Math.max(0, Math.min(1, x)); var c1 = 1.9, c3 = c1 + 1; return 1 + c3 * Math.pow(x - 1, 3) + c1 * Math.pow(x - 1, 2); }
+  _mixHex(a, b, t) {
+    var A = parseInt(a.slice(1), 16), B = parseInt(b.slice(1), 16);
+    var r = ((A >> 16) & 255) + ((((B >> 16) & 255) - ((A >> 16) & 255)) * t);
+    var g = ((A >> 8) & 255) + ((((B >> 8) & 255) - ((A >> 8) & 255)) * t);
+    var bl = (A & 255) + (((B & 255) - (A & 255)) * t);
+    return 'rgb(' + Math.round(r) + ',' + Math.round(g) + ',' + Math.round(bl) + ')';
+  }
+  _segDist(px, py, ax, ay, bx, by) {
+    var dx = bx - ax, dy = by - ay, l = dx * dx + dy * dy, t = l ? ((px - ax) * dx + (py - ay) * dy) / l : 0;
+    t = Math.max(0, Math.min(1, t));
+    return Math.hypot(px - (ax + dx * t), py - (ay + dy * t));
+  }
+  _pick(mx, my) {
+    var best = -1, bd = 16, st = null;
+    for (var i = 0; i < this._lines.length; i++) {
+      var P = this._lines[i].pts;
+      for (var j = 1; j < P.length; j++) {
+        var d = this._segDist(mx, my, P[j - 1][0], P[j - 1][1], P[j][0], P[j][1]);
+        if (d < bd) { bd = d; best = i; }
+      }
+    }
+    var all = [this._hub];
+    for (var k = 0; k < this._lines.length; k++) all = all.concat(this._lines[k].st.map(function (s) { s._line = k; return s; }));
+    for (var m = 0; m < all.length; m++) if (Math.hypot(mx - all[m].p[0], my - all[m].p[1]) < 16) st = all[m];
+    return { line: best, station: st };
+  }
+  _clickStation() {
+    if (this._hover < 0) return;
+    var id = this._lines[this._hover].target, el = document.getElementById(id);
+    if (el && el.scrollIntoView) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+  _drawPath(g, pts, s, ox, oy) {
+    g.beginPath();
+    g.moveTo(pts[0][0] * s + ox, pts[0][1] * s + oy);
+    for (var i = 1; i < pts.length; i++) g.lineTo(pts[i][0] * s + ox, pts[i][1] * s + oy);
+    g.stroke();
+  }
+  _run() {
+    var self = this, last = performance.now(), T = 0, tick = 0;
+    var frame = function (now) {
+      if (!self._alive) return;
+      var p = self.props || {}, dark = p.mode === 'dark';
+      var dt = Math.min(0.05, (now - last) / 1000); last = now;
+      if (self._restart) { T = 0; self._restart = false; }
+      T += dt * (p.speed == null ? 1 : p.speed);
+      tick += dt;
+      self._drawHero(T, tick, dark, p);
+      self._drawTicker(tick, p);
+      self._raf = requestAnimationFrame(frame);
+    };
+    this._raf = requestAnimationFrame(frame);
+  }
+  _drawHero(T, tick, dark, p) {
+    var cv = this._cv; if (!cv) return;
+    if (!cv._wired) { cv.addEventListener('click', this._onClick); cv._wired = true; }
+    var dpr = Math.min(2, window.devicePixelRatio || 1), W = cv.clientWidth, H = cv.clientHeight;
+    if (!W || !H) return;
+    if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); }
+    var g = cv.getContext('2d');
+    g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    var bg = dark ? '#0E0E0E' : '#FFFFFF', ink = dark ? '#F2F2F2' : '#0B0B0B', wireC = dark ? '#5A5A5A' : '#A8A8A8';
+    g.fillStyle = bg; g.fillRect(0, 0, W, H);
+    var s = Math.min(W / 1440, H / 880), ox = (W - 1440 * s) / 2, oy = (H - 880 * s) / 2;
+    var N = this._N, lines = this._lines, wobble = Math.max(0, 1 - Math.max(0, T - 1.2) / 1.6);
+    var prog = [], gp = 0;
+    for (var i = 0; i < lines.length; i++) { prog[i] = this._ease((T - 1.1 - lines[i].delay) / 1.9); gp += prog[i]; }
+    gp /= lines.length;
+    var done = T > 3.9;
+    var hov = -1, hst = null;
+    if (done && this._mouse) { var pk = this._pick((this._mouse[0] - ox) / s, (this._mouse[1] - oy) / s); hov = pk.line; hst = pk.station; }
+    this._hover = hov;
+    cv.style.cursor = hov >= 0 ? 'pointer' : 'default';
+    var pix = p.pixelTangle !== 'off', ps = p.pixelSize || 4;
+
+    var current = [];
+    for (var li = 0; li < lines.length; li++) {
+      var L = lines[li], pr = prog[li], arr = [];
+      for (var k = 0; k < N; k++) {
+        var u = k / (N - 1), local = Math.max(0, Math.min(1, pr * 1.35 - u * 0.35));
+        local = this._ease(local);
+        var tp = this._tangleAt(L.tg, u, tick * wobble + 0.0001);
+        arr.push([tp[0] + (L.fin[k][0] - tp[0]) * local, tp[1] + (L.fin[k][1] - tp[1]) * local]);
+      }
+      current.push(arr);
+    }
+
+    var lowA = pix ? 1 - gp : 0;
+    if (lowA > 0.01) {
+      if (!this._low) this._low = document.createElement('canvas');
+      var lw = Math.ceil(W / ps), lh = Math.ceil(H / ps), lo = this._low;
+      if (lo.width !== lw || lo.height !== lh) { lo.width = lw; lo.height = lh; }
+      var lg = lo.getContext('2d');
+      lg.setTransform(1, 0, 0, 1, 0, 0); lg.clearRect(0, 0, lw, lh);
+      var ls = s / ps, lox = ox / ps, loy = oy / ps;
+      lg.lineCap = 'round'; lg.lineJoin = 'round';
+      for (var d = 0; d < this._decoys.length; d++) {
+        var D = this._decoys[d], dp = [], shrink = 1 - gp;
+        for (var q = 0; q < 90; q++) {
+          var t2 = this._tangleAt(D.tg, q / 89, tick * wobble);
+          dp.push([D.tg.cx + (t2[0] - D.tg.cx) * shrink, D.tg.cy + (t2[1] - D.tg.cy) * shrink]);
+        }
+        lg.strokeStyle = wireC; lg.globalAlpha = D.shade * (1 - gp); lg.lineWidth = Math.max(1, D.w * ls * 1.3);
+        this._drawPath(lg, dp, ls, lox, loy);
+      }
+      lg.globalAlpha = 1;
+      for (var a = 0; a < lines.length; a++) {
+        lg.strokeStyle = this._mixHex(dark ? '#5A5A5A' : '#A8A8A8', lines[a].color, prog[a]);
+        lg.lineWidth = Math.max(1, (1.4 + 5.6 * prog[a]) * ls);
+        this._drawPath(lg, current[a], ls, lox, loy);
+      }
+      g.save(); g.imageSmoothingEnabled = false; g.globalAlpha = lowA;
+      g.drawImage(lo, 0, 0, lw * ps, lh * ps);
+      g.restore();
+    }
+
+    if (!pix) {
+      g.lineCap = 'round'; g.lineJoin = 'round';
+      for (var d2 = 0; d2 < this._decoys.length; d2++) {
+        var D2 = this._decoys[d2], dp2 = [], sh2 = 1 - gp;
+        for (var q2 = 0; q2 < 90; q2++) {
+          var t3 = this._tangleAt(D2.tg, q2 / 89, tick * wobble);
+          dp2.push([D2.tg.cx + (t3[0] - D2.tg.cx) * sh2, D2.tg.cy + (t3[1] - D2.tg.cy) * sh2]);
+        }
+        g.strokeStyle = wireC; g.globalAlpha = D2.shade * (1 - gp); g.lineWidth = D2.w * s;
+        this._drawPath(g, dp2, s, ox, oy);
+      }
+      g.globalAlpha = 1;
+    }
+
+    g.lineCap = 'round'; g.lineJoin = 'round';
+    for (var b = 0; b < lines.length; b++) {
+      var alpha = pix ? Math.min(1, prog[b] * 1.3) : 1;
+      if (hov >= 0 && hov !== b) alpha *= 0.16;
+      if (alpha <= 0.01) continue;
+      g.globalAlpha = alpha;
+      g.strokeStyle = this._mixHex(dark ? '#5A5A5A' : '#A8A8A8', lines[b].color, prog[b]);
+      g.lineWidth = (1.4 + 6.6 * prog[b] + (hov === b ? 2 : 0)) * s;
+      this._drawPath(g, current[b], s, ox, oy);
+    }
+    g.globalAlpha = 1;
+
+    if (p.trains !== 'off' && done) {
+      for (var c = 0; c < lines.length; c++) {
+        if (hov >= 0 && hov !== c) continue;
+        var Lc = lines[c], fin = Lc.fin, sp = 70 / Lc.len;
+        for (var tr = 0; tr < 2; tr++) {
+          var ph = ((tick - 3.9) * sp + tr * 0.5 + c * 0.17) % 2, uu = ph > 1 ? 2 - ph : ph;
+          var idx = uu * (N - 1), i0 = Math.floor(idx), i1 = Math.min(N - 1, i0 + 1), f = idx - i0;
+          var x = fin[i0][0] + (fin[i1][0] - fin[i0][0]) * f, y = fin[i0][1] + (fin[i1][1] - fin[i0][1]) * f;
+          g.fillStyle = bg; g.beginPath(); g.arc(x * s + ox, y * s + oy, 2.4 * s, 0, 6.2832); g.fill();
+        }
+      }
+    }
+
+    var stationsShown = this._back((T - 3.0) / 0.5), labelsA = Math.max(0, Math.min(1, (T - 3.3) / 0.6));
+    if (stationsShown > 0) {
+      for (var e = 0; e < lines.length; e++) {
+        var dim = hov >= 0 && hov !== e;
+        for (var z = 0; z < lines[e].st.length; z++) {
+          var S = lines[e].st[z];
+          this._station(g, S, s, ox, oy, stationsShown * Math.max(0, Math.min(1, (T - 3.0 - z * 0.06 - e * 0.05) / 0.4)), dim ? 0.2 : 1, labelsA * (dim ? 0.25 : 1), ink, bg, false, hst === S);
+        }
+      }
+      this._station(g, this._hub, s, ox, oy, stationsShown, 1, labelsA, ink, bg, true, hst === this._hub);
+    }
+
+    if (T < 1.6) {
+      g.globalAlpha = Math.max(0, 1 - T / 1.6) * 0.9;
+      g.fillStyle = dark ? '#8A8A8A' : '#7A7A7A';
+      g.font = '500 ' + (12 * s) + 'px "Helvetica Neue", Helvetica, Arial, sans-serif';
+      g.textAlign = 'right';
+      g.fillText('untangling…', 1380 * s + ox, 820 * s + oy);
+      g.globalAlpha = 1;
+    }
+  }
+  _station(g, S, s, ox, oy, pop, alpha, labelA, ink, bg, hub, hot) {
+    if (pop <= 0) return;
+    var x = S.p[0] * s + ox, y = S.p[1] * s + oy, r = (hub ? 14 : 8) * s * pop * (hot ? 1.25 : 1);
+    g.globalAlpha = alpha;
+    g.fillStyle = bg; g.strokeStyle = ink; g.lineWidth = (hub ? 4.5 : 3.2) * s;
+    g.beginPath(); g.arc(x, y, r, 0, 6.2832); g.fill(); g.stroke();
+    if (hub) { g.beginPath(); g.arc(x, y, r * 0.42, 0, 6.2832); g.fillStyle = ink; g.fill(); }
+    if (labelA > 0) {
+      g.globalAlpha = labelA * (alpha < 1 ? 1 : 1);
+      var lx = x + S.dx * s, ly = y + S.dy * s;
+      g.textAlign = S.a; g.textBaseline = 'alphabetic';
+      g.fillStyle = ink;
+      g.font = '700 ' + ((hub ? 19 : 15) * s) + 'px "Helvetica Neue", Helvetica, Arial, sans-serif';
+      g.fillText(S.n, lx, ly);
+      if (S.s) {
+        g.fillStyle = ink === '#0B0B0B' ? '#6B6B6B' : '#9A9A9A';
+        g.font = '400 ' + (12.5 * s) + 'px "Helvetica Neue", Helvetica, Arial, sans-serif';
+        g.fillText(S.s, lx, ly + 17 * s);
+      }
+    }
+    g.globalAlpha = 1;
+  }
+  _drawTicker(tick, p) {
+    var cv = this._tk; if (!cv) return;
+    var dpr = Math.min(2, window.devicePixelRatio || 1), W = cv.clientWidth, H = cv.clientHeight;
+    if (!W || !H) return;
+    if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); }
+    var g = cv.getContext('2d');
+    g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    g.fillStyle = '#0B0B0B'; g.fillRect(0, 0, W, H);
+    if (!this._tkMask) {
+      var msg = 'NOW   ML RESEARCH ON IN-CONTEXT MEMORY FOR LLMS   ·   CS AT UT DALLAS, CLASS OF 2027   ·   ';
+      var m = document.createElement('canvas'), mg = m.getContext('2d');
+      mg.font = '700 9px Arial, sans-serif';
+      var w = Math.ceil(mg.measureText(msg).width);
+      m.width = w; m.height = 9;
+      mg.font = '700 9px Arial, sans-serif'; mg.fillStyle = '#fff'; mg.textBaseline = 'top';
+      mg.fillText(msg, 0, 0);
+      var data = mg.getImageData(0, 0, w, 9).data, bits = new Uint8Array(w * 9);
+      for (var i = 0; i < w * 9; i++) bits[i] = data[i * 4 + 3] > 110 ? 1 : 0;
+      this._tkMask = { w: w, bits: bits };
+    }
+    var M = this._tkMask, pitch = 5, rows = 9, top = (H - rows * pitch) / 2 + pitch / 2;
+    var cols = Math.ceil((W - 300) / pitch), shift = Math.floor(tick * 14);
+    for (var cx = 0; cx < cols; cx++) {
+      var src = ((cx + shift) % M.w + M.w) % M.w;
+      for (var ry = 0; ry < rows; ry++) {
+        var on = M.bits[ry * M.w + src];
+        g.fillStyle = on ? '#FFB31A' : '#241C0E';
+        g.fillRect(cx * pitch + 1, top + ry * pitch - 1.6, 3.2, 3.2);
+      }
+    }
+    var now = new Date();
+    var tm = now.toLocaleTimeString('en-US', { timeZone: 'America/Chicago', hour: 'numeric', minute: '2-digit' });
+        g.fillStyle = '#FFB31A'; g.font = '700 15px "Helvetica Neue", Helvetica, Arial, sans-serif'; g.textAlign = 'right'; g.textBaseline = 'middle';
+    g.fillText('RICHARDSON  ' + tm, W - 80, H / 2);
+  }
+  renderVals() {
+    var self = this, dark = (this.props || {}).mode === 'dark';
+    if (!this._setHero) {
+      this._setHero = function (el) { self._cv = el; };
+      this._setTicker = function (el) { self._tk = el; };
+      this._replay = function () { self._restart = true; };
+    }
+    return {
+      setHero: this._setHero, setTicker: this._setTicker, replay: this._replay,
+      bg: dark ? '#0E0E0E' : '#FFFFFF', ink: dark ? '#F2F2F2' : '#0B0B0B',
+      sub: dark ? '#9A9A9A' : '#6B6B6B', rule: dark ? '#2A2A2A' : '#0B0B0B'
+    };
+  }
+}
+</script>
+</body>
+</html>

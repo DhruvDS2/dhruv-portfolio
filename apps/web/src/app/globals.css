@@ -1,0 +1,18 @@
+@import "tailwindcss";
+@import "@dhruv/ui/styles.css";
+
+/* Let Tailwind see classes used inside workspace packages */
+@source "../../../../packages/ui/src";
+@source "../../../../packages/skyline/src";
+@source "../../../../packages/city/src";
+
+@theme {
+  --font-sans: "Inter Tight", "Helvetica Neue", Arial, sans-serif;
+  --font-serif: "Cormorant Garamond", Georgia, serif;
+  --font-mono: "JetBrains Mono", ui-monospace, monospace;
+}
+
+html { scroll-behavior: smooth; }
+body { margin: 0; }
+a { color: inherit; }
+::selection { background: var(--hl-yellow); color: var(--ink); }

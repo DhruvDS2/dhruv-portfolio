@@ -1,0 +1,84 @@
+# TASKS
+
+Ordered backlog for the NYC 3D direction (Nov 20, 2026). Work top to bottom. Check items off as you go, and log finished work in PROGRESS.md.
+
+**The first goal is one slice that wows: real 3D Manhattan with the real subway, in the groma look.** Everything else waits until that looks right.
+
+## M0: Prove the city (do this first)
+- [ ] Add dependencies to `apps/web` / `packages/city`: `three`, `@react-three/fiber`, `@react-three/drei`. Write the reason in the commit message, per RULES.
+- [ ] Scaffold `packages/city` (`@dhruv/city`) the same way as `@dhruv/ui`: TS source, `transpilePackages`, an `index.ts` export.
+- [ ] `scripts/data/fetch.mjs`: download into `data-raw/` (gitignored):
+  - [ ] NYC Open Data **Building Footprints**. Find the current dataset on data.cityofnewyork.us and record its ID and the height/elevation field names in the script header.
+  - [ ] NYC Open Data **Borough Boundaries**
+  - [ ] MTA **GTFS static** subway feed: `shapes.txt`, `trips.txt`, `routes.txt`, `stops.txt`
+- [ ] `build-subway.mjs` → `public/data/subway.json`: routes with official colors, simplified polylines, parent stations
+- [ ] `build-boroughs.mjs` → `public/data/boroughs.json`
+- [ ] `build-city.mjs` → `public/data/city.bin`: **Manhattan only at first**, real footprints with roof heights, merged by height bin, plus a per-vertex `aDelay` attribute (distance from Times Square)
+- [ ] `<City/>` v0:
+  - two layers with grids
+  - subway ribbons on L1
+  - borough outlines on L2
+  - merged buildings
+  - orthographic isometric camera
+  - colors from DESIGN.md
+- [ ] Screenshot it next to `docs/reference/groma-reference.png` and `docs/reference/canvas-designs/Groma.dc.html`. Show Dhruv. **Stop here until he says it's right.**
+
+## M1: The full hero
+- [ ] Add Downtown Brooklyn at full detail, plus low-detail boxes for the rest of Brooklyn, Queens and the Bronx (LOD rules in ARCHITECTURE §3)
+- [ ] Station entrances: instanced amber dashed lines connecting L1 and L2
+- [ ] Landmarks with teal markers and mono labels: Empire State, 270 Park (JPMC), One WTC, 432 Park, Hudson Yards, Times Square
+- [ ] Section slabs, using the mapping in HERO-NYC.md: hover lift, teal top, mono label and place name
+- [ ] Intro sequence (DESIGN §5), done with the `uRise` shader uniform and the `aDelay` attribute. It plays once per session and can be skipped.
+- [ ] Trains: instanced points moving along the route polylines
+- [ ] Mouse parallax, plus slow ambient drift
+- [ ] `CityHero` client island:
+  - lazy-load the scene
+  - show `city-poster.webp` as a fallback (no WebGL, Save-Data)
+  - pause when off-screen
+  - respect reduced motion
+- [ ] Hero copy overlay (HeroCopy.tsx): the UNDER CONSTRUCTION badge, name, roles and intro (copy is in CONTENT.md)
+- [ ] Nav signage band with the A P E T I S route bullets
+- [ ] Check performance: fewer than 50 draw calls, 60fps on a MacBook Air, city.bin under about 3 MB gzipped
+
+## M2: Sections and fly-to
+- [ ] Run `/inspo` before each panel, the loading screen and the project cards
+- [ ] Run `/inspo-notes` on all three boards (portfolio inspo, Faxtract, Kindling)
+- [ ] `focus` state, synced with the URL hash. Fly-to through drei CameraControls. "Back to the map" button.
+- [ ] `SectionPanel`, which renders the same section component as the HTML version below the hero
+- [ ] **Projects Brooklyn lines:** generate one subway branch per category from fixed starting points in Downtown Brooklyn (line → category mapping in HERO-NYC.md). Station position = index along the branch, sorted by `project.date`. Never hand-place stations.
+- [ ] **30-project acceptance test:** add 30 fake projects across all 6 categories, confirm no labels overlap at rest (nothing hovered), then remove the fakes.
+- [ ] Featured projects (max 3–4) get a teal slab in addition to the station dot. The Projects panel mono label reads "Projects · N stations".
+- [ ] **About**:
+  - short version
+  - `<Globe/>` from `@dhruv/globe`, with the 10 cities in order and the World/USA/India/+/− controls
+  - one line per city chapter (CONTENT.md)
+- [ ] **Projects**: featured cards with demo video, stats and GitHub link, plus the "and the rest" grid. Projects also appear as stations in Brooklyn.
+- [ ] **Experience**: cards with category tag, company, title, dates, headline metric, one line and link, plus the "also" list
+- [ ] **Travel**: places visited (New York, San Francisco, and more)
+- [ ] **Interests**: basketball, hiking, NYC, and more. Short write-ups.
+- [ ] **Say hi**:
+  - email with a copy button
+  - links
+  - what I'm looking for
+  - "ask your AI about me" prompt links
+- [ ] Mobile: a simplified city with tap-to-section. Panels go full-screen.
+- [ ] Use the details.so MCP for panel transitions and the loading screen. Start from the saved references in docs/INSPIRATION.md.
+
+## M3: Launch
+- [ ] Fill every ❓ in docs/CONTENT.md, or make sure placeholders aren't visible on the public build
+- [ ] Loading screen: segmented percentage counter (Ford M-Sport Raptor reference)
+- [ ] OG image: a still of the city with my name
+- [ ] Favicon: an A-bullet or a single building
+- [ ] Lighthouse on mobile: Performance ≥ 85, Accessibility ≥ 95, Best Practices ≥ 95, SEO ≥ 95
+- [ ] Domain, Vercel deploy and Vercel Analytics
+- [ ] Delete the legacy v0.2 code (`packages/skyline`, old sections) in one PR
+
+## M4: Reuse across projects
+- [ ] Publish `@dhruv/ui`, `@dhruv/city` and `@dhruv/globe` with tsup builds, installable from GitHub
+- [ ] Faxtract, Kindling and PhoneGym landing pages using the shared packages (docs/REUSE.md)
+
+## Later / ideas
+- Day mode for the city
+- Live subway arrivals at Times Square
+- ESB lights that follow the real schedule
+- "Ask your AI" deep links that pre-fill a summary prompt
