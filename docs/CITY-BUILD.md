@@ -295,7 +295,7 @@ Lanes can run in parallel unless a "depends on" says otherwise.
 ### Lane D: data pipeline
 **Owns:** `scripts/data/fetch.mjs`, `build-city.mjs`, `build-boroughs.mjs`, `check-orientation.mjs`, `scripts/data/stats.mjs`, `apps/web/public/data/*`.
 
-**D1. Clean heights**
+**D1. Clean heights** — ✅ data (branch `lane/d-d1`; stats in `docs/screens/d1/stats.txt`); `npm run check`: typecheck passes, `next build` blocked in the worktree by iCloud-evicted node_modules (see `docs/handoffs/d-to-i.md`)
 - Store height in metres (drop `HEIGHT_SCALE`).
 - Validate the parsing of the `height_roof` field.
 - Drop buildings with missing or zero height, and report the count.

@@ -1,0 +1,121 @@
+{
+  "task": "d1",
+  "when": "2026-11-22T00:12:57.727Z",
+  "browser": "chromium new-headless (ANGLE/Metal GPU)",
+  "url": "http://localhost:3111/",
+  "app": {
+    "desktop": {
+      "files": [
+        {
+          "t": 0.5,
+          "file": "docs/screens/d1/app-desktop-t0.5s.png"
+        },
+        {
+          "t": 2,
+          "file": "docs/screens/d1/app-desktop-t2s.png"
+        },
+        {
+          "t": 5,
+          "file": "docs/screens/d1/app-desktop-t5s.png"
+        }
+      ],
+      "perf": {
+        "drawCallsMedian": 88,
+        "drawCallsMax": 88,
+        "trianglesMedian": 638192,
+        "fps": 59.5,
+        "renderedFrames": 120,
+        "gpu": "ANGLE (Apple, ANGLE Metal Renderer: Apple M2, Unspecified Version)",
+        "cityPerf": null
+      },
+      "errors": []
+    },
+    "mobile": {
+      "files": [
+        {
+          "t": 0.5,
+          "file": "docs/screens/d1/app-mobile-t0.5s.png"
+        },
+        {
+          "t": 2,
+          "file": "docs/screens/d1/app-mobile-t2s.png"
+        },
+        {
+          "t": 5,
+          "file": "docs/screens/d1/app-mobile-t5s.png"
+        }
+      ],
+      "perf": {
+        "drawCallsMedian": 106,
+        "drawCallsMax": 106,
+        "trianglesMedian": 638204,
+        "fps": 60,
+        "renderedFrames": 120,
+        "gpu": "ANGLE (Apple, ANGLE Metal Renderer: Apple M2, Unspecified Version)",
+        "cityPerf": null
+      },
+      "errors": []
+    }
+  },
+  "preview": {
+    "desktop": {
+      "files": [
+        {
+          "t": 0.5,
+          "file": "docs/screens/d1/preview-desktop-t0.5s.png"
+        },
+        {
+          "t": 2,
+          "file": "docs/screens/d1/preview-desktop-t2s.png"
+        },
+        {
+          "t": 5,
+          "file": "docs/screens/d1/preview-desktop-t5s.png"
+        }
+      ],
+      "perf": {
+        "drawCallsMedian": 0,
+        "drawCallsMax": 0,
+        "trianglesMedian": 0,
+        "fps": 60,
+        "renderedFrames": 0,
+        "gpu": "ANGLE (Apple, ANGLE Metal Renderer: Apple M2, Unspecified Version)",
+        "cityPerf": null
+      },
+      "errors": [
+        "Failed to load resource: the server responded with a status of 404 (Not Found)"
+      ]
+    },
+    "mobile": {
+      "files": [
+        {
+          "t": 0.5,
+          "file": "docs/screens/d1/preview-mobile-t0.5s.png"
+        },
+        {
+          "t": 2,
+          "file": "docs/screens/d1/preview-mobile-t2s.png"
+        },
+        {
+          "t": 5,
+          "file": "docs/screens/d1/preview-mobile-t5s.png"
+        }
+      ],
+      "perf": {
+        "drawCallsMedian": 0,
+        "drawCallsMax": 0,
+        "trianglesMedian": 0,
+        "fps": 60,
+        "renderedFrames": 0,
+        "gpu": "ANGLE (Apple, ANGLE Metal Renderer: Apple M2, Unspecified Version)",
+        "cityPerf": null
+      },
+      "errors": []
+    }
+  },
+  "variants": {},
+  "data": {
+    "cityBinRawBytes": 1124184,
+    "cityBinGzipBytes": 1031780
+  }
+}

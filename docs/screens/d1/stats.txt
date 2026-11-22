@@ -1,0 +1,76 @@
+stats.mjs: city.bin
+  file      apps/web/public/data/city.bin  CTY2, 7 fields/record
+  size      1,124,184 B raw, 1,031,780 B gzip (Node zlib, default level)
+  count     40,149 buildings
+
+raw data-raw/buildings.geojson: 45,172 features
+  height_roof type    string 45172, number 0, other 0 (unit: feet)
+  height_roof values  missing 0, non-numeric 0, zero 74, negative 0, > 560 m 0
+  positive range      1 ft (0.3 m) … 1550 ft (472.4 m)
+  build-city drops missing / non-numeric / zero / negative / > 560 m, then the area filter
+  removes 4,949 buildings under 12 m outside Midtown/FiDi.
+
+height in metres (city.bin, nearest-rank percentiles)
+  min 0.9   median 18.3   p90 46.3   p99 130.4   max 472.4   mean 25.2
+  under 3 m: 34   ≥ 100 m: 771   ≥ 200 m: 88   ≥ 300 m: 15
+
+histogram (metres; # ≈ 614 buildings, a lone | means at least one)
+       0–6 m     321  #
+      6–12 m     642  #
+     12–25 m  30,681  ##################################################
+     25–50 m   5,162  ########
+    50–100 m   2,572  ####
+   100–150 m     515  #
+   150–200 m     168  |
+   200–300 m      73  |
+   300–400 m       9  |
+     ≥ 400 m       6  |
+
+landmarks (CITY-BUILD.md §2.5 lat/lon; "brief m" is the brief's height, not verified here)
+  rule: footprint containing the point, else nearest city.bin centre ≤ 60 m. "!" = |diff| > 20% of brief (see notes).
+  id         name                                data m  brief m   diff m   match             matched building
+  owtc       One World Trade Center               429.3      541   -111.7 ! nearest 39.5 m    BIN 1088469, Tower 1 World Trade Ctr, 1408.377901 ft
+  esb        Empire State Building                377.6      443    -65.4   footprint         BIN 1015862, Empire State Building, 1238.79032716 ft
+  chrysler   Chrysler Building                    288.6      319    -30.4   footprint         BIN 1036156, Chrysler Building, 947.01 ft
+  vanderbilt One Vanderbilt                       427.0      427     +0.0   footprint         BIN 1090825, (unnamed in data), 1401 ft
+  432park    432 Park Avenue                      425.5      426     -0.5   footprint         BIN 1088817, (unnamed in data), 1396 ft
+  jpmc       270 Park Avenue (JPMorgan Chase)         —      423        — ! none ≤ 60 m (nearest 73.8 m)
+  30hy       30 Hudson Yards                       47.2      387   -339.8 ! nearest 23.9 m    BIN 1090391, (unnamed in data), 155 ft
+  30rock     30 Rockefeller Plaza                   3.7      259   -255.3 ! nearest 28.9 m    BIN 1090166, (unnamed in data), 12 ft
+  flatiron   Flatiron Building                     91.5       87     +4.5   footprint         BIN 1016278, Flatiron Building, 300.29 ft
+  woolworth  Woolworth Building                   237.7      241     -3.3   footprint         BIN 1087167, Woolworth Building, 780 ft
+  tsq        Times Square (marker only)           175.3        —        —   nearest 58.3 m    BIN 1076844, (unnamed in data), 575 ft
+
+  note: owtc: the brief's point is in no footprint (street or plaza). Footprints with an outline ≤ 25 m away:
+             8.3 m away   429.3 m  BIN 1088469, Tower 1 World Trade Ctr, code 2100, status Constructed, built 2009
+  note: 432park: 1 more footprint(s) with the same height_roof (1396 ft) within 25 m: BIN 1035787, (unnamed in data), code 2100 (city.bin draws each as its own box)
+  note: jpmc: the brief's point is in no footprint (street or plaza). Footprints with an outline ≤ 25 m away:
+            17.3 m away   213.4 m  BIN 1091010, (unnamed in data), code 2100, status Initialization, built 2023
+  note: 30hy: the brief's point is in no footprint (street or plaza). Footprints with an outline ≤ 25 m away:
+             8.5 m away    47.2 m  BIN 1090391, (unnamed in data), code 2100, status Constructed, built 2018
+            17.7 m away   385.6 m  BIN 1088961, (unnamed in data), code 2100, status Constructed, built 2018
+            21.2 m away    47.2 m  BIN 1090967, (unnamed in data), code 2100, status Constructed, built 2018
+  note: 30rock: the brief's point is in no footprint (street or plaza). Footprints with an outline ≤ 25 m away:
+            14.2 m away   254.4 m  BIN 1076262, RCA Building, code 2100, status Constructed, built 1937
+            14.8 m away     3.7 m  BIN 1090166, (unnamed in data), code 2100, status Constructed, built null
+  note: tsq: the brief's point is in no footprint (street or plaza). Footprints with an outline ≤ 25 m away:
+            14.2 m away   175.3 m  BIN 1076844, (unnamed in data), code 2100, status Constructed, built 1989
+            24.4 m away    18.7 m  BIN 1022624, (unnamed in data), code 2100, status Constructed, built 1938
+
+tallest 10 in city.bin
+   472.4 m  40.76644, -73.98106  BIN 1090180, code 1006
+   435.3 m  40.76496, -73.97756  BIN 1023728, code 2100
+   429.3 m  40.71301, -74.01317  BIN 1088469, Tower 1 World Trade Ctr, code 2100
+   427.0 m  40.75297, -73.97855  BIN 1090825, code 2100
+   425.5 m  40.76176, -73.97201  BIN 1035787, code 2100
+   425.5 m  40.76153, -73.97166  BIN 1088817, code 2100
+   385.6 m  40.75355, -74.00093  BIN 1088961, code 2100
+   377.6 m  40.74849, -73.98576  BIN 1015862, Empire State Building, code 2100
+   324.3 m  40.71097, -74.01164  BIN 1088797, code 2100
+   320.0 m  40.76181, -73.97816  BIN 1090777, code 2100
+
+notes
+  - height_roof is the ROOF height: spires, masts and antennas aren't in the data, so towers
+    whose brief height includes them read lower here. The data is reported as is.
+  - The "brief m" column is copied from CITY-BUILD.md §2.5 and was not checked against
+    Wikipedia or any other source in this run (no network).
