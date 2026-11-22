@@ -2,6 +2,9 @@
 
 Newest first. One line per meaningful change; link PRs once the repo is on GitHub.
 
+## 2026-11-21 (GO WIDE, unattended 21:55–23:30): integration branch `next`
+- **Phase −1 + Phase 0 (orchestrator):** table in `docs/gates/phase-minus-1-2105.md`; decisions in `docs/gates/decisions.md`. Contracts frozen on `next`: zones v2 (`SectionId` with `life`/`say-hi`, `ZONES`, `ZONE_STYLE`, `ZoneRings`, `ProjectStation`, City mount stubs `src/zones` + `src/projectLine`), station dive (`TransitionPhase`, `TRANSITION`, `ScreenRect`, `CityApi.getLabelRect/frameBand/setRenderRegion`), app stubs `components/section-body` + `components/globe`. Saved docs/TRANSITIONS-RUN.md, docs/PAGES-RUN.md, docs/GLOBE-RUN.md. Wired `@dhruv/globe` into the app; installed gsap (runtime) and polygon-clipping, @playwright/test, @lhci/cli (dev). `master` frozen at 0ae6e65 until Dhruv approves.
+
 ## 2026-11-21: City polish, v0.4 → v1 (parts 1–6, stops after part 6)
 - **Start:** tagged `v0.4-city`; Gate 1 decisions recorded (vs = 4, water as-is, framing approved); DESIGN.md allows small, dim, pixel-sharp window and train lights. Harness gained `?cam=lon,lat,zoom[,h]` close-ups and `--compare <prev>` before/after grids; reference capture `docs/screens/v1-p0/`.
 - **Part 1, subway balance (Lane C):** ribbon core 3.5 → 2.625 px at the default zoom (mobile 2.1 → 1.6 px; 1px dark gap kept, √zoom kept); route colours × 0.85 in sRGB; opaque distance fade toward the L1 background, 100% inside 0.8× the CORE_BOUNDS_LATLON half-extent ellipse → 35% at 2.4× (smoothstep), shared via `scene/subwayStyle.ts` (`subwayFade`, `SUBWAY_FADE_GLSL`) for part 4's train lights. Still 1 draw call; 17/18 draw calls, 60 fps; before/after `docs/screens/v1-p1/compare.png`.

@@ -23,26 +23,49 @@ export interface CityBounds {
 }
 
 // ── Sections and landmarks (§2.2, §2.5, §2.6) ───────────────────────────────
-export type SectionId = "about" | "projects" | "experience" | "travel" | "interests" | "sayhi"
+// Zones v2 (Nov 21, 2026): six Manhattan zones. Travel lives inside About (the globe); Life is new.
+export type SectionId = "about" | "projects" | "experience" | "interests" | "life" | "say-hi"
+export interface ZoneDef {
+  id: SectionId; label: string; subtitle: string
+  anchorLatLon: [number, number]   // ≈ label/slab anchor (lat, lon)
+  order: number                    // north→south band (interests and life share band 0, west/east)
+  navOrder: number                 // nav + HTML section order (About first)
+  letter: string; accent: string   // route-bullet letter + MTA route colour
+}
+// public/data/zones.json = ZoneRings[] in projected scene coords (shared projection), rings closed or open.
+export interface ZoneRings { id: SectionId; rings: [number, number][][] }
+// One station on the Broadway project line (Lane C). Sorted by date: oldest north → newest south.
+export interface ProjectStation { slug: string; name: string; tagline?: string; date?: string; featured?: boolean }
 export interface SectionDef { id: SectionId; label: string; place: string; lat: number; lon: number; accent: string; letter: string }
 export interface LandmarkDef { id: string; name: string; lat: number; lon: number; heightM: number; tier: 1 | 2; model?: "esb" | "chrysler" | "owtc" | "432park" | "vanderbilt" | "flatiron" }
 
-// Exposed by <City> via ref; used by the page and interaction lanes (Phase 2).
+// Station dive (docs/TRANSITIONS-RUN.md). FROZEN contract.
+export type TransitionPhase = "ride" | "dive" | "fold" | "unfold" | "undive"
+export interface ScreenRect { x: number; y: number; width: number; height: number } // CSS px, viewport space
+
+// Exposed by <City> via ref; used by the page and interaction lanes.
 export interface CityApi {
   flyTo(id: SectionId | "home", opts?: { instant?: boolean }): Promise<void>
   setFocus(id: SectionId | null): void
   resetView(): void
   onHover?(id: SectionId | null): void
+  // Station dive (S1 implements; S2/S4 consume; stubs until S1 lands):
+  getLabelRect(id: SectionId): ScreenRect | null            // zone label slab on screen (Vector3.project)
+  frameBand(id: SectionId, rect: ScreenRect): Promise<void>  // centre the station inside the page's header band
+  setRenderRegion(rect: ScreenRect | null): void             // scissor to the band (30fps cap); null = full canvas
 }
 
 // ── <City> props (§2.3, owned by Lane A, consumed by everyone) ─────────────
 // brief: data.city is "/data/city2.bin"; the shipped file is /data/city.bin (CTY2 format inside).
 export interface CityProps {
   ref?: Ref<CityApi>
-  data: { city: string; subway: string; boroughs: string; landmarks?: LandmarkDef[] }
+  data: { city: string; subway: string; boroughs: string; zones?: string; landmarks?: LandmarkDef[] }
   sections?: SectionDef[]
   focus?: SectionId | null
   onFocus?: (id: SectionId | null) => void
+  onSectionOpen?: (id: SectionId) => void  // zone or slab clicked → page opens the section (Lane E/F)
+  projects?: ProjectStation[]              // stations for the project line (Lane C), from content/projects.ts
+  onProjectOpen?: (slug: string) => void   // project-line station clicked
   layerGap?: number                    // default LAYERS.gapDefault
   verticalScale?: number               // default VERTICAL.scaleDefault
   reducedMotion?: boolean

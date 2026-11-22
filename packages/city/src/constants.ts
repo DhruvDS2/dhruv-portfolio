@@ -1,3 +1,4 @@
+import type { ZoneDef } from "./types"
 // Shared scene constants — CITY-BUILD.md §2.1. FROZEN: changed only by Lane I
 // (the integrator). Need a new constant? File docs/handoffs/<lane>-to-I.md.
 //
@@ -95,4 +96,34 @@ export const WINDOWS = {
   // a few changes per second. Frozen under reduced motion.
   epochS: [400, 1200] as const,
   fadeS: [2, 4] as const,
+} as const
+
+// ── Zones v2 (contract, Nov 21, 2026). FROZEN: change only through the orchestrator. ──
+// Polygons live in public/data/zones.json (Lane D). Anchors are approximate (≈) street corners
+// from Dhruv's zone spec; Lane D checks them against the footprints at ?gap=0.
+export const ZONES: readonly ZoneDef[] = [
+  { id: "about",      label: "About",      subtitle: "Midtown · Times Square",       anchorLatLon: [40.7580, -73.9855], order: 1, navOrder: 0, letter: "A", accent: "#FCCC0A" },
+  { id: "projects",   label: "Projects",   subtitle: "Union Square",                 anchorLatLon: [40.7359, -73.9906], order: 2, navOrder: 1, letter: "P", accent: "#00933C" },
+  { id: "experience", label: "Experience", subtitle: "Wall Street",                  anchorLatLon: [40.7060, -74.0090], order: 3, navOrder: 2, letter: "E", accent: "#0039A6" },
+  { id: "interests",  label: "Interests",  subtitle: "Upper West Side",              anchorLatLon: [40.7836, -73.9800], order: 0, navOrder: 3, letter: "I", accent: "#EE352E" },
+  { id: "life",       label: "Life",       subtitle: "Cooking, and everything else", anchorLatLon: [40.7745, -73.9590], order: 0, navOrder: 4, letter: "L", accent: "#A7A9AC" },
+  { id: "say-hi",     label: "Say hi",     subtitle: "Battery · last stop",          anchorLatLon: [40.7033, -74.0170], order: 4, navOrder: 5, letter: "S", accent: "#808183" },
+] as const
+
+export const ZONE_STYLE = {
+  tint: "#2E6E5E", opacity: 0.18, hoverOpacity: 0.30,
+  windowBoostHover: 1.4,          // uWindowBoost on buildings inside the hovered zone
+  labelLiftPx: 6,
+  edge: { dashed: true, widthPx: 1, opacity: 0.25 },
+} as const
+
+// ── Station dive (docs/TRANSITIONS-RUN.md). FROZEN contract. Seconds / degrees / vh. ──
+export const TRANSITION = {
+  dive: 0.95, fold: 0.8, unfold: 0.65, undive: 0.85,
+  bandVh: 38, bandVhPhone: 30, phoneBreakpointPx: 768,
+  diveZoom: 3, divePitch: -60,
+  easeInOut: [0.76, 0, 0.24, 1], easeOut: [0.22, 1, 0.36, 1],
+  stagger: 0.07, rowRisePx: 14,
+  reducedMotionFade: 0.2,
+  phoneRideScale: 0.7, phoneDiveRadiusPx: 20,
 } as const

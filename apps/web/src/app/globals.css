@@ -5,6 +5,7 @@
 @source "../../../../packages/ui/src";
 @source "../../../../packages/skyline/src";
 @source "../../../../packages/city/src";
+@source "../../../../packages/globe/src";
 
 /* Two typefaces only (RULES 10): Helvetica Neue → Inter Tight, and JetBrains Mono.
    --font-serif is removed from Tailwind's theme so no `font-serif` utility can bring in a third face. */

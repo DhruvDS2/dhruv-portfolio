@@ -169,19 +169,24 @@ export interface CityApi {               // exposed by <City> via ref, used by p
 
 Tier 1 is labeled at the default zoom. Tier 2 is labeled only when zoomed in.
 
-### 2.6 Sections (anchor points for the slabs)
-| id | label | place | lat | lon | letter | accent |
-|---|---|---|---|---|---|---|
-| about | About | Times Square | 40.7580 | −73.9855 | A | #FCCC0A |
-| projects | Projects | Downtown Brooklyn | 40.6925 | −73.9875 | P | #00933C |
-| experience | Experience | The Bronx | 40.8270 | −73.9230 | E | #0039A6 |
-| travel | Travel | Queens · LIC | 40.7447 | −73.9485 | T | #FF6319 |
-| interests | Interests | Staten Island Ferry | 40.7013 | −74.0132 | I | #EE352E |
-| sayhi | Say hi | Last stop | (end of the 7 at Flushing–Main St) | – | S | #808183 |
+### 2.6 Sections → zones v2 (contract, Nov 21, 2026)
+`SectionId = "about" | "projects" | "experience" | "interests" | "life" | "say-hi"` (types.ts). Zone anchors, labels, subtitles, nav order, bullet letters and accents are `ZONES` in constants.ts; tint/edge/hover numbers are `ZONE_STYLE`. Polygons: `public/data/zones.json` = `ZoneRings[]` (Lane D, zones v2). Mount points in City.tsx: `<Zones>` (`src/zones/*`, Lane E) and `<ProjectLine>` (`src/projectLine/*`, Lane C); app-side section bodies: `components/section-body` (`SectionBody({ id, variant: "page" | "home" | "panel" })`, section-pages lane).
 
-Note: Interests is anchored at the Whitehall ferry terminal and Travel at Long Island City, so both stay inside the core view. Lane E may propose better in-view anchors at Gate 2.
+| Zone | Area | Corners / notes |
+|---|---|---|
+| interests | Upper West Side, 59th–110th, Central Park West to the Hudson | CPW & 59th (≈ 40.7681, −73.9819), CPW & 110th (≈ 40.7990, −73.9580) |
+| life | Upper East Side, 59th–96th, 5th Ave to the East River | 5th & 59th (≈ 40.7645, −73.9730), 5th & 96th (≈ 40.7865, −73.9565). Subtitle "Cooking, and everything else" |
+| Central Park | divider, not a section | no tint, no hover |
+| about | Midtown, 34th–59th, river to river | "You are here" pulse at Times Sq. Travel lives here (the globe of the 10 cities), not as its own zone |
+| projects | 34th to Canal, river to river | east edge follows the Manhattan Bridge approach to the river. Holds the project line |
+| buffer | Canal to Chambers | scenery, no zone |
+| experience | south of Chambers | Chambers extended along the Brooklyn Bridge approach to the river; excludes the tip |
+| say-hi | south of Battery Pl / State St | last stop, opens contact |
+| scenery | above 110th and the other 4 boroughs | land, subway, sparse towers, Downtown Brooklyn and LIC skylines |
 
----
+Each polygon is built past the shoreline into the water, clipped to the Manhattan boundary (NYC Open Data gthc-hcne) and checked at `?gap=0` against the building footprints. Polygons ship as `public/data/zones.json` (`[{ id, rings: [[x, z], …][] }]`, shared projection). Anchors, labels, nav order and style are the `ZONES` / `ZONE_STYLE` contract in `packages/city/src/constants.ts`.
+
+The old §2.6 point anchors (Travel at LIC, Interests at Whitehall, Say hi at Flushing–Main St) are superseded. The existing teal SectionSlabs now sit at the `ZONES` anchors until Lane E replaces them with zone label slabs.
 
 ## 3. Lanes, ownership and tasks
 

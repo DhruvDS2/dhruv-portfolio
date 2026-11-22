@@ -36,7 +36,29 @@ The look is modeled on Dhruv's groma.md code-architecture view (screenshot: `doc
 
 The whole sequence takes about 3.5 seconds.
 
-## Sections: five boroughs plus the last stop
+## Sections: six Manhattan zones (zones v2, Nov 21, 2026)
+
+The sections are zones of Manhattan, north → south. This replaces the earlier "five boroughs plus the last stop" mapping (kept below, struck, for history). Nav order is About, Projects, Experience, Interests, Life, Say hi.
+
+| Zone | Area | Corners / notes |
+|---|---|---|
+| interests | Upper West Side, 59th–110th, Central Park West to the Hudson | CPW & 59th (≈ 40.7681, −73.9819), CPW & 110th (≈ 40.7990, −73.9580) |
+| life | Upper East Side, 59th–96th, 5th Ave to the East River | 5th & 59th (≈ 40.7645, −73.9730), 5th & 96th (≈ 40.7865, −73.9565). Subtitle "Cooking, and everything else" |
+| Central Park | divider, not a section | no tint, no hover |
+| about | Midtown, 34th–59th, river to river | "You are here" pulse at Times Sq. Travel lives here (the globe of the 10 cities), not as its own zone |
+| projects | 34th to Canal, river to river | east edge follows the Manhattan Bridge approach to the river. Holds the project line |
+| buffer | Canal to Chambers | scenery, no zone |
+| experience | south of Chambers | Chambers extended along the Brooklyn Bridge approach to the river; excludes the tip |
+| say-hi | south of Battery Pl / State St | last stop, opens contact |
+| scenery | above 110th and the other 4 boroughs | land, subway, sparse towers, Downtown Brooklyn and LIC skylines |
+
+Each polygon is built past the shoreline into the water, clipped to the Manhattan boundary (NYC Open Data gthc-hcne) and checked at `?gap=0` against the building footprints. Polygons ship as `public/data/zones.json` (`[{ id, rings: [[x, z], …][] }]`, shared projection). Anchors, labels, nav order and style are the `ZONES` / `ZONE_STYLE` contract in `packages/city/src/constants.ts`.
+
+Interactions: hovering a zone raises its teal tint (0.18 → 0.30) and boosts the window lights of the buildings inside it (× 1.4); clicking opens the section (fly-to + panel). The project line runs on L2 along Broadway from Herald Sq to Canal (Lane C, zones v2), replacing the Brooklyn category branch lines described in "Projects: built to keep growing" below.
+
+<details><summary>Superseded: five boroughs plus the last stop</summary>
+
+### (superseded) Sections: five boroughs plus the last stop
 
 | Section | Place | Slab sits at |
 |---|---|---|
@@ -54,6 +76,9 @@ How the interactions work:
 - "Back to the map" returns to the full view.
 - Mouse movement orbits the camera slightly.
 - The nav bullets (A, P, E, T, I, S) match the sections and work the same as clicking a slab.
+
+
+</details>
 
 ## Projects: built to keep growing
 

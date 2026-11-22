@@ -12,6 +12,8 @@ import { CityBuildings } from "./scene/Buildings"
 import { Boroughs } from "./scene/Boroughs"
 import { Entrances } from "./scene/Entrances"
 import { SectionSlabs } from "./scene/SectionSlabs"
+import { Zones } from "./zones"
+import { ProjectLine } from "./projectLine"
 import { CAMERA, COLORS, CORE_BOUNDS_LATLON, LAYERS, UNITS_PER_METRE, VERTICAL } from "./constants"
 import { useDevParams } from "./hooks/useDevParams"
 import { useCityData } from "./hooks/useCityData"
@@ -121,6 +123,9 @@ export function City({
   data,
   sections,
   onFocus,
+  onSectionOpen,
+  projects,
+  onProjectOpen,
   layerGap = LAYERS.gapDefault,
   verticalScale = VERTICAL.scaleDefault,
   reducedMotion = false,
@@ -229,6 +234,9 @@ export function City({
               lineOpacity={look.boroughLine} fillOpacity={COLORS.boroughFill} />}
             {cityData && <CityBuildings city={cityData} reducedMotion={reducedMotion} verticalScale={vs} />}
             {sections && <SectionSlabs sections={sections} onFocus={onFocus} />}
+            {/* Zones v2 mount points (contract): Lane E owns ./zones, Lane C owns ./projectLine. */}
+            {data.zones && <Zones url={data.zones} verticalScale={vs} reducedMotion={reducedMotion} onOpen={onSectionOpen} />}
+            {projects && projects.length > 0 && <ProjectLine projects={projects} reducedMotion={reducedMotion} onOpen={onProjectOpen} />}
           </group>
           <ReadyProbe ready={settled} onReady={fireReady} />
           {dev.perf && <PerfProbe overlay={perfRef} />}

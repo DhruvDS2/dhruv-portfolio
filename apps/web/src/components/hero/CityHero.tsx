@@ -2,22 +2,17 @@
 import dynamic from "next/dynamic"
 import { useEffect, useState } from "react"
 import type { CityProps, SectionDef } from "@dhruv/city"
+import { ZONES } from "@dhruv/city/constants"
 
 const City = dynamic<CityProps>(
   () => import("@dhruv/city").then(m => ({ default: m.City })),
   { ssr: false, loading: () => <div style={{ width: "100%", height: "100%", background: "#050607" }} /> }
 )
 
-// Section anchors: CITY-BUILD.md §2.6. Say hi = the end of the 7 at Flushing–Main St
-// (stop 701 in MTA GTFS stops.txt: 40.759600, −73.830030).
-const SECTIONS: SectionDef[] = [
-  { id: "about",      label: "About",      place: "Times Square",        lat: 40.7580, lon: -73.9855, letter: "A", accent: "#FCCC0A" },
-  { id: "projects",   label: "Projects",   place: "Downtown Brooklyn",   lat: 40.6925, lon: -73.9875, letter: "P", accent: "#00933C" },
-  { id: "experience", label: "Experience", place: "The Bronx",           lat: 40.8270, lon: -73.9230, letter: "E", accent: "#0039A6" },
-  { id: "travel",     label: "Travel",     place: "Queens · LIC",        lat: 40.7447, lon: -73.9485, letter: "T", accent: "#FF6319" },
-  { id: "interests",  label: "Interests",  place: "Staten Island Ferry", lat: 40.7013, lon: -74.0132, letter: "I", accent: "#EE352E" },
-  { id: "sayhi",      label: "Say hi",     place: "Last stop",           lat: 40.7596, lon: -73.8300, letter: "S", accent: "#808183" },
-]
+// Section anchors come from the zones v2 contract (ZONES in @dhruv/city/constants).
+const SECTIONS: SectionDef[] = [...ZONES].sort((a, b) => a.navOrder - b.navOrder).map(z => ({
+  id: z.id, label: z.label, place: z.subtitle, lat: z.anchorLatLon[0], lon: z.anchorLatLon[1], letter: z.letter, accent: z.accent,
+}))
 
 function useReducedMotion() {
   const [rm, setRm] = useState(false)
