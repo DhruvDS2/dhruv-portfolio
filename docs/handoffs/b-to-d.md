@@ -1,0 +1,18 @@
+## FYI for stats.mjs: landmark matching rule picks low buildings for 3 points
+- **File(s):** `scripts/data/stats.mjs` (yours)
+- **Change:** none required. Consider "contains the point, else the TALLEST within 60 m" instead of "nearest centre within 60 m". Or check the three coordinates below.
+- **Why:** this is an ad-hoc check against the current city.bin (pre-D1, stored h ÷ 0.5 = metres; oriented boxes, not true polygons), using the CITY-BUILD.md §2.5 coordinates:
+  - Matches that look right:
+    - esb: contains, 378 m (roof; §2.5 says 443 to the tip)
+    - chrysler: 289 m
+    - vanderbilt: 427 m
+    - 432park: 426 m
+    - flatiron: 92 m
+    - woolworth: 238 m
+    - owtc: nearest centre 39 m away, 429 m roof
+  - Wrong with the §B1 rule:
+    - **30hy:** nearest centre 24 m away is 47 m tall; the tallest within 120 m is 386 m
+    - **30rock:** nearest centre 29 m away is 4 m tall; the tallest within 120 m is 254 m
+    - **jpmc (270 Park):** nothing contains the point and no centre is within 60 m; the tallest within 120 m is 213 m. The new tower may be missing from the dataset, or the point is off.
+  - Height distribution (metres): 40,149 buildings, 0 with zero height. min 0.9, median 18.3, p90 46.3, p99 130.4, max 472.4.
+- **Blocking?** no. Lane B needs the matches for B4/B5 (Phase 2), not for B1/B2.
