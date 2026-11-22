@@ -224,7 +224,9 @@ try {
       env: { ...process.env, NEXT_TELEMETRY_DISABLED: "1" },
     })
     let devLog = ""
-    base = `http://127.0.0.1:${port}`
+    // Must be "localhost": Next 16 dev blocks /_next/* dev resources for other origins
+    // (127.0.0.1 counts as cross-origin), so the page would never hydrate (0 draw calls).
+    base = `http://localhost:${port}`
     // Next 16 refuses a second dev server per directory and prints the running one's
     // URL; reuse it (never kill a server this script didn't start).
     const cancel = { done: false }
@@ -314,6 +316,8 @@ try {
 
   log(`grid → ${rel(path.join(OUT, "grid.png"))}`)
   if (VARIANTS.length) log(`variants → ${rel(path.join(OUT, "variants.png"))}`)
+  const blank = Object.entries(results.app).filter(([, r]) => !r.perf || r.perf.drawCallsMedian === 0)
+  if (blank.length) console.error(`[shots] WARNING: 0 draw calls in ${blank.map(b => b[0]).join(", ")} — the scene did not render; these captures are not valid`)
   for (const [vp, r] of Object.entries(results.app)) {
     log(`${vp}: ${r.perf ? `${r.perf.drawCallsMedian} draw calls (max ${r.perf.drawCallsMax}), ${r.perf.trianglesMedian} tris, ${r.perf.fps} fps` : "no perf"}${r.errors.length ? ` · ${r.errors.length} console errors` : ""}`)
   }
