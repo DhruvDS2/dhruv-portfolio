@@ -297,7 +297,7 @@ Lanes can run in parallel unless a "depends on" says otherwise.
 - Small amber caps (6×4px) at the L2 end.
 - During the intro they "drop" (draw downward over 800ms).
 
-**C5. Trains**
+**C5. Trains** — ✅ v1 part 4 (`v1/p4-trains`, replaces the white-squares brief below): `scene/Trains.tsx`, one InstancedMesh (+1 draw call; 18/19 total, 60 fps). Each train is a 135 m segment (at the default zoom; scales with the ribbon, √zoom), plus a tail fading over 2 train lengths ∝ speed. Colour is the route colour mixed 40% toward white, with `subwayFade`, veiled by the L2 fill, hard-edged and drawn in its own bundled lane via `buildRoutePaths()` / `ribbonWidth()` exported from SubwayLines (ribbon buffers byte-identical). 57 trains (3 on routes ≥ 35 km, 2 on the others, 1 per shuttle), ping-pong on each route's longest shape, local 120 m/s, express (2 3 4 5 A D Q) 168 m/s, 1.5 s accel, 0.5 s stops at the 10 C3 interchanges (name + ≤ 40 m from the path; largest same-name cluster), 2 s turnarounds. Passing under an entrance station brightens it ×1.35 for ~1 s (per-vertex `aPulse`, still 2 calls). None under reduced motion; half (29) on canvases < `FRAMING.mobileBreakpointPx`. Shots: `docs/screens/v1-p4/`, reduced motion `docs/screens/v1-p4-rm/`.
 - Instanced white 4×4px squares moving along each route polyline at a speed scaled to look real (not literal), two trains per route, ping-ponging.
 - Hidden under reduced motion.
 - One draw call.

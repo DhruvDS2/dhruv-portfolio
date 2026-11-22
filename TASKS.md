@@ -34,7 +34,7 @@ Ordered backlog for the NYC 3D direction (Nov 20, 2026). Work top to bottom. Che
 - [x] Screenshot harness: `npm run shots -- --task <id>` (1440×900 + 390×844, t = 0.5/2/5s, grid vs preview.html + groma-reference, draw calls/FPS) (CITY-BUILD I1)
 - [x] Layer gap decided: 550 (`LAYERS.gapDefault`)
 - [~] Intro sequence (DESIGN §5), done with the `uRise` shader uniform and the `aDelay` attribute (rise implemented; skip/replay-once polish pending)
-- [ ] Trains: instanced points moving along the route polylines
+- [x] Trains: train lights in their bundled lanes, one InstancedMesh; stops at major stations, entrance link; none under reduced motion, half on mobile (v1 part 4, CITY-BUILD C5)
 - [x] Mouse parallax (ambient drift still pending)
 - [ ] `CityHero` client island:
   - lazy-load the scene

@@ -1,0 +1,37 @@
+{
+  "task": "v1-p4-rm",
+  "when": "2026-11-22T02:35:00.540Z",
+  "browser": "chromium new-headless (ANGLE/Metal GPU)",
+  "url": "http://localhost:3410/?cam=-73.9850,40.6900,3",
+  "reducedMotion": "reduce",
+  "app": {
+    "desktop": {
+      "files": [
+        {
+          "t": 2,
+          "file": "docs/screens/v1-p4-rm/app-desktop-t2s.png"
+        },
+        {
+          "t": 5,
+          "file": "docs/screens/v1-p4-rm/app-desktop-t5s.png"
+        }
+      ],
+      "perf": {
+        "drawCallsMedian": 15,
+        "drawCallsMax": 15,
+        "trianglesMedian": 652032,
+        "fps": 60,
+        "renderedFrames": 119,
+        "gpu": "ANGLE (Apple, ANGLE Metal Renderer: Apple M2, Unspecified Version)",
+        "cityPerf": null
+      },
+      "errors": []
+    }
+  },
+  "preview": {},
+  "variants": {},
+  "data": {
+    "cityBinRawBytes": 1124184,
+    "cityBinGzipBytes": 1031780
+  }
+}
