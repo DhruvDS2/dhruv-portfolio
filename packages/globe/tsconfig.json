@@ -1,0 +1,23 @@
+{
+  // Standalone typecheck for @dhruv/globe: `npx tsc --noEmit -p packages/globe` from the repo root.
+  // react, three and r3f types resolve from the root node_modules. The app also typechecks this
+  // source through apps/web/tsconfig.json (its include covers packages/*/src).
+  "compilerOptions": {
+    "target": "ES2022",
+    "lib": ["dom", "dom.iterable", "es2022"],
+    "module": "esnext",
+    "moduleResolution": "bundler",
+    "jsx": "react-jsx",
+    "strict": true,
+    "noEmit": true,
+    "isolatedModules": true,
+    "esModuleInterop": true,
+    "skipLibCheck": true,
+    "resolveJsonModule": true,
+    "forceConsistentCasingInFileNames": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
+    "noFallthroughCasesInSwitch": true
+  },
+  "include": ["src/**/*.ts", "src/**/*.tsx"]
+}

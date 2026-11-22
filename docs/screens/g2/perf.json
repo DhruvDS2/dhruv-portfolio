@@ -1,0 +1,33 @@
+{
+  "note": "Throwaway check (not the shots harness): a static page runs the package's own constants/sphere/landmask/materials modules (transpiled verbatim) with plain three.js standing in for the r3f wrapper in Globe.tsx. 720x720 CSS px at DPR 2, headless Chromium, real GPU.",
+  "date": "2026-11-21",
+  "gpu": "ANGLE (Apple, ANGLE Metal Renderer: Apple M2, Unspecified Version)",
+  "points": 9627,
+  "landCellsInFile": 9627,
+  "drawCalls": {
+    "landOnly": 1,
+    "withOceanDisc": 2
+  },
+  "fpsSpinning2s": 60.8,
+  "consoleErrors": 0,
+  "captures": [
+    {
+      "file": "globe.png",
+      "view": {
+        "lon": 75,
+        "lat": 18,
+        "zoom": 1
+      },
+      "sphereRadiusCssPx": 302.4
+    },
+    {
+      "file": "globe-usa.png",
+      "view": {
+        "lon": -94,
+        "lat": 35,
+        "zoom": 2.5
+      },
+      "sphereRadiusCssPx": 756
+    }
+  ]
+}
