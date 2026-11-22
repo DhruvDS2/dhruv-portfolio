@@ -30,7 +30,7 @@ export const LANDMARKS: LandmarkDef[] = [
   { id: "vanderbilt", name: "One Vanderbilt",                   lat: 40.7530,  lon: -73.9785,  heightM: 427, tier: 1, model: "vanderbilt" },
   { id: "432park",    name: "432 Park Avenue",                  lat: 40.76167, lon: -73.97194, heightM: 426, tier: 1, model: "432park" },
   // Modelled too (scene/landmarks/models.ts "jpmc"); LandmarkDef.model has no "jpmc" yet (types.ts is Lane I's).
-  { id: "jpmc",       name: "270 Park Avenue (JPMorgan Chase)", lat: 40.7560,  lon: -73.9760,  heightM: 423, tier: 1 },
+  { id: "jpmc",       name: "270 Park Avenue (JPMorgan Chase)", lat: 40.7560,  lon: -73.9760,  heightM: 423, tier: 1, model: "jpmc" },
   { id: "30hy",       name: "30 Hudson Yards",                  lat: 40.7541,  lon: -74.0008,  heightM: 387, tier: 2 },
   { id: "30rock",     name: "30 Rockefeller Plaza",             lat: 40.75889, lon: -73.97917, heightM: 259, tier: 2 },
   { id: "flatiron",   name: "Flatiron Building",                lat: 40.74111, lon: -73.98972, heightM: 94,  tier: 2, model: "flatiron" },

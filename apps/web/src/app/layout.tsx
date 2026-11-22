@@ -4,9 +4,17 @@ import type { ProjectStation } from "@dhruv/city";
 import { LAYERS, VERTICAL } from "@dhruv/city/constants";
 import { SiteNav } from "@/components/Nav";
 import { CityStage } from "@/components/hero/CityStage";
-import { UI_COPY } from "@/components/hero/uiCopy";
+import { UI_COPY } from "@/content/site";
 import { PhoneNav } from "@/components/phone";
 import { projects } from "@/content/projects";
+// Two typefaces only (RULES 10), self-hosted from npm (OFL-1.1): bundled by Next, so neither the
+// build nor the browser reaches a font CDN (docs/gates/mobile-investigation-1122.md §2).
+import "@fontsource/inter-tight/400.css";
+import "@fontsource/inter-tight/500.css";
+import "@fontsource/inter-tight/700.css";
+import "@fontsource/jetbrains-mono/400.css";
+import "@fontsource/jetbrains-mono/500.css";
+import "@fontsource/jetbrains-mono/700.css";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -19,13 +27,8 @@ export const metadata: Metadata = {
 export const viewport: Viewport = {
   themeColor: "#050607",
   colorScheme: "dark",
+  viewportFit: "cover", // env(safe-area-inset-bottom) for the phone sheet (s5-to-i #2)
 };
-
-// Two typefaces only (RULES 10): Inter Tight (fallback for Helvetica Neue) and JetBrains Mono.
-// Loaded by the browser at runtime, not at build time (builds never hit the network, RULES).
-// Self-hosting both is a Lane I handoff (docs/handoffs/f-to-i.md).
-const FONTS =
-  "https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500;700&family=JetBrains+Mono:wght@400;500;700&display=swap";
 
 // Project-line stations (Lane C) from content/projects.ts. Only real "YYYY-MM" dates are passed;
 // "[PLACEHOLDER]" dates stay undefined (never invented).
@@ -44,12 +47,8 @@ const PROJECT_STATIONS: ProjectStation[] = projects.map((p) => ({
 // inside `.sg-page` (globals.css).
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" data-theme="dark">
-      <head>
-        <link rel="preconnect" href="https://fonts.googleapis.com" />
-        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="" />
-        <link rel="stylesheet" href={FONTS} />
-      </head>
+    // data-scroll-behavior: Next turns smooth scrolling off during route changes (s3-to-i #1).
+    <html lang="en" data-theme="dark" data-scroll-behavior="smooth">
       <body className="ds-night min-h-screen">
         <a href="#content" className="sg-skip">{UI_COPY.skipToContent}</a>
         <SiteNav />

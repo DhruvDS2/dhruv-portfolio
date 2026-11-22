@@ -5,7 +5,7 @@ import { usePathname } from "next/navigation"
 import { RouteBullet, SignageBand } from "@dhruv/ui"
 import { profile } from "@/content/site"
 import { SECTIONS } from "@/lib/sections"
-import { UI_COPY } from "@/components/hero/uiCopy"
+import { UI_COPY } from "@/content/site"
 
 /**
  * The signage band (F1), now mounted ONCE in the root layout so it persists over the map across

@@ -4,7 +4,7 @@ import { useState, type FocusEvent } from "react"
 import { RouteBullet } from "@dhruv/ui"
 import type { SectionId } from "@dhruv/city"
 import { SECTIONS } from "@/lib/sections"
-import { UI_COPY } from "./uiCopy"
+import { UI_COPY } from "@/content/site"
 
 // Keyboard layer for the map (zones v2 Lane F). One real link per zone, in nav order (About
 // first): Tab moves zone to zone (no focus trap, WCAG 2.1.2), Enter opens the zone's page, Esc

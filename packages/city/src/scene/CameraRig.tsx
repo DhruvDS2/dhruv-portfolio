@@ -30,7 +30,7 @@ const MANHATTAN_HULL: readonly (readonly [number, number])[] = [
 const HULL_XZ = MANHATTAN_HULL.map(([lat, lon]) => project(lon, lat))
 // Collapsed height of the phone bottom sheet (apps/web/src/components/phone, SHEET_PX there).
 // Local until it becomes FRAMING.phoneSheetPx (docs/handoffs/s5-to-i.md).
-export const PHONE_SHEET_PX = 72
+export const PHONE_SHEET_PX = FRAMING.phoneSheetPx
 
 // Point in the (convex) hull, in scene XZ.
 function inHull(x: number, z: number): boolean {

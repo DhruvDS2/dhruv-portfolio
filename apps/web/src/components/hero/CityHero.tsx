@@ -93,7 +93,7 @@ export function CityHero({ layerGap, verticalScale, projects, focus, paused, sho
       {showReset && zoomed && (
         <button
           type="button"
-          className="sg-chip absolute bottom-6 right-6 z-10"
+          className="sg-chip absolute bottom-6 right-6 z-10 max-md:bottom-[calc(var(--sheet-px,72px)+12px+env(safe-area-inset-bottom,0px))]"
           onClick={() => window.dispatchEvent(new CustomEvent("city:reset-view"))}
         >
           RESET VIEW

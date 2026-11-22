@@ -38,7 +38,7 @@ export interface ZoneRings { id: SectionId; rings: [number, number][][] }
 // One station on the Broadway project line (Lane C). Sorted by date: oldest north → newest south.
 export interface ProjectStation { slug: string; name: string; tagline?: string; date?: string; featured?: boolean }
 export interface SectionDef { id: SectionId; label: string; place: string; lat: number; lon: number; accent: string; letter: string }
-export interface LandmarkDef { id: string; name: string; lat: number; lon: number; heightM: number; tier: 1 | 2; model?: "esb" | "chrysler" | "owtc" | "432park" | "vanderbilt" | "flatiron" }
+export interface LandmarkDef { id: string; name: string; lat: number; lon: number; heightM: number; tier: 1 | 2; model?: "esb" | "chrysler" | "owtc" | "432park" | "vanderbilt" | "flatiron" | "jpmc" }
 
 // Station dive (docs/TRANSITIONS-RUN.md). FROZEN contract.
 export type TransitionPhase = "ride" | "dive" | "fold" | "unfold" | "undive"
@@ -74,7 +74,9 @@ export interface CityApi {
   resetView(): void
   onHover?(id: SectionId | null): void
   // Station dive (S1 implements; S2/S4 consume; stubs until S1 lands):
-  getLabelRect(id: SectionId): ScreenRect | null            // zone label slab on screen (Vector3.project)
+  /** Zone label slab on screen (Vector3.project). While dived or folded it returns the rect in the MAP pose
+   *  (the undive target), not the dollied-in camera's (s2-to-i #2). */
+  getLabelRect(id: SectionId): ScreenRect | null
   frameBand(id: SectionId, rect: ScreenRect): Promise<void>  // centre the station inside the page's header band
   setRenderRegion(rect: ScreenRect | null): void             // scissor to the band (30fps cap); null = full canvas
   /** Called every frame by the master timeline: pose → camera transform, then invalidate(). S1 implements. */

@@ -2,7 +2,7 @@ import Link from "next/link"
 import { RouteBullet } from "@dhruv/ui"
 import { SectionBody } from "@/components/section-body"
 import { SECTIONS } from "@/lib/sections"
-import { UI_COPY } from "@/components/hero/uiCopy"
+import { UI_COPY } from "@/content/site"
 
 /**
  * The plain-HTML front door below the hero (RULES 11): every section in ZONES nav order (About

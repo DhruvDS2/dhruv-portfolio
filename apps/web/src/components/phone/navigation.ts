@@ -3,13 +3,13 @@
 import { useEffect, useMemo } from "react"
 import { useRouter } from "next/navigation"
 // Constants-only subpath: the "@dhruv/city" index would pull three.js into the eager bundle.
-import { TRANSITION } from "@dhruv/city/constants"
+import { FRAMING, TRANSITION } from "@dhruv/city/constants"
 import type { ScreenRect, SectionId } from "@dhruv/city"
 
 /** Collapsed height of the bottom sheet in CSS px, without the safe-area inset. The map's phone
  *  framing keeps this much room at the bottom (CameraRig PHONE_SHEET_PX; FRAMING.phoneSheetPx once
  *  docs/handoffs/s5-to-i.md lands). */
-export const SHEET_PX = 72
+export const SHEET_PX = FRAMING.phoneSheetPx
 /** Height of the "Next stop" strip that sits on top of the collapsed sheet during a ride. */
 export const NEXT_STOP_PX = 44
 

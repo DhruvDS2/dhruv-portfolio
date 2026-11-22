@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { UI_COPY } from "@/components/hero/uiCopy";
+import { UI_COPY } from "@/content/site";
 
 // v1 404 in the section-page layout: a clear window at the top (the band height from
 // TRANSITION.bandVh / bandVhPhone; the map shows through it on section routes), then a solid

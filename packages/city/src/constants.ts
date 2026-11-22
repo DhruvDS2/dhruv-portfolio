@@ -42,6 +42,7 @@ export const CORE_BOUNDS_LATLON = { north: 40.7664, south: 40.688, west: -74.02,
 
 // Where the city sits on screen (shared by Lane A's camera and Lane F's hero copy).
 export const FRAMING = {
+  phoneSheetPx: 72, // collapsed phone bottom sheet; the phone framing keeps this room at the bottom (s5-to-i #1)
   desktopCopyPx: 480,     // left 0–480px is the hero-copy column; the island's mass stays right of it
   cityWidthFrac: 0.64,    // the core fills ~64% of the canvas width
   cityCenterFrac: 0.66,   // horizontal screen position of the core's centre

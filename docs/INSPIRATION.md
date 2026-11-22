@@ -83,3 +83,11 @@ Searches: "Keyboard navigation", "Drawer Navigation", "Page Transition" (details
 | [Please Call Me Champ Studio](https://www.details.so/inspo/pleasecallmechamp-j9zonk) | Page Transition | The header and the WebGL layer live outside the swapped page subtree, so they never tear down between routes; only the content below changes. Left out: the loader curtain, texture-mutation pass, SPA HTML cache | `components/hero/CityStage.tsx` + `SiteNav` mounted once in `app/layout.tsx`, pages in `.sg-page` |
 | [The Creative Website Manual](https://www.details.so/inspo/creativewebmanual-4bqgy6) (saved, All saved) | Drawer Navigation | The active row turns into a solid light bar with near-black text, plus small mono sub-labels under each heading. We use it as the keyboard focus state of the zone keys (`--sg-ink` fill, 17:1) and the focused zone's place in a mono hint line. Left out: the drawer panel, text scramble, barcode art, page dimming | `.sg-zonekey:focus-visible`, `.sg-zonekeys__hint` in `packages/ui/src/styles.css`; `components/hero/ZoneKeys.tsx` |
 | [Martín Briceno](https://www.details.so/inspo/martinbriceno-0of3po) | Drawer Navigation | Numbered, ruled rows with a dim index before each label. We use it for the home section index (dim mono "01"–"06", 1px rules, route bullet, place). Left out: the white drawer, hero blur, crosshair icons, hover indent | `components/home/HomeSections.tsx`, `.sg-index*` in `packages/ui/src/styles.css` |
+
+### S5: phone nav sheet (Lane S5, 2026-11-21; logged by Lane I from s5-to-i.md §6)
+| Site | Category | What we took | Where in the code |
+|---|---|---|---|
+| [Stas Bondar](https://www.details.so/inspo/stabondar-k6rj2y) | Navigation | One nav with two states, compact ↔ expanded, the same items in both. Left out: red type, pills over a gridded page | `components/phone/index.tsx` (collapsed chip row ↔ expanded station list) |
+| [Pacôme Pertant](https://www.details.so/inspo/pacomepertant-e8d395) | Navigation | The menu opens over a dimmed live scene, never replacing it. Left out: white panel, oversized type, social buttons | `components/phone/index.tsx` (backdrop over the map while the sheet is open) |
+
+The sheet itself is the signage band (DESIGN.md §4, `.sg-band`) turned upside down: black bar, white rule near its top, route bullets.
