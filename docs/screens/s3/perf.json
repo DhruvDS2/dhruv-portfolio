@@ -1,0 +1,105 @@
+{
+  "task": "s3",
+  "when": "2026-11-22T03:52:48.695Z",
+  "browser": "chromium new-headless (ANGLE/Metal GPU)",
+  "url": "http://localhost:3606/dev-shell",
+  "app": {
+    "desktop": {
+      "files": [
+        {
+          "t": 2,
+          "file": "docs/screens/s3/app-desktop-t2s.png"
+        },
+        {
+          "t": 5,
+          "file": "docs/screens/s3/app-desktop-t5s.png"
+        }
+      ],
+      "perf": {
+        "drawCallsMedian": 0,
+        "drawCallsMax": 0,
+        "trianglesMedian": 0,
+        "fps": 60,
+        "renderedFrames": 0,
+        "gpu": "ANGLE (Apple, ANGLE Metal Renderer: Apple M2, Unspecified Version)",
+        "cityPerf": null
+      },
+      "errors": []
+    },
+    "mobile": {
+      "files": [
+        {
+          "t": 2,
+          "file": "docs/screens/s3/app-mobile-t2s.png"
+        },
+        {
+          "t": 5,
+          "file": "docs/screens/s3/app-mobile-t5s.png"
+        }
+      ],
+      "perf": {
+        "drawCallsMedian": 0,
+        "drawCallsMax": 0,
+        "trianglesMedian": 0,
+        "fps": 60,
+        "renderedFrames": 0,
+        "gpu": "ANGLE (Apple, ANGLE Metal Renderer: Apple M2, Unspecified Version)",
+        "cityPerf": null
+      },
+      "errors": []
+    }
+  },
+  "preview": {
+    "desktop": {
+      "files": [
+        {
+          "t": 2,
+          "file": "docs/screens/s3/preview-desktop-t2s.png"
+        },
+        {
+          "t": 5,
+          "file": "docs/screens/s3/preview-desktop-t5s.png"
+        }
+      ],
+      "perf": {
+        "drawCallsMedian": 0,
+        "drawCallsMax": 0,
+        "trianglesMedian": 0,
+        "fps": 60,
+        "renderedFrames": 0,
+        "gpu": "ANGLE (Apple, ANGLE Metal Renderer: Apple M2, Unspecified Version)",
+        "cityPerf": null
+      },
+      "errors": [
+        "Failed to load resource: the server responded with a status of 404 (Not Found)"
+      ]
+    },
+    "mobile": {
+      "files": [
+        {
+          "t": 2,
+          "file": "docs/screens/s3/preview-mobile-t2s.png"
+        },
+        {
+          "t": 5,
+          "file": "docs/screens/s3/preview-mobile-t5s.png"
+        }
+      ],
+      "perf": {
+        "drawCallsMedian": 0,
+        "drawCallsMax": 0,
+        "trianglesMedian": 0,
+        "fps": 60,
+        "renderedFrames": 0,
+        "gpu": "ANGLE (Apple, ANGLE Metal Renderer: Apple M2, Unspecified Version)",
+        "cityPerf": null
+      },
+      "errors": []
+    }
+  },
+  "variants": {},
+  "data": {
+    "cityBinRawBytes": 1387244,
+    "cityBinGzipBytes": 1119235
+  }
+}
