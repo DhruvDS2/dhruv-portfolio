@@ -30,7 +30,7 @@ Ordered backlog for the NYC 3D direction (Nov 20, 2026). Work top to bottom. Che
 - [ ] Section slabs, using the mapping in HERO-NYC.md: hover lift, teal top, mono label and place name
 - [x] Subway ribbons: all 29 routes in one mesh, constant screen width, MTA colors, parallel bundling, round joins
 - [x] Map zoom/pan (desktop): ctrl/⌘+wheel + trackpad pinch zoom-to-cursor (clamped island..6×), drag-pan, dbl-click 2×, Esc/Reset. Open: touch pinch + `touch-action: pan-y`, eased moves, `CityApi.resetView` (CITY-BUILD A4)
-- [~] Default framing = tight core (59th St → FiDi + Downtown Brooklyn): desktop done (`7bc57bf`); mobile (<768px) still cramped (CITY-BUILD A1, Phase 1 Lane A)
+- [x] Default framing = tight core (59th St → FiDi + Downtown Brooklyn): desktop (`7bc57bf`); mobile <768px fits the core to the full width in the bottom 55%; the fit includes the layer gap and the tower tops inside the core (CITY-BUILD A1, Lane A)
 - [x] Screenshot harness: `npm run shots -- --task <id>` (1440×900 + 390×844, t = 0.5/2/5s, grid vs preview.html + groma-reference, draw calls/FPS) (CITY-BUILD I1)
 - [x] Layer gap decided: 550 (`LAYERS.gapDefault`)
 - [~] Intro sequence (DESIGN §5), done with the `uRise` shader uniform and the `aDelay` attribute (rise implemented; skip/replay-once polish pending)

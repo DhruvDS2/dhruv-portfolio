@@ -188,18 +188,18 @@ Lanes can run in parallel unless a "depends on" says otherwise.
 ### Lane A: scene core (camera, framing, zoom, layers, lifecycle)
 **Owns:** `packages/city/src/City.tsx`, `scene/CameraRig.tsx`, `scene/GridPlane.tsx`, `scene/Boroughs.tsx`, `src/controls/*`, `src/hooks/*`.
 
-**A1. Framing to the tight core** (no dependencies) — ✅ desktop (`7bc57bf`); ⏳ mobile (<768px) is Phase 1 Lane A work
+**A1. Framing to the tight core** (no dependencies) — ✅ desktop (`7bc57bf`); ✅ mobile + refit with the gap and tower tops (lane/a-a2-a3-a5, `docs/screens/a-phase1/`)
 - Fit `CORE_BOUNDS_LATLON` (Manhattan core plus Downtown Brooklyn), projected with the layer gap included, with 10% margin.
 - Place the city in the right two-thirds of the viewport: shift the target so the hero copy on the left (0–480px) never overlaps the island's main mass.
 - Recompute on resize. On mobile (<768px), fit the core into the full width and leave the top 45% of the screen for the copy.
 - Acceptance: Midtown and FiDi towers fill the right side at 1440×900, and nothing is cropped at 390×844.
 
-**A2. Vertical scale plus a tuning panel**
+**A2. Vertical scale plus a tuning panel** — ⏳ Lane A side done (lane/a-a2-a3-a5): prop, `?vs=`, dev-only `?tune` Leva panel, fit uses h × vs. The shader uniform is Lane B's; the vs 2/4/6 shots come after B1 merges
 - `verticalScale` prop and uniform (the shader multiplies metres by verticalScale × units-per-metre).
 - A `?tune` Leva panel for: verticalScale, layerGap, pitch, yaw, colors, and grid alphas. Dev only; tree-shaken out of production.
 - Acceptance: screenshots at verticalScale 2, 4 and 6 for Dhruv to pick from (Gate 1 question).
 
-**A3. Layer gap**
+**A3. Layer gap** — ✅ (lane/a-a2-a3-a5): data-bounds + 15% planes with edges, borough rings merged (1 draw call per layer), gap 300/550/800 in `docs/screens/a-phase1/variants.png`
 - Make the gap configurable. Planes and grids are sized from the data bounds plus 15% and clipped or faded beyond that.
 - Produce three options (subtle, mock-like, dramatic) for Gate 1.
 - The L1 plane gets the borough outlines at 12%. No New Jersey on L1.
@@ -213,7 +213,7 @@ Lanes can run in parallel unless a "depends on" says otherwise.
 - All camera moves are eased (critically damped). Under reduced motion they're instant.
 - Exposes `CityApi.resetView`.
 
-**A5. Lifecycle**
+**A5. Lifecycle** — ✅ (lane/a-a2-a3-a5): paused (+ IntersectionObserver fallback), reduced motion, onReady/onProgress, dependency-free `?perf` overlay + `window.__cityPerf`
 - `paused` prop: switch the frameloop to "never" or "always". The page uses IntersectionObserver.
 - Reduced motion: no intro, no drift and no parallax. The camera cuts instantly and uRise is 1 immediately.
 - `onReady` and `onProgress` callbacks.
