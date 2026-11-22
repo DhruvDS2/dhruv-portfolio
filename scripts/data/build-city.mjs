@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 /**
- * build-city.mjs — Manhattan buildings → CTY2 (one record per building)
- * Input:  data-raw/buildings.geojson (pre-filtered to Manhattan by fetch.mjs, base_bbl like '1%')
+ * build-city.mjs — NYC buildings → CTY2 (one record per building)
+ * Input:  data-raw/buildings.geojson        Manhattan (fetch.mjs, base_bbl like '1%')
+ *         data-raw/buildings-outer.geojson  Bronx / Brooklyn / Queens scenery (fetch.mjs, v1 part 5)
  * Output: apps/web/public/data/city.bin
  * Dataset: NYC Open Data Building Footprints ID: 5zhs-2jue (Socrata)
  *
@@ -27,9 +28,10 @@
  * Format CTY2 — one oriented box per building:
  *   magic       4 bytes  "CTY2"
  *   count       uint32   number of buildings
- *   per_record  uint8    7 (Float32 fields)
+ *   per_record  uint8    8 (Float32 fields; was 7 before v1 part 5 — readers use this stride)
  *   padding     3 bytes  0x00
- *   data        count × 7 × Float32 LE: [cx, cz, w, d, angle, hM, delay]
+ *   data        count × 8 × Float32 LE: [cx, cz, w, d, angle, hM, delay, borough]
+ *   Record order: Manhattan first (fetch order: base_bbl, :id), then the outer boroughs.
  *
  * Fields:
  *   cx, cz : projected centre of the oriented bounding box (scene units; 1 unit = 1 m)
@@ -38,19 +40,37 @@
  *   hM     : roof height in METRES = height_roof (ft) × 0.3048. No scale is baked in; the
  *            shader applies verticalScale × UNITS_PER_METRE (constants.ts). Until D1 this
  *            field was metres × 0.5 (HEIGHT_SCALE, removed).
- *   delay  : 0–1 distance from Times Square (scene origin), normalized to max
+ *   delay  : 0–1 distance from Times Square (scene origin), normalized to the farthest
+ *            MANHATTAN record and clamped to 1, so Manhattan's rise timing doesn't change
+ *            when scenery is added (the outer boroughs rise with Manhattan's outer edge)
+ *   borough: borough code from base_bbl's first digit (1 MN, 2 BX, 3 BK, 4 QN, 5 SI;
+ *            scripts/data/outer.mjs). Stored as a float (exact for small integers).
  *
  * Height validation (per feature): missing / non-numeric / zero / negative heights are
  * dropped, and so is anything above MAX_PLAUSIBLE_M (count is printed; 0 in the 2026-11-21
  * data, where the tallest roof is 472.4 m). Values are never adjusted, only kept or dropped.
  *
- * Filter (metres): keep ALL buildings inside Midtown (≈40.748–40.768°N) and FiDi
- *   (south of ≈40.715°N); outside those areas keep only buildings ≥ 12 m.
+ * Filter (metres):
+ *   Manhattan: keep ALL buildings inside Midtown (≈40.748–40.768°N) and FiDi
+ *     (south of ≈40.715°N); outside those areas keep only buildings ≥ 12 m.
+ *   Bronx / Brooklyn / Queens (scenery, outer.mjs): inside their borough's full-detail box
+ *     (Downtown Brooklyn, Long Island City; ring centroid) keep buildings ≥
+ *     FULL_DETAIL_MIN_HEIGHT_M (20 m: the whole skyline, not the low-rise carpet; see the
+ *     noise-rule note in outer.mjs); elsewhere keep only buildings ≥ OUTER_MIN_HEIGHT_M (30 m).
+ *     Staten Island isn't fetched.
+ *   A record whose base_bbl borough doesn't match its file (or is malformed) is dropped and
+ *   counted (0 on 2026-11-21).
+ *
+ * Outer-borough fields (data-raw/buildings-outer.geojson, fetched 2026-11-21): same schema
+ * and parsing as Manhattan (height_roof a numeric string in feet, one polygon per
+ * MultiPolygon); fetch.mjs selects only the_geom, base_bbl, bin, name, height_roof,
+ * feature_code.
  */
 import { readFile, writeFile, mkdir } from "fs/promises"
 import { gzipSync } from "zlib"
 import path from "path"
 import { project } from "./projection.mjs"
+import { BOROUGH, BOROUGH_NAME, OUTER_BOROUGHS, OUTER_MIN_HEIGHT_M, FULL_DETAIL_MIN_HEIGHT_M, inFullDetailBox, boroughOf } from "./outer.mjs"
 
 const ROOT = new URL("../../", import.meta.url).pathname
 const FT_TO_M = 0.3048
@@ -66,10 +86,16 @@ function inKeepArea(lat) {
 }
 
 const raw = JSON.parse(await readFile(path.join(ROOT, "data-raw/buildings.geojson"), "utf8"))
+const outer = JSON.parse(await readFile(path.join(ROOT, "data-raw/buildings-outer.geojson"), "utf8"))
+// [features, boroughs that file may hold]
+const SOURCES = [[raw.features, [BOROUGH.manhattan]], [outer.features, OUTER_BOROUGHS]]
+const totalFeatures = raw.features.length + outer.features.length
 
 // Height drop counters (D1): each feature lands in at most one bucket.
 const drop = { missing: 0, nonNumeric: 0, zero: 0, negative: 0, implausible: 0 }
-let skippedShort = 0, skippedGeom = 0
+let skippedShort = 0, skippedGeom = 0, skippedBorough = 0
+const perBorough = {} // code → { kept, short, box }
+for (const c of [BOROUGH.manhattan, ...OUTER_BOROUGHS]) perBorough[c] = { kept: 0, short: 0, box: 0 }
 
 // Parse height_roof (string, feet) → metres, or null with the reason counted.
 function heightMetres(props) {
@@ -85,11 +111,13 @@ function heightMetres(props) {
   return m
 }
 
-// First pass: build records and track max distance from Times Square for delay normalization.
+// First pass: build records and track Manhattan's max distance from Times Square for delay normalization.
 const records = []
 let maxDist = 0
 
-for (const f of raw.features) {
+for (const [features, allowed] of SOURCES) for (const f of features) {
+  const borough = boroughOf(f.properties?.base_bbl)
+  if (!allowed.includes(borough)) { skippedBorough++; continue }
   const hM = heightMetres(f.properties)
   if (hM === null) continue
 
@@ -104,7 +132,13 @@ for (const f of raw.features) {
   for (const [lon, lat] of ring) { clon += lon; clat += lat }
   clon /= ring.length; clat /= ring.length
 
-  if (hM < MIN_HEIGHT_OUTSIDE_M && !inKeepArea(clat)) { skippedShort++; continue }
+  if (borough === BOROUGH.manhattan) {
+    if (hM < MIN_HEIGHT_OUTSIDE_M && !inKeepArea(clat)) { skippedShort++; perBorough[borough].short++; continue }
+  } else {
+    const box = inFullDetailBox(borough, clon, clat)
+    if (hM < (box ? FULL_DETAIL_MIN_HEIGHT_M : OUTER_MIN_HEIGHT_M)) { skippedShort++; perBorough[borough].short++; continue }
+    if (box) perBorough[borough].box++
+  }
 
   // Project ring to scene coords.
   const pts = ring.map(([lon, lat]) => project(lon, lat))
@@ -137,20 +171,21 @@ for (const f of raw.features) {
   const angle = -a
 
   const dist = Math.hypot(cx, cz)
-  if (dist > maxDist) maxDist = dist
+  if (borough === BOROUGH.manhattan && dist > maxDist) maxDist = dist
 
-  records.push({ cx, cz, w, d, angle, hM, dist })
+  records.push({ cx, cz, w, d, angle, hM, dist, borough })
+  perBorough[borough].kept++
 }
 
 const dropped = drop.missing + drop.nonNumeric + drop.zero + drop.negative + drop.implausible
 // A schema change (renamed field) would show up as "everything missing" — fail loudly.
-if (drop.missing + drop.nonNumeric > raw.features.length * 0.05) {
-  console.error(`height_roof missing/non-numeric on ${drop.missing + drop.nonNumeric}/${raw.features.length} features — dataset schema changed? Re-verify fields.`)
+if (drop.missing + drop.nonNumeric > totalFeatures * 0.05) {
+  console.error(`height_roof missing/non-numeric on ${drop.missing + drop.nonNumeric}/${totalFeatures} features — dataset schema changed? Re-verify fields.`)
   process.exit(1)
 }
 
 // Second pass: normalize delay and pack.
-const FIELDS = 7
+const FIELDS = 8
 const headerBytes = 12 // 4 magic + 4 count + 1 per_record + 3 pad
 const buf = Buffer.allocUnsafe(headerBytes + records.length * FIELDS * 4)
 let off = 0
@@ -159,7 +194,7 @@ buf.writeUInt32LE(records.length, off); off += 4
 buf.writeUInt8(FIELDS, off); off += 1
 buf.writeUInt8(0, off); buf.writeUInt8(0, off + 1); buf.writeUInt8(0, off + 2); off += 3
 for (const r of records) {
-  const delay = maxDist > 0 ? r.dist / maxDist : 0
+  const delay = maxDist > 0 ? Math.min(1, r.dist / maxDist) : 0
   buf.writeFloatLE(r.cx, off); off += 4
   buf.writeFloatLE(r.cz, off); off += 4
   buf.writeFloatLE(r.w, off); off += 4
@@ -167,6 +202,7 @@ for (const r of records) {
   buf.writeFloatLE(r.angle, off); off += 4
   buf.writeFloatLE(r.hM, off); off += 4
   buf.writeFloatLE(delay, off); off += 4
+  buf.writeFloatLE(r.borough, off); off += 4
 }
 
 const outDir = path.join(ROOT, "apps/web/public/data")
@@ -174,7 +210,10 @@ await mkdir(outDir, { recursive: true })
 await writeFile(path.join(outDir, "city.bin"), buf)
 
 const gz = gzipSync(buf)
-console.log(`city.bin (CTY2, heights in metres): ${records.length} buildings from ${raw.features.length} features`)
+console.log(`city.bin (CTY2, ${FIELDS} fields, heights in metres): ${records.length} buildings from ${totalFeatures} features`)
 console.log(`  dropped for height: ${dropped} (missing ${drop.missing}, non-numeric ${drop.nonNumeric}, zero ${drop.zero}, negative ${drop.negative}, > ${MAX_PLAUSIBLE_M} m ${drop.implausible})`)
-console.log(`  skipped: ${skippedShort} under ${MIN_HEIGHT_OUTSIDE_M} m outside Midtown/FiDi, ${skippedGeom} bad geometry`)
+console.log(`  skipped: ${skippedShort} short (Manhattan < ${MIN_HEIGHT_OUTSIDE_M} m outside Midtown/FiDi; outer < ${FULL_DETAIL_MIN_HEIGHT_M} m in the full-detail boxes, < ${OUTER_MIN_HEIGHT_M} m elsewhere), ${skippedGeom} bad geometry, ${skippedBorough} wrong/malformed borough`)
+for (const [code, c] of Object.entries(perBorough)) {
+  console.log(`  ${BOROUGH_NAME[code].padEnd(10)} ${String(c.kept).padStart(6)} kept` + (Number(code) === BOROUGH.manhattan ? "" : ` (${c.box} in a full-detail box)`) + `, ${c.short} short skipped`)
+}
 console.log(`  raw ${(buf.length / 1e6).toFixed(2)} MB, gzip ${(gz.length / 1e6).toFixed(2)} MB`)

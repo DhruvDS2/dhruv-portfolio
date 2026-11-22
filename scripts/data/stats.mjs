@@ -6,7 +6,8 @@
  *   node scripts/data/stats.mjs | tee docs/screens/d1/stats.txt
  *
  * Reads:
- *   apps/web/public/data/city.bin    (required) CTY2: count × [cx, cz, w, d, angle, hM, delay]
+ *   apps/web/public/data/city.bin    (required) CTY2: count × [cx, cz, w, d, angle, hM, delay, borough]
+ *                                    (stride from the header; 7-field files have no borough)
  *   data-raw/buildings.geojson       (optional; gitignored) raw footprints for exact
  *                                    point-in-polygon matching + height_roof field checks.
  *                                    Without it, matching falls back to the oriented boxes.
@@ -65,6 +66,11 @@ const count = bin.readUInt32LE(4)
 const F = bin.readUInt8(8)
 const data = new Float32Array(bin.buffer.slice(bin.byteOffset + 12, bin.byteOffset + 12 + count * F * 4))
 const H = 5 // field index of hM
+const B = 7 // field index of the borough code (CTY2 field 8, v1 part 5)
+const boroughOfRec = (i) => (F > B ? data[i * F + B] : 1)
+const NAMES = { 1: "Manhattan", 2: "Bronx", 3: "Brooklyn", 4: "Queens", 5: "Staten Island" }
+let manhattanCount = 0
+for (let i = 0; i < count; i++) if (boroughOfRec(i) === 1) manhattanCount++
 
 say(`stats.mjs: city.bin`)
 say(`  file      apps/web/public/data/city.bin  CTY2, ${F} fields/record`)
@@ -95,7 +101,24 @@ if (existsSync(RAW)) {
   say(`  height_roof values  missing ${c.missing}, non-numeric ${c.nonNumeric}, zero ${c.zero}, negative ${c.negative}, > 560 m ${c.over560}`)
   say(`  positive range      ${minPos} ft (${f1(minPos * FT_TO_M)} m) … ${maxFt} ft (${f1(maxFt * FT_TO_M)} m)`)
   say(`  build-city drops missing / non-numeric / zero / negative / > 560 m, then the area filter`)
-  say(`  removes ${(raw.features.length - c.missing - c.nonNumeric - c.zero - c.negative - c.over560 - count).toLocaleString()} buildings under 12 m outside Midtown/FiDi.`)
+  say(`  removes ${(raw.features.length - c.missing - c.nonNumeric - c.zero - c.negative - c.over560 - manhattanCount).toLocaleString()} Manhattan buildings under 12 m outside Midtown/FiDi.`)
+}
+
+// ── Per borough (CTY2 field 8) ──────────────────────────────────────────────
+{
+  const by = new Map()
+  for (let i = 0; i < count; i++) {
+    const b = boroughOfRec(i)
+    if (!by.has(b)) by.set(b, [])
+    by.get(b).push(data[i * F + H])
+  }
+  say()
+  say(F > B ? `per borough (CTY2 field 8; outer-borough rules in scripts/data/outer.mjs)` : `per borough: no borough field (${F}-field file), all counted as Manhattan`)
+  for (const [b, hs] of [...by].sort((a, b) => a[0] - b[0])) {
+    hs.sort((a, b) => a - b)
+    const q = (p) => hs[Math.max(0, Math.ceil(p * hs.length) - 1)]
+    say(`  ${String(NAMES[b] ?? `code ${b}`).padEnd(10)} ${lpad(hs.length.toLocaleString(), 7)} buildings   median ${f1(q(0.5))} m   p90 ${f1(q(0.9))} m   max ${f1(hs[hs.length - 1])} m   ≥ 30 m: ${hs.filter((h) => h >= 30).length.toLocaleString()}`)
+  }
 }
 
 // ── Distribution (metres) ───────────────────────────────────────────────────

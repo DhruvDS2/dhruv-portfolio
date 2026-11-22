@@ -21,6 +21,7 @@
  *   --task <id>          output folder name under docs/screens/ (required)
  *   --port <n>           dev-server port (default: first free port from 3100)
  *   --url <url>          use an already-running server instead of starting one
+ *   --path /about        route to capture instead of "/" (pages lanes)
  *   --params "a=1&b=2"   query string added to every app capture (e.g. "gap=550")
  *   --variants "a|b|c"   extra desktop captures at t=5s, one per query string
  *   --times 0.5,2,5      capture times in seconds
@@ -254,7 +255,8 @@ try {
     try { await ready } catch (e) { console.error(devLog.slice(-3000)); throw e } finally { cancel.done = true }
     await waitHttp(`${base}/`, 180000)
   }
-  const appUrl = withQuery(`${base}/`, PARAMS)
+  const PATH = opt("path", "/")
+  const appUrl = withQuery(`${base}${PATH.startsWith("/") ? PATH : "/" + PATH}`, PARAMS)
 
   const { browser, mode } = await launch()
   log("browser:", mode)
@@ -289,7 +291,7 @@ try {
   for (const v of VARIANTS) {
     log(`variant ${v}`)
     const vp = VIEWPORTS.find(x => x.name === "desktop") || VIEWPORTS[0]
-    const r = await capture(browser, withQuery(`${base}/`, [PARAMS, v].filter(Boolean).join("&")), vp, [TIMES[TIMES.length - 1]], `variant-${v.replace(/[^a-z0-9=.-]/gi, "_")}`)
+    const r = await capture(browser, withQuery(`${base}${PATH.startsWith("/") ? PATH : "/" + PATH}`, [PARAMS, v].filter(Boolean).join("&")), vp, [TIMES[TIMES.length - 1]], `variant-${v.replace(/[^a-z0-9=.-]/gi, "_")}`)
     results.variants[v] = r
   }
 
