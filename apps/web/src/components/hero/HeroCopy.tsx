@@ -1,46 +1,42 @@
-export function HeroCopy() {
-  return (
-    <div className="absolute left-20 top-1/3 w-[420px] flex flex-col gap-4 pointer-events-none select-none">
-      {/* UNDER CONSTRUCTION badge */}
-      <div
-        className="inline-flex items-center gap-2 px-3 py-1 text-black text-sm font-mono font-bold tracking-[0.08em] w-fit"
-        style={{ background: "#FCCC0A" }}
-      >
-        <span>⚠</span>
-        <span>UNDER CONSTRUCTION</span>
-      </div>
+import { Fragment } from "react"
+import { NoticeBadge } from "@dhruv/ui"
+import { profile } from "@/content/site"
 
-      {/* Name */}
-      <h1
-        className="text-7xl font-bold leading-none tracking-[-0.045em] text-[#EDEDED]"
-        style={{ fontFamily: "var(--font-sans)" }}
-      >
-        Dhruv Sharma
+// Hero copy column (CITY-BUILD.md F1, DESIGN.md §3/§6, sizes from docs/reference/preview.html).
+// All copy comes from content/site.ts (RULES 13). Server-rendered, so it is there without WebGL.
+// Desktop: left 80px, top ~30%, 420px wide. Mobile (<768px): stacked under the nav inside the
+// top FRAMING.mobileCopyFrac of the screen; the page sets --copy-frac.
+export function HeroCopy() {
+  const [first, ...rest] = profile.name.split(" ")
+  return (
+    <div className="pointer-events-none absolute inset-x-4 top-[84px] z-[2] md:inset-x-auto md:left-20 md:top-[max(6.5rem,30%)] md:w-[420px]">
+      <NoticeBadge>{profile.badge}</NoticeBadge>
+
+      <h1 className="m-0 mt-3.5 text-[clamp(52px,16.4vw,100px)] font-bold leading-[0.92] tracking-[-0.045em] text-[var(--sg-ink)] md:mt-[22px] md:text-[100px]">
+        <span className="block">{first}</span>
+        {rest.length > 0 && <span className="block">{rest.join(" ")}</span>}
       </h1>
 
-      {/* Roles */}
-      <p
-        className="text-lg font-light tracking-wide"
-        style={{ color: "#7C828C", fontFamily: "var(--font-sans)" }}
-      >
-        Engineer → Researcher → Curious, casually
+      <p className="m-0 mt-3.5 text-[15px] font-bold leading-snug text-[var(--sg-ink)] md:mt-[22px] md:text-[17px]">
+        {profile.roles.map((role, i) => (
+          <Fragment key={role}>
+            {i > 0 && (
+              <>
+                <span aria-hidden="true" className="font-normal text-[var(--sg-ink-2)]"> → </span>
+                <span className="sr-only">, </span>
+              </>
+            )}
+            {role}
+          </Fragment>
+        ))}
       </p>
 
-      {/* Intro */}
-      <p
-        className="text-base leading-relaxed"
-        style={{ color: "#EDEDED", fontFamily: "var(--font-sans)" }}
-      >
-        Hey, I&apos;m Dhruv. I work at the intersection of ML research, RL
-        environments and applied AI.
+      <p className="m-0 mt-2.5 text-[17px] leading-[1.38] text-[var(--sg-ink)] md:mt-4 md:text-[22px]">
+        {profile.tagline}
       </p>
 
-      {/* Small line */}
-      <p
-        className="text-sm font-mono"
-        style={{ color: "#7C828C", fontFamily: "var(--font-mono)" }}
-      >
-        CS at UT Dallas, May 2027
+      <p className="m-0 mt-2 text-[14px] leading-snug text-[var(--sg-ink-2)] md:mt-3.5">
+        {profile.smallLine}
       </p>
     </div>
   )

@@ -347,7 +347,7 @@ Lanes can run in parallel unless a "depends on" says otherwise.
 
 Use the details MCP plus the `/inspo` command before each UI piece. The frontend-design plugin is allowed, but DESIGN.md and RULES.md take precedence.
 
-**F1. Hero composition**
+**F1. Hero composition** — ✅ `lane/f-f1` (screens: `docs/screens/f1/`; open questions in `docs/handoffs/f-to-i.md`)
 - The canvas fills the first viewport. HeroCopy sits at absolute left 80px, top about 30%: the UNDER CONSTRUCTION badge, name (100px, 700, −0.045em), roles, intro and the small line.
 - A left fade: `linear-gradient(to right, #050607 20%, transparent)` over 40vw, `pointer-events: none`.
 - Nav: the signage band with a thin white rule, and the A P E T I S bullets wired to the focus hash.
