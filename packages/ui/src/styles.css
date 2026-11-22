@@ -376,7 +376,7 @@
   /* Home section index: ruled stops (details.so: Martín Briceno's numbered rows). */
   .sg-index { margin: 0; padding: 0; list-style: none; }
   .sg-index__stop { padding: 28px 0 40px; border-top: 1px solid var(--sg-chip-line); }
-  .sg-index__stop section[id] { scroll-margin-top: 96px; }
+  .sg-index__stop section[id] { scroll-margin-top: 8px; } /* + html scroll-padding-top (globals.css) */
   .sg-index__sign {
     display: flex; align-items: center; gap: 10px; margin: 0 0 14px;
     color: var(--sg-ink-2); font: 400 12px/1.2 var(--font-mono); letter-spacing: 0.04em;

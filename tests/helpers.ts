@@ -130,6 +130,18 @@ export interface FocusInfo {
 /** What has focus now, with the checks every focus stop must pass. */
 export async function focusInfo(page: Page): Promise<FocusInfo | null> {
   await installAccName(page)
+  // Focus scrolling is smooth (html scroll-behavior) unless reduced motion: measure once it settles.
+  await page.evaluate(() => new Promise<void>((done) => {
+    let last = -1, still = 0, n = 0
+    const tick = () => {
+      const y = window.scrollY
+      still = y === last ? still + 1 : 0
+      last = y
+      if (still >= 3 || ++n > 90) done()
+      else requestAnimationFrame(tick)
+    }
+    requestAnimationFrame(tick)
+  }))
   return page.evaluate(() => {
     const accName = (window as Window & { __accName?: (e: Element) => string }).__accName!
     const el = document.activeElement as HTMLElement | null

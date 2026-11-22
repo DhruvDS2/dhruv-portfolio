@@ -16,6 +16,18 @@
 }
 
 html { scroll-behavior: smooth; background-color: #050607; }
+
+/* Fixed bars never cover the focused element (WCAG 2.4.11, lane P3). Focus scrolling and
+   scrollIntoView keep clear of the desktop signage band (~70px) and, on phones, of the "Back to
+   map" pill (12px + 44px + the safe area) and the bottom sheet (FRAMING.phoneSheetPx 72px + the
+   safe area). Anchor targets add their own scroll-margin on top of this. */
+html { scroll-padding-top: 88px; }
+@media (max-width: 767.98px) {
+  html {
+    scroll-padding-top: calc(72px + env(safe-area-inset-top, 0px));
+    scroll-padding-bottom: calc(72px + 16px + env(safe-area-inset-bottom, 0px));
+  }
+}
 body { margin: 0; }
 a { color: inherit; }
 ::selection { background: #EDEDED; color: #050607; } /* grayscale: color only means something */
