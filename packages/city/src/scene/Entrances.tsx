@@ -17,6 +17,10 @@ const DASH_PX = 3            // preview.html: setLineDash([3, 3]), 1px amber at 
 const GAP_PX = 3
 const CAP_W_PX = 6           // preview.html: fillRect(x − 3, y − 2, 6, 4)
 const CAP_H_PX = 4
+// Narrow canvases frame the city much smaller; caps shrink with √(width / 1440),
+// floored at 0.6, the same rule as the subway ribbon core (SubwayLines.tsx).
+const REF_WIDTH_PX = 1440
+const MIN_VIEWPORT_FACTOR = 0.6
 
 function coreBoxWithMargin() {
   const [xW, zN] = project(CORE_BOUNDS_LATLON.west, CORE_BOUNDS_LATLON.north)
@@ -141,6 +145,8 @@ export function Entrances({ stations, layerGap, progress = 1 }: EntrancesProps) 
     lineMat.uniforms.uPxPerUnit.value = layerGap > 0 ? px / layerGap : 1
     lineMat.uniforms.uReach.value = Math.max(0, Math.min(1, progress)) * layerGap
     capMat.uniforms.uViewport.value.set(size.width, size.height)
+    const f = Math.max(MIN_VIEWPORT_FACTOR, Math.min(1, Math.sqrt(size.width / REF_WIDTH_PX)))
+    capMat.uniforms.uHalfPx.value.set((CAP_W_PX / 2) * f, (CAP_H_PX / 2) * f)
   })
 
   return (
