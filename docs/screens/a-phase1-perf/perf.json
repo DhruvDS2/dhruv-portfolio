@@ -1,0 +1,74 @@
+{
+  "task": "a-phase1-perf",
+  "when": "2026-11-22T00:28:19.373Z",
+  "browser": "chromium new-headless (ANGLE/Metal GPU)",
+  "url": "http://localhost:3121/?perf",
+  "app": {
+    "desktop": {
+      "files": [
+        {
+          "t": 0.5,
+          "file": "docs/screens/a-phase1-perf/app-desktop-t0.5s.png"
+        },
+        {
+          "t": 2,
+          "file": "docs/screens/a-phase1-perf/app-desktop-t2s.png"
+        },
+        {
+          "t": 5,
+          "file": "docs/screens/a-phase1-perf/app-desktop-t5s.png"
+        }
+      ],
+      "perf": {
+        "drawCallsMedian": 16,
+        "drawCallsMax": 16,
+        "trianglesMedian": 640654,
+        "fps": 60,
+        "renderedFrames": 119,
+        "gpu": "ANGLE (Apple, ANGLE Metal Renderer: Apple M2, Unspecified Version)",
+        "cityPerf": {
+          "calls": 16,
+          "triangles": 640654,
+          "fps": 60
+        }
+      },
+      "errors": []
+    },
+    "mobile": {
+      "files": [
+        {
+          "t": 0.5,
+          "file": "docs/screens/a-phase1-perf/app-mobile-t0.5s.png"
+        },
+        {
+          "t": 2,
+          "file": "docs/screens/a-phase1-perf/app-mobile-t2s.png"
+        },
+        {
+          "t": 5,
+          "file": "docs/screens/a-phase1-perf/app-mobile-t5s.png"
+        }
+      ],
+      "perf": {
+        "drawCallsMedian": 17,
+        "drawCallsMax": 17,
+        "trianglesMedian": 640666,
+        "fps": 60,
+        "renderedFrames": 119,
+        "gpu": "ANGLE (Apple, ANGLE Metal Renderer: Apple M2, Unspecified Version)",
+        "cityPerf": {
+          "calls": 17,
+          "triangles": 640666,
+          "fps": 60
+        }
+      },
+      "errors": []
+    }
+  },
+  "preview": {},
+  "variants": {},
+  "data": {
+    "cityBinRawBytes": 1124184,
+    "cityBinGzipBytes": 1031849
+  }
+}

@@ -1,0 +1,176 @@
+{
+  "task": "a-phase1",
+  "when": "2026-11-22T00:24:00.432Z",
+  "browser": "chromium new-headless (ANGLE/Metal GPU)",
+  "url": "http://localhost:3121/",
+  "app": {
+    "desktop": {
+      "files": [
+        {
+          "t": 0.5,
+          "file": "docs/screens/a-phase1/app-desktop-t0.5s.png"
+        },
+        {
+          "t": 2,
+          "file": "docs/screens/a-phase1/app-desktop-t2s.png"
+        },
+        {
+          "t": 5,
+          "file": "docs/screens/a-phase1/app-desktop-t5s.png"
+        }
+      ],
+      "perf": {
+        "drawCallsMedian": 16,
+        "drawCallsMax": 16,
+        "trianglesMedian": 640654,
+        "fps": 60,
+        "renderedFrames": 119,
+        "gpu": "ANGLE (Apple, ANGLE Metal Renderer: Apple M2, Unspecified Version)",
+        "cityPerf": null
+      },
+      "errors": []
+    },
+    "mobile": {
+      "files": [
+        {
+          "t": 0.5,
+          "file": "docs/screens/a-phase1/app-mobile-t0.5s.png"
+        },
+        {
+          "t": 2,
+          "file": "docs/screens/a-phase1/app-mobile-t2s.png"
+        },
+        {
+          "t": 5,
+          "file": "docs/screens/a-phase1/app-mobile-t5s.png"
+        }
+      ],
+      "perf": {
+        "drawCallsMedian": 17,
+        "drawCallsMax": 17,
+        "trianglesMedian": 640666,
+        "fps": 60,
+        "renderedFrames": 120,
+        "gpu": "ANGLE (Apple, ANGLE Metal Renderer: Apple M2, Unspecified Version)",
+        "cityPerf": null
+      },
+      "errors": []
+    }
+  },
+  "preview": {
+    "desktop": {
+      "files": [
+        {
+          "t": 0.5,
+          "file": "docs/screens/a-phase1/preview-desktop-t0.5s.png"
+        },
+        {
+          "t": 2,
+          "file": "docs/screens/a-phase1/preview-desktop-t2s.png"
+        },
+        {
+          "t": 5,
+          "file": "docs/screens/a-phase1/preview-desktop-t5s.png"
+        }
+      ],
+      "perf": {
+        "drawCallsMedian": 0,
+        "drawCallsMax": 0,
+        "trianglesMedian": 0,
+        "fps": 60,
+        "renderedFrames": 0,
+        "gpu": "ANGLE (Apple, ANGLE Metal Renderer: Apple M2, Unspecified Version)",
+        "cityPerf": null
+      },
+      "errors": [
+        "Failed to load resource: the server responded with a status of 404 (Not Found)"
+      ]
+    },
+    "mobile": {
+      "files": [
+        {
+          "t": 0.5,
+          "file": "docs/screens/a-phase1/preview-mobile-t0.5s.png"
+        },
+        {
+          "t": 2,
+          "file": "docs/screens/a-phase1/preview-mobile-t2s.png"
+        },
+        {
+          "t": 5,
+          "file": "docs/screens/a-phase1/preview-mobile-t5s.png"
+        }
+      ],
+      "perf": {
+        "drawCallsMedian": 0,
+        "drawCallsMax": 0,
+        "trianglesMedian": 0,
+        "fps": 60,
+        "renderedFrames": 0,
+        "gpu": "ANGLE (Apple, ANGLE Metal Renderer: Apple M2, Unspecified Version)",
+        "cityPerf": null
+      },
+      "errors": []
+    }
+  },
+  "variants": {
+    "gap=300": {
+      "files": [
+        {
+          "t": 5,
+          "file": "docs/screens/a-phase1/variant-gap=300-desktop-t5s.png"
+        }
+      ],
+      "perf": {
+        "drawCallsMedian": 16,
+        "drawCallsMax": 16,
+        "trianglesMedian": 640654,
+        "fps": 60,
+        "renderedFrames": 119,
+        "gpu": "ANGLE (Apple, ANGLE Metal Renderer: Apple M2, Unspecified Version)",
+        "cityPerf": null
+      },
+      "errors": []
+    },
+    "gap=550": {
+      "files": [
+        {
+          "t": 5,
+          "file": "docs/screens/a-phase1/variant-gap=550-desktop-t5s.png"
+        }
+      ],
+      "perf": {
+        "drawCallsMedian": 16,
+        "drawCallsMax": 16,
+        "trianglesMedian": 640654,
+        "fps": 60,
+        "renderedFrames": 120,
+        "gpu": "ANGLE (Apple, ANGLE Metal Renderer: Apple M2, Unspecified Version)",
+        "cityPerf": null
+      },
+      "errors": []
+    },
+    "gap=800": {
+      "files": [
+        {
+          "t": 5,
+          "file": "docs/screens/a-phase1/variant-gap=800-desktop-t5s.png"
+        }
+      ],
+      "perf": {
+        "drawCallsMedian": 16,
+        "drawCallsMax": 16,
+        "trianglesMedian": 640654,
+        "fps": 60,
+        "renderedFrames": 120,
+        "gpu": "ANGLE (Apple, ANGLE Metal Renderer: Apple M2, Unspecified Version)",
+        "cityPerf": null
+      },
+      "errors": []
+    }
+  },
+  "data": {
+    "cityBinRawBytes": 1124184,
+    "cityBinGzipBytes": 1031849
+  }
+}
