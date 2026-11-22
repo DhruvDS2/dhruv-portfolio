@@ -1,100 +1,236 @@
 "use client"
-import { Canvas } from "@react-three/fiber"
-import { Suspense, useState, useEffect, useMemo } from "react"
-import type { CityProps, SubwayData, BoroughData, CityBounds } from "./types"
-import { loadSubway, loadBoroughs, loadCity2, type CityData } from "./loaders"
+import { Canvas, useFrame } from "@react-three/fiber"
+import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from "react"
+import type { CityProps, CityBounds, SectionDef } from "./types"
+import type { CityData } from "./loaders"
 import { CameraRig } from "./scene/CameraRig"
 import { project } from "./projection"
-import { GridPlane } from "./scene/GridPlane"
+import { GridPlane, type PlaneRect } from "./scene/GridPlane"
 import { SubwayLines } from "./scene/SubwayLines"
 import { CityBuildings } from "./scene/Buildings"
 import { Boroughs } from "./scene/Boroughs"
 import { Entrances } from "./scene/Entrances"
 import { SectionSlabs } from "./scene/SectionSlabs"
-import { LAYERS } from "./constants"
+import { CAMERA, COLORS, CORE_BOUNDS_LATLON, LAYERS, UNITS_PER_METRE, VERTICAL } from "./constants"
+import { useDevParams } from "./hooks/useDevParams"
+import { useCityData } from "./hooks/useCityData"
+import { useOnScreen } from "./hooks/useOnScreen"
+import { PerfOverlay, PerfProbe } from "./controls/Perf"
+import type { TuneValues } from "./controls/TunePanel"
 
-// Axis-aligned bounds of the building data in scene units — drives both the
-// plane/grid size and the camera auto-fit, so nothing is hardcoded.
-function computeBounds(city: CityData | null, layerGap: number): CityBounds | null {
+// The Leva panel (and leva itself) is a separate chunk, only in development and only
+// rendered with ?tune. `process.env.NODE_ENV` is inlined at build time, so the
+// production bundle has no reference to it.
+const TunePanel = process.env.NODE_ENV !== "production" ? lazy(() => import("./controls/TunePanel")) : null
+
+// Plane-edge alphas, from the mock (preview.html: L1 0.16, L2 0.18; DESIGN.md
+// --layer-line 0.16–0.22). Not in COLORS yet: requested in docs/handoffs/a-to-i.md.
+const PLANE_EDGE_L1 = 0.16
+const PLANE_EDGE_L2 = 0.18
+const PLANE_PAD = 0.075   // each side → planes are the data bounds + 15% (CITY-BUILD A3)
+const GRID_STEP = 250     // scene units (metres) between grid lines; ~25px at the desktop core fit
+
+// Axis-aligned bounds of the building data (heights × verticalScale × units/metre).
+// Drives the plane size and the whole-island zoom floor; nothing is hardcoded.
+function computeBounds(city: CityData | null, layerGap: number, vs: number): CityBounds | null {
   if (!city) return null
   let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity, maxH = 0
-  const { count, data } = city
+  const { count, stride, data } = city
   for (let i = 0; i < count; i++) {
-    const cx = data[i * 7], cz = data[i * 7 + 1]
-    const halfW = data[i * 7 + 2] * 0.5, halfD = data[i * 7 + 3] * 0.5, h = data[i * 7 + 5]
+    const o = i * stride
+    const cx = data[o], cz = data[o + 1]
+    const halfW = data[o + 2] * 0.5, halfD = data[o + 3] * 0.5, h = data[o + 5]
     if (cx - halfW < minX) minX = cx - halfW
     if (cx + halfW > maxX) maxX = cx + halfW
     if (cz - halfD < minZ) minZ = cz - halfD
     if (cz + halfD > maxZ) maxZ = cz + halfD
     if (h > maxH) maxH = h
   }
-  return { minX, maxX, minZ, maxZ, maxY: layerGap + maxH }
+  return { minX, maxX, minZ, maxZ, maxY: layerGap + maxH * vs * UNITS_PER_METRE }
 }
 
-// The default "tight core" frame: Central Park South (59th St) down through FiDi,
-// over to Downtown Brooklyn. Derived from real lat/lon anchors via the shared
-// projection (not hardcoded scene numbers). Uptown Manhattan falls north of this
-// box and runs off the top edge at fit zoom; zooming out reveals the whole island.
-const CORE = { north: 40.7664, south: 40.6880, west: -74.0200, east: -73.9500 }
-function coreBox(fullBounds: CityBounds | null): CityBounds | null {
-  if (!fullBounds) return null
-  const [xW, zN] = project(CORE.west, CORE.north)
-  const [xE, zS] = project(CORE.east, CORE.south)
-  return {
-    minX: Math.min(xW, xE), maxX: Math.max(xW, xE),
-    minZ: Math.min(zN, zS), maxZ: Math.max(zN, zS),
-    maxY: fullBounds.maxY,
+// The default "tight core" frame (CORE_BOUNDS_LATLON: 59th St → FiDi + Downtown Brooklyn),
+// projected with the shared projection.
+function coreRect(): PlaneRect {
+  const [xW, zN] = project(CORE_BOUNDS_LATLON.west, CORE_BOUNDS_LATLON.north)
+  const [xE, zS] = project(CORE_BOUNDS_LATLON.east, CORE_BOUNDS_LATLON.south)
+  return { minX: Math.min(xW, xE), maxX: Math.max(xW, xE), minZ: Math.min(zN, zS), maxZ: Math.max(zN, zS) }
+}
+const CORE = coreRect()
+
+// Planes: the buildings' footprint plus every section anchor (so the Say hi slab at
+// Flushing sits on the plane), padded to +15%. Falls back to the core before data loads.
+function planeRect(bounds: CityBounds | null, sections: SectionDef[] | undefined): PlaneRect {
+  let { minX, maxX, minZ, maxZ } = bounds ?? CORE
+  for (const s of sections ?? []) {
+    const [x, z] = project(s.lon, s.lat)
+    minX = Math.min(minX, x); maxX = Math.max(maxX, x)
+    minZ = Math.min(minZ, z); maxZ = Math.max(maxZ, z)
   }
+  const px = (maxX - minX) * PLANE_PAD, pz = (maxZ - minZ) * PLANE_PAD
+  return { minX: minX - px, maxX: maxX + px, minZ: minZ - pz, maxZ: maxZ + pz }
 }
 
-export function City({ data, sections, onFocus, layerGap = LAYERS.gapDefault, reducedMotion = false }: CityProps) {
-  const [cityData, setCityData] = useState<CityData | null>(null)
-  const [subwayData, setSubwayData] = useState<SubwayData | null>(null)
-  const [boroughData, setBoroughData] = useState<BoroughData | null>(null)
+// What the default view must show: the core rectangle on BOTH layers (so the layer
+// gap is part of the fit), plus the real tops of the buildings standing inside the
+// core (Billionaires' Row sits on its north edge, so the supertalls are never cropped
+// under the nav). Towers elsewhere don't inflate the fit.
+function corePoints(city: CityData | null, layerGap: number, vs: number): Float32Array {
+  const pts: number[] = []
+  for (const x of [CORE.minX, CORE.maxX]) for (const z of [CORE.minZ, CORE.maxZ]) pts.push(x, 0, z, x, layerGap, z)
+  if (city) {
+    const { count, stride, data } = city
+    for (let i = 0; i < count; i++) {
+      const o = i * stride
+      const cx = data[o], cz = data[o + 1], h = data[o + 5]
+      if (cx < CORE.minX || cx > CORE.maxX || cz < CORE.minZ || cz > CORE.maxZ) continue
+      pts.push(cx, layerGap + h * vs * UNITS_PER_METRE, cz)
+    }
+  }
+  return new Float32Array(pts)
+}
 
-  useEffect(() => {
-    loadCity2(data.city).then(d => { if (d) setCityData(d) }).catch(() => {})
-    loadSubway(data.subway).then(d => { if (d) setSubwayData(d) }).catch(() => {})
-    loadBoroughs(data.boroughs).then(d => { if (d) setBoroughData(d) }).catch(() => {})
-  }, [data.city, data.subway, data.boroughs])
+function boxPoints(b: CityBounds): Float32Array {
+  const pts: number[] = []
+  for (const x of [b.minX, b.maxX]) for (const z of [b.minZ, b.maxZ]) pts.push(x, 0, z, x, b.maxY, z)
+  return new Float32Array(pts)
+}
 
-  const bounds = useMemo(() => computeBounds(cityData, layerGap), [cityData, layerGap])
-  const focusBox = useMemo(() => coreBox(bounds), [bounds])
-  const planeSize = useMemo(() => {
-    if (!bounds) return 8000
-    const span = Math.max(bounds.maxX - bounds.minX, bounds.maxZ - bounds.minZ)
-    return Math.ceil((span * 1.2) / 500) * 500
-  }, [bounds])
-  const divisions = Math.round(planeSize / 130)
+// ?perf only: lifecycle trace for the harness/debugging (progress samples, ready time).
+declare global {
+  interface Window { __cityLifecycle?: { progress: number[]; readyAt: number | null } }
+}
+function lifecycleLog() {
+  return (window.__cityLifecycle ??= { progress: [], readyAt: null })
+}
+
+// Fires onReady after the first frame that rendered with all data settled.
+function ReadyProbe({ ready, onReady }: { ready: boolean; onReady: () => void }) {
+  const frames = useRef(0)
+  useFrame(() => {
+    if (!ready) { frames.current = 0; return }
+    if (frames.current > 1) return
+    frames.current++
+    // frame 1: the data's meshes are committed and about to render; frame 2: it has rendered.
+    if (frames.current === 2) onReady()
+  })
+  return null
+}
+
+export function City({
+  data,
+  sections,
+  onFocus,
+  layerGap = LAYERS.gapDefault,
+  verticalScale = VERTICAL.scaleDefault,
+  reducedMotion = false,
+  paused: pausedProp,
+  onReady,
+  onProgress,
+}: CityProps) {
+  const dev = useDevParams()
+  const [tune, setTune] = useState<TuneValues | null>(null)
+  const wrapRef = useRef<HTMLDivElement>(null)
+  // `paused` from the page wins; without it, City pauses itself when scrolled off-screen.
+  const onScreen = useOnScreen(wrapRef, pausedProp === undefined)
+  const paused = pausedProp ?? !onScreen
+
+  const progress = useCallback((p: number) => {
+    if (dev.perf) lifecycleLog().progress.push(Math.round(p * 1000) / 1000)
+    onProgress?.(p)
+  }, [dev.perf, onProgress])
+  const { city: cityData, subway: subwayData, boroughs: boroughData, settled } = useCityData(data, progress)
+
+  // Precedence: live ?tune panel > URL (?gap, ?vs) > props > defaults.
+  const gap = tune?.layerGap ?? dev.gap ?? layerGap
+  const vs = tune?.verticalScale ?? dev.vs ?? verticalScale
+  const pitchDeg = tune?.pitchDeg ?? CAMERA.pitchDeg
+  const yawDeg = tune?.yawDeg ?? CAMERA.yawDeg
+  const look = {
+    planeColor: tune?.planeColor ?? COLORS.planeFill,
+    planeOpacity: tune?.planeOpacity ?? COLORS.planeFillOpacity,
+    gridColor: tune?.gridColor ?? "#ffffff",
+    gridL1: tune?.gridL1 ?? COLORS.gridL1,
+    gridL2: tune?.gridL2 ?? COLORS.gridL2,
+    boroughLineL1: tune?.boroughLineL1 ?? COLORS.boroughLineL1,
+    boroughLine: tune?.boroughLine ?? COLORS.boroughLine,
+  }
+
+  const bounds = useMemo(() => computeBounds(cityData, gap, vs), [cityData, gap, vs])
+  const footprint = useMemo(() => computeBounds(cityData, 0, 0), [cityData])
+  const plane = useMemo(() => planeRect(footprint, sections), [footprint, sections])
+  const fitPoints = useMemo(() => corePoints(cityData, gap, vs), [cityData, gap, vs])
+  const islandPoints = useMemo(() => (bounds ? boxPoints(bounds) : null), [bounds])
+  const pivot = useMemo<[number, number, number]>(
+    () => [(CORE.minX + CORE.maxX) / 2, gap / 2, (CORE.minZ + CORE.maxZ) / 2], [gap])
+
+  // Lifecycle: onReady once per data set, after the first rendered frame with everything.
+  const readyFired = useRef(false)
+  const onReadyRef = useRef(onReady)
+  useEffect(() => { onReadyRef.current = onReady })
+  useEffect(() => { if (!settled) readyFired.current = false }, [settled])
+  const fireReady = useCallback(() => {
+    if (readyFired.current) return
+    readyFired.current = true
+    if (dev.perf) lifecycleLog().readyAt = Math.round(performance.now())
+    onReadyRef.current?.()
+  }, [dev.perf])
+  // Paused (off-screen) at load: no frame will render, so don't hold the loader hostage.
+  useEffect(() => { if (settled && paused) fireReady() }, [settled, paused, fireReady])
+
+  const perfRef = useRef<HTMLDivElement>(null)
+  const tuneInitial: TuneValues = { verticalScale: vs, layerGap: gap, pitchDeg, yawDeg, ...look }
 
   return (
-    <Canvas
-      orthographic
-      camera={{ near: -10000, far: 10000 }}
-      dpr={[1, 2]}
-      gl={{ antialias: true, alpha: false }}
-      style={{ background: "#050607", width: "100%", height: "100%" }}
-    >
-      <Suspense fallback={null}>
-        <ambientLight intensity={0.5} />
-        <directionalLight position={[300, 500, 300]} intensity={0.9} />
-        <directionalLight position={[0, -200, 0]} intensity={0.15} color="#3A3F47" />
-        <CameraRig reducedMotion={reducedMotion} bounds={bounds} focusBox={focusBox} />
-        {/* L1 — underground */}
-        <group position={[0, 0, 0]}>
-          <GridPlane size={planeSize} divisions={divisions} fillColor="#0C0E10" fillOpacity={0.42} gridOpacity={0.045} />
-          {boroughData && <Boroughs data={boroughData} opacity={0.08} />}
-          {subwayData && <SubwayLines routes={subwayData.routes} />}
-        </group>
-        {subwayData && <Entrances stations={subwayData.stations} layerGap={layerGap} />}
-        {/* L2 — street level */}
-        <group position={[0, layerGap, 0]}>
-          <GridPlane size={planeSize} divisions={divisions} fillColor="#0C0E10" fillOpacity={0.42} gridOpacity={0.035} />
-          {boroughData && <Boroughs data={boroughData} />}
-          {cityData && <CityBuildings city={cityData} reducedMotion={reducedMotion} />}
-          {sections && <SectionSlabs sections={sections} onFocus={onFocus} />}
-        </group>
-      </Suspense>
-    </Canvas>
+    <div ref={wrapRef} style={{ position: "relative", width: "100%", height: "100%" }}>
+      <Canvas
+        orthographic
+        frameloop={paused ? "never" : "always"}
+        dpr={[1, 2]}
+        gl={{ antialias: true, alpha: false }}
+        style={{ background: COLORS.bg, width: "100%", height: "100%" }}
+      >
+        <Suspense fallback={null}>
+          <ambientLight intensity={0.5} />
+          <directionalLight position={[300, 500, 300]} intensity={0.9} />
+          <directionalLight position={[0, -200, 0]} intensity={0.15} color={COLORS.top} />
+          <CameraRig
+            reducedMotion={reducedMotion}
+            pitchDeg={pitchDeg}
+            yawDeg={yawDeg}
+            fitPoints={fitPoints}
+            islandPoints={islandPoints}
+            pivot={pivot}
+          />
+          {/* L1 — underground. Plane and outlines sit just below the ribbons (y −2/−1). */}
+          <group position={[0, 0, 0]}>
+            <GridPlane rect={plane} step={GRID_STEP} y={-2} order={-10}
+              fillColor={look.planeColor} fillOpacity={look.planeOpacity}
+              gridColor={look.gridColor} gridOpacity={look.gridL1} edgeOpacity={PLANE_EDGE_L1} />
+            {boroughData && <Boroughs data={boroughData} rect={plane} y={-1} order={-8} lineOpacity={look.boroughLineL1} />}
+            {subwayData && <SubwayLines routes={subwayData.routes} />}
+          </group>
+          {subwayData && <Entrances stations={subwayData.stations} layerGap={gap} />}
+          {/* L2 — street level */}
+          <group position={[0, gap, 0]}>
+            <GridPlane rect={plane} step={GRID_STEP} y={-2} order={-6}
+              fillColor={look.planeColor} fillOpacity={look.planeOpacity}
+              gridColor={look.gridColor} gridOpacity={look.gridL2} edgeOpacity={PLANE_EDGE_L2} />
+            {boroughData && <Boroughs data={boroughData} rect={plane} y={-1} order={-4}
+              lineOpacity={look.boroughLine} fillOpacity={COLORS.boroughFill} />}
+            {cityData && <CityBuildings city={cityData} reducedMotion={reducedMotion} verticalScale={vs} />}
+            {sections && <SectionSlabs sections={sections} onFocus={onFocus} />}
+          </group>
+          <ReadyProbe ready={settled} onReady={fireReady} />
+          {dev.perf && <PerfProbe overlay={perfRef} />}
+        </Suspense>
+      </Canvas>
+      {dev.perf && <PerfOverlay overlay={perfRef} />}
+      {TunePanel && dev.tune && (
+        <Suspense fallback={null}>
+          <TunePanel initial={tuneInitial} onChange={setTune} />
+        </Suspense>
+      )}
+    </div>
   )
 }

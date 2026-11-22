@@ -9,6 +9,7 @@ Newest first. One line per meaningful change; link PRs once the repo is on GitHu
 - **D1 clean heights:** city.bin field 5 is now roof height in metres (`HEIGHT_SCALE` dropped; same 40,149 records, every other field bit-identical). `height_roof` verified as a numeric string in feet: 74 zero dropped, 0 missing / negative / > 560 m. New `scripts/data/stats.mjs`: median 18.3 m, p90 46.3, p99 130.4, max 472.4. ESB roof 377.6 m, One WTC 429.3, 432 Park 425.5; 30 Rock, 30 HY and 270 Park mismatch because the §2.5 points sit in the street (handoffs to I/B/A). 1.12 MB raw / 1.03 MB gzip; 88 / 106 draw calls, unchanged. Typecheck passes; `next build` is blocked in the worktree by iCloud-evicted node_modules (handoff d-to-i).
 
 ## Lane A
+- **A2/A3/A5 + A1 mobile** (lane/a-a2-a3-a5): borough rings merged into one dashed lineSegments per layer, with screen-px dashes and a fade beyond the plane. Planes/grids are data bounds + 15% with mock-style edges, plus an L2 land tint. **Draw calls 88→16 desktop, 106→17 mobile**, 60 fps (M2 headless). Fit-to-rect framing: the core in the right 64% on desktop and the full width of the bottom 55% on mobile; the fit includes the gap and the real tower tops in the core. `?gap/?vs/?perf/?tune` (Leva, dev-only lazy chunk, absent from the prod bundle). `onProgress` streams city.bin; `onReady` fires after the first full frame. `paused` falls back to an IntersectionObserver. Reduced motion turns parallax off. Shots: `docs/screens/a-phase1{,-perf}/`.
 
 ## Lane B
 
