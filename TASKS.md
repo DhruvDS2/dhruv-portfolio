@@ -24,9 +24,9 @@ Ordered backlog for the NYC 3D direction (Nov 20, 2026). Work top to bottom. Che
 - [x] Screenshot it next to `docs/reference/groma-reference.png` and `docs/reference/canvas-designs/Groma.dc.html`. Show Dhruv. **Stop here until he says it's right.**
 
 ## M1: The full hero
-- [ ] Add Downtown Brooklyn at full detail, plus low-detail boxes for the rest of Brooklyn, Queens and the Bronx (LOD rules in ARCHITECTURE §3)
+- [x] Add Downtown Brooklyn at full detail, plus low-detail boxes for the rest of Brooklyn, Queens and the Bronx (v1 part 5: Downtown Brooklyn + LIC skylines ≥ 20 m, elsewhere ≥ 30 m, CTY2 field 8 = borough; CITY-BUILD D2)
 - [x] Station entrances: instanced amber dashed lines connecting L1 and L2
-- [ ] Landmarks with teal markers and mono labels: Empire State, 270 Park (JPMC), One WTC, 432 Park, Hudson Yards, Times Square
+- [x] Landmarks with teal markers and mono labels: Empire State, 270 Park (JPMC), One WTC, 432 Park, Hudson Yards, Times Square (v1 part 5: 6 tier 1 + 5 tier 2, collision-placed, Times Square pulse; CITY-BUILD B4)
 - [ ] Section slabs, using the mapping in HERO-NYC.md: hover lift, teal top, mono label and place name
 - [x] Subway ribbons: all 29 routes in one mesh, constant screen width, MTA colors, parallel bundling, round joins
 - [x] Map zoom/pan (desktop): ctrl/⌘+wheel + trackpad pinch zoom-to-cursor (clamped island..6×), drag-pan, dbl-click 2×, Esc/Reset. Open: touch pinch + `touch-action: pan-y`, eased moves, `CityApi.resetView` (CITY-BUILD A4)

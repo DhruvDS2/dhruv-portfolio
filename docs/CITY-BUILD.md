@@ -146,8 +146,8 @@ export interface CityApi {               // exposed by <City> via ref, used by p
 
 ### 2.4 Data formats (owned by Lane D)
 - `city2.bin`, CTY2: header `"CTY2"`, u32 count, u8 fieldsPerRecord, 3 padding bytes, then count × N float32 values.
-  - Current fields: `cx, cz, w, d, angle, hM, delay`. **Height is stored in metres; scaling happens in the shader** (`verticalScale`).
-  - Adding `boroughCode` (field 8) is allowed through Lane I.
+  - Fields: `cx, cz, w, d, angle, hM, delay, borough`. **Height is stored in metres; scaling happens in the shader** (`verticalScale`).
+  - **Field 8, `borough` (v1 part 5, fieldsPerRecord 7 → 8):** the borough code as a float, from the footprint's `base_bbl` first digit (1 Manhattan, 2 Bronx, 3 Brooklyn, 4 Queens, 5 Staten Island; the same numbering as gthc-hcne's `borocode`). Readers index records with the header's stride, never `i * 7` (`loaders.ts`, `City.tsx`, `Buildings.tsx`, `stats.mjs`, `check-orientation.mjs`); `CityData.borough` is a `Uint8Array` (null for old 7-field files) and `CTY2_FIELD`/`BOROUGH_CODE` name the indices. Manhattan comes first in the file; `delay` is normalised to Manhattan's farthest record (clamped to 1), so adding scenery doesn't change Manhattan's rise.
 - `subway.json`: `{ routes: [{ id, color, polylines: [[x,z][]] }], stations: [{ id, name, x, z, routes: string[] }] }`
 - `boroughs.json`: `{ boroughs: [{ code, name, rings: [[x,z][]] }], nj?: rings }`
 - New in Phase 2: `corridors.json` (Lane C) for bundling, `landmarks.json` (Lane B, generated from LANDMARKS plus the matched building ids).
@@ -251,7 +251,7 @@ Lanes can run in parallel unless a "depends on" says otherwise.
 - 1–2 extra draw calls at most.
 - Acceptance: the towers get crisp outlines without the noisy look across the whole city.
 
-**B4. Landmark markers and labels**
+**B4. Landmark markers and labels** — ✅ v1 part 5 (`v1/p5-labels`): `scene/LandmarkLabels.tsx` + `scene/labels/*`, mounted in L2 with one line in City.tsx. **+2 draw calls total** (20/21): one instanced mesh for the 6px pixel-snapped teal squares and the red pulse ring, one troika `BatchedText` holding every drei `<Text>` label. Markers sit at max(LANDMARKS heightM, the tallest city.bin box containing the point) × vs, lifted 5px; both markers and labels draw on top (depthTest off) so the street-level Times Square pulse shows behind its towers. Labels: short names (One WTC, Empire State, Chrysler, One Vanderbilt, 432 Park, Times Square; tier 2: 270 Park, 30 Hudson Yards, 30 Rock, Flatiron, Woolworth; 270 Park is tier 2 per Dhruv, overriding LANDMARKS), JetBrains Mono Medium 11 CSS px (10 on phones) at every zoom, COLORS.ink at 70%, upright billboards on whole CSS px. Placement per frame, refs only, in priority order: up-right, up-left, down-right, down-left of the marker; a label fades (0.18 s) if every spot overlaps a placed label, another visible marker or the hero copy (FRAMING); the last spot is tried first and a hidden label needs 3px more room (no flicker). Tier 2 fades in above `zoomFactor` 1.6. Intro: markers and labels fade in after the rise (INTRO.riseMs → +labelsMs). Pulse: 2 s, radius 4 → 15 px, 1.5 px hard ring, fades 0.9 → 0; none under reduced motion (labels instant). Font: `apps/web/public/fonts/` (OFL, README). Shots: `docs/screens/v1-p5/`, `docs/screens/v1-p5-rm/`.
 - Teal marker (`#4FD1B5`, a 6px square billboard) on top of each landmark's matched building.
 - drei `<Text>`, JetBrains Mono `.ttf` from `/fonts/`, 11–12px equivalent at the default zoom. Labels are offset up and to the right and kept upright by billboarding.
 - Tier 1 is visible at the core view; tier 2 when zoom > 1.6×.
@@ -316,7 +316,7 @@ Lanes can run in parallel unless a "depends on" says otherwise.
 - Drop buildings with missing or zero height, and report the count.
 - Add `stats.mjs` printing the distribution and landmark matches (shared with B1).
 
-**D2. More boroughs**
+**D2. More boroughs** — ✅ D2-lite, v1 part 5 (`v1/p5-labels`): Bronx, Brooklyn and Queens as scenery; rules in `scripts/data/outer.mjs`. Fetch: 5zhs-2jue fields re-verified live (header of fetch.mjs), server-side `$where` (borough 2/3/4 AND (height_roof ≥ 98 ft OR (in that borough's box AND ≥ 65 ft))), paginated `$order=base_bbl, :id` (Manhattan 10,000/page, outer 1,000/page; 3,269 outer rows). Keep: ≥ 20 m inside the Downtown Brooklyn box (40.680–40.705 N, −74.005…−73.970) and the LIC box (40.735–40.757 N, −73.965…−73.925; the Hunters Point South towers sit at −73.961), ≥ 30 m elsewhere. The boxes were first "every footprint" (13,289 buildings, mostly brownstones and 1–2-storey LIC industrial): a solid wall over the Brooklyn subway, so the noise rule set the 20 m floor (`FULL_DETAIL_MIN_HEIGHT_M`, 0 = keep all). Staten Island skipped (40 towers ≥ 30 m far south-west would stretch the planes over New Jersey). Result: Manhattan 40,149 (fields 0–6 bit-identical; 39,835 at the same index, the rest swap within a tax lot), Bronx 884, Brooklyn 1,479, Queens 839 = 43,351; city.bin 1.39 MB raw / 1.12 MB gzip. check-orientation: every building centre inside its own borough polygon (150 m pier tolerance; worst 41 m). Outer buildings: −10% faces and half window density via part 2's `aOuter`. The planes are data-sized, so they now cover the scenery (the L2 veil also dims the Brooklyn/Queens subway).
 - Extend `fetch.mjs` to all 5 boroughs, verifying the dataset fields again. Paginate the Socrata API; don't rely on one big request.
 - Level-of-detail rules:
   - **Full detail:** Manhattan, and Downtown Brooklyn (bounding box about 40.680–40.705 N, −74.000 to −73.970 W).
