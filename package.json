@@ -15,7 +15,10 @@
     "data": "node scripts/data/fetch.mjs && node scripts/data/build-city.mjs && node scripts/data/build-subway.mjs && node scripts/data/travel.mjs && node scripts/data/build-boroughs.mjs && node scripts/data/zones.mjs --fetch && node scripts/data/check-orientation.mjs && node scripts/data/globe.mjs && node scripts/data/stats.mjs",
     "data:stats": "node scripts/data/stats.mjs",
     "data:globe": "node scripts/data/globe.mjs",
-    "shots": "node scripts/shots.mjs"
+    "shots": "node scripts/shots.mjs",
+    "poster": "node scripts/poster.mjs",
+    "poster:check": "node scripts/poster.mjs --check",
+    "og": "node scripts/og.mjs"
   },
   "engines": {
     "node": ">=20.9"
