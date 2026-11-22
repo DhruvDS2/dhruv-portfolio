@@ -155,17 +155,19 @@ export interface CityApi {               // exposed by <City> via ref, used by p
 ### 2.5 Landmark list (verify against Wikipedia, and record the source in a code comment)
 | id | name | lat | lon | height m | tier | model |
 |---|---|---|---|---|---|---|
-| owtc | One World Trade Center | 40.7127 | −74.0134 | 541 | 1 | owtc |
-| esb | Empire State Building | 40.7484 | −73.9857 | 443 | 1 | esb |
-| chrysler | Chrysler Building | 40.7516 | −73.9755 | 319 | 1 | chrysler |
-| vanderbilt | One Vanderbilt | 40.7531 | −73.9787 | 427 | 1 | vanderbilt |
-| 432park | 432 Park Avenue | 40.7616 | −73.9719 | 426 | 1 | 432park |
-| jpmc | 270 Park Avenue (JPMorgan Chase) | 40.7557 | −73.9752 | 423 | 1 | – |
-| 30hy | 30 Hudson Yards | 40.7536 | −74.0019 | 387 | 2 | – |
-| 30rock | 30 Rockefeller Plaza | 40.7587 | −73.9787 | 259 | 2 | – |
-| flatiron | Flatiron Building | 40.7411 | −73.9897 | 87 | 2 | flatiron |
+| owtc | One World Trade Center | 40.71306 | −74.01333 | 541 | 1 | owtc |
+| esb | Empire State Building | 40.7483 | −73.9856 | 443 | 1 | esb |
+| chrysler | Chrysler Building | 40.75167 | −73.97528 | 319 | 1 | chrysler |
+| vanderbilt | One Vanderbilt | 40.7530 | −73.9785 | 427 | 1 | vanderbilt |
+| 432park | 432 Park Avenue | 40.76167 | −73.97194 | 426 | 1 | 432park |
+| jpmc | 270 Park Avenue (JPMorgan Chase) | 40.7560 | −73.9760 | 423 | 1 | jpmc (models.ts; not yet in the `LandmarkDef.model` union) |
+| 30hy | 30 Hudson Yards | 40.7541 | −74.0008 | 387 | 2 | – |
+| 30rock | 30 Rockefeller Plaza | 40.75889 | −73.97917 | 259 | 2 | – |
+| flatiron | Flatiron Building | 40.74111 | −73.98972 | 94 | 2 | flatiron |
 | woolworth | Woolworth Building | 40.7124 | −74.0083 | 241 | 2 | – |
 | tsq | Times Square | 40.7580 | −73.9855 | – | 1 | – (marker only) |
+
+**Verified 2026-11-21 (v1 part 3)** against each building's English Wikipedia article (primary coordinates via the MediaWiki API; infobox heights). Corrected: owtc, jpmc (article "270 Park Avenue (2025–present)"), 30hy and 30rock sat 40–108 m off, outside their footprints in city.bin; esb, chrysler, vanderbilt, 432park and flatiron moved 2–20 m to Wikipedia's values (both inside the footprint); flatiron 87 → 94 m (307 ft since the 1905 expansion; 87 m was the original 285 ft). Kept: woolworth (Wikipedia's whole-second point lands outside the footprint, the brief's inside) and tsq (inside Times Square; also the projection origin and the About anchor). Sources are in `src/data/landmarks.ts`.
 
 Tier 1 is labeled at the default zoom. Tier 2 is labeled only when zoomed in.
 
@@ -263,6 +265,7 @@ Lanes can run in parallel unless a "depends on" says otherwise.
   - **flatiron:** a triangular prism
 - Heights come from §2.5 × verticalScale. Each model is under about 300 triangles, merged into one geometry (1 draw call total).
 - Acceptance: close-up screenshots, side by side with reference photos, where each one is recognizable in silhouette.
+- ✅ **v1 part 3** (`scene/landmarks/`): 7 models (the six above + jpmc) in one merged geometry, **1 draw call**, 614 triangles in total (esb 168, chrysler 210, owtc 60, vanderbilt 60, jpmc 56, 432park 30, flatiron 30). Heights from Wikipedia with every number's source in `models.ts` ((W) article, (D) derived, (P) estimated from the reference photo, (F) footprint). Each model is centred and turned on its matched city.bin footprint (tallest box containing the Wikipedia point); the boxes it replaces (the match, same-height twins inside it, anything centred inside the model's plan: both 432 Park boxes) are collapsed by `aHidden` in the building vertex shader. Same look as the boxes (`landmarks/modelShader.ts`: three tones by world normal with the y-scale normal fix, top tone by height, base darkening) plus part 2's `windowLight()`: ESB 72nd floor and up brighter (×1.3) and faintly warm, 432 Park strict 15 ft 6 in grid + frame texture, Chrysler crown lighter with sparse lit pixels, 270 Park vertical fins; masts and spires unlit. Close-ups at vs=1 and vs=4 in `docs/screens/v1-p3/`.
 
 **Window lights** (v1 part 2) — ✅ `scene/shaders/windows.ts`, numbers in `WINDOWS` (constants.ts)
 - Side faces only, inside the building shader (0 extra draw calls). Grid 4 m × 3.5 m·vs, columns centred per face; ground floor and the last half floor dark. pcg4d hash per building (instance xz), face (normal heading) and window.

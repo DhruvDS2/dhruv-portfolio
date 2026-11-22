@@ -15,3 +15,9 @@
 - **Change:** `export { LANDMARKS } from "./data/landmarks"`
 - **Why:** the §2.5 list now lives in `src/data/landmarks.ts` as `LandmarkDef[]`, but nothing outside the package can import it yet (`CityProps.data.landmarks`).
 - **Blocking?** no. Nothing imports it today.
+
+## Add "jpmc" to `LandmarkDef.model` (v1 part 3)
+- **File(s):** `packages/city/src/types.ts`
+- **Change:** `model?: "esb" | "chrysler" | "owtc" | "432park" | "vanderbilt" | "flatiron" | "jpmc"`, then set `model: "jpmc"` on the 270 Park entry in `src/data/landmarks.ts`.
+- **Why:** part 3 models 270 Park Avenue too (Dhruv's list). The builders in `scene/landmarks/models.ts` are keyed by landmark id, so nothing is blocked; the union just doesn't describe it yet.
+- **Blocking?** no.

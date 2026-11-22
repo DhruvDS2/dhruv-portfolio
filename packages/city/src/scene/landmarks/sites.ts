@@ -29,7 +29,7 @@ export interface PlacedModel {
   spec: ModelSpec
   record: number           // matched city.bin record
   match: "footprint" | "nearest"
-  centre: P2               // world (L2 group) xz of the model's origin
+  centre: P2               // world (L2 group) xz of the canonical frame's origin
   theta: number            // rotation.y applied to the canonical frame
   delay: number            // the record's rise delay
   footprint: { w: number; d: number } // canonical width (x) / depth (z) of the record
@@ -120,7 +120,7 @@ function build(city: CityData): LandmarkScene {
     const swap = Math.abs(k) % 2 === 1
     const fp = { w: swap ? data[o + F_D] : data[o + F_W], d: swap ? data[o + F_W] : data[o + F_D] }
     let theta = a - k * QUARTER
-    let centre: P2 = [data[o + F_CX], data[o + F_CZ]]
+    const centre: P2 = [data[o + F_CX], data[o + F_CZ]]
 
     const mesh = new ModelMesh()
     spec.build(mesh, fp)
@@ -178,8 +178,7 @@ function build(city: CityData): LandmarkScene {
       site.push(ox, oz, spec.roofM, delay)
       style.push(index, mesh.part[v])
     }
-    centre = toWorld(0, 0)
-    models.push({ id: lm.id, index, spec, record: m0.record, match: m0.match, centre, theta, delay, footprint: fp, hidden: gone, triangles: mesh.triangles })
+    models.push({ id: lm.id, index, spec, record: m0.record, match: m0.match, centre: toWorld(0, 0), theta, delay, footprint: fp, hidden: gone, triangles: mesh.triangles })
   }
 
   return {

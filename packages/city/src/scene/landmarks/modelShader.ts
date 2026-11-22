@@ -121,7 +121,7 @@ export function landmarkFragmentShader(specs: ModelSpec[]) {
   const float FIN_WIDTH = 0.28;    // share of a fin bay that catches light
   const float FIN_LIFT = 0.22;
   const float GRID_FRAME = 0.35;   // 432 Park: frame share of each 15 ft 6 in bay (10 ft openings)
-  const float GRID_LIFT = 0.16;
+  const float GRID_LIFT = 0.4;
 
   // An anti-aliased stripe (1 inside, 0 outside, width w of each unit cell along x) that fades
   // to its mean coverage once the cells get too small on screen.

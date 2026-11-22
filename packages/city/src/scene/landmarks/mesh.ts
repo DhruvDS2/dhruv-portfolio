@@ -118,6 +118,25 @@ export class ModelMesh {
     this.loft(P, y0, P, y1, part, opts)
   }
 
+  /** Vertical walls from y0 up to a per-vertex top height (a planar sloped roof), plus that roof. */
+  slant(P: readonly P2[], y0: number, tops: readonly number[], part: Part) {
+    const n = P.length
+    const [ax, az] = centroid(P)
+    for (let i = 0; i < n; i++) {
+      const j = (i + 1) % n
+      const out: V3 = [(P[i][0] + P[j][0]) / 2 - ax, 0, (P[i][1] + P[j][1]) / 2 - az]
+      const face: Face = [(P[i][0] + P[j][0]) / 2, (P[i][1] + P[j][1]) / 2, Math.hypot(P[j][0] - P[i][0], P[j][1] - P[i][1]) / 2]
+      const a0: V3 = [P[i][0], y0, P[i][1]], a1: V3 = [P[j][0], y0, P[j][1]]
+      const b0: V3 = [P[i][0], tops[i], P[i][1]], b1: V3 = [P[j][0], tops[j], P[j][1]]
+      this.tri(a0, a1, b1, out, part, face)
+      this.tri(a0, b1, b0, out, part, face)
+    }
+    const p0: V3 = [P[0][0], tops[0], P[0][1]]
+    for (let i = 1; i + 1 < n; i++) {
+      this.tri(p0, [P[i][0], tops[i], P[i][1]], [P[i + 1][0], tops[i + 1], P[i + 1][1]], [0, 1, 0], part)
+    }
+  }
+
   /** Pyramid from polygon P at y0 to an apex above its centroid. */
   pyramid(P: readonly P2[], y0: number, apexY: number, part: Part) {
     const c = centroid(P)
