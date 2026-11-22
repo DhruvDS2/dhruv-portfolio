@@ -460,7 +460,7 @@ for (const suite of SUITES) {
       let ts = profile.startTime
       const samples = profile.samples.map((id, i) => { ts += profile.timeDeltas[i]; return [ts, id] })
       // performance.now() of a profile timestamp: the marker's samples sit at pageInfo.mark.
-      const markSample = samples.find(([, id]) => byId.get(id).callFrame.functionName === "__p6mark")
+      const markSample = samples.find(([, id]) => byId.get(id).callFrame.functionName.includes("__p6mark")) // V8 names it "window.__p6mark"
       const offset = markSample ? pageInfo.mark - markSample[0] / 1000 : null
       const ours = cf => /\/_next\//.test(cf.url)
       const label = cf => `${cf.functionName || "(anon)"} ${cf.url.replace(/^.*\/chunks\//, "")}:${cf.lineNumber}:${cf.columnNumber}`
@@ -485,6 +485,8 @@ for (const suite of SUITES) {
         return { start, duration: dur, blocking: Math.max(0, dur - 50), samplesMs: Math.round(inWin.length / 10), outer: top(outer), inner: top(inner, 8), kinds: top(cats, 4) }
       })
       const afterFcp = tasks.filter(t => t.start >= pageInfo.fcp)
+      // Raw profile + alignment for offline attribution (docs/screens/p6/attribute.mjs).
+      await writeFile(path.join(OUT, `longtasks-${vp}.cpuprofile`), JSON.stringify({ ...profile, p6: { offsetMs: offset, longtasks: pageInfo.longtasks, fcp: pageInfo.fcp } }))
       out.viewports[vp] = {
         throttle: 4, fcp: Math.round(pageInfo.fcp), profileAligned: offset !== null,
         longTaskCount: tasks.length, tbt: afterFcp.reduce((s, t) => s + t.blocking, 0),

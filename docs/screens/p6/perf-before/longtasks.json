@@ -1,0 +1,845 @@
+{
+ "suite": "longtasks",
+ "base": "http://localhost:3266",
+ "gpu": "ANGLE (Apple, ANGLE Metal Renderer: Apple M2, Unspecified Version)",
+ "when": "2026-11-22T22:48:32.217Z",
+ "viewports": {
+  "desktop": {
+   "throttle": 4,
+   "fcp": 372,
+   "profileAligned": true,
+   "longTaskCount": 7,
+   "tbt": 935,
+   "tbtFirst3s": 935,
+   "tasks": [
+    {
+     "start": 80,
+     "duration": 114,
+     "blocking": 64,
+     "samplesMs": 23,
+     "outer": [
+      [
+       "(program)",
+       23
+      ]
+     ],
+     "inner": [
+      [
+       "(program)",
+       23
+      ]
+     ],
+     "kinds": [
+      [
+       "(program)",
+       23
+      ]
+     ]
+    },
+    {
+     "start": 195,
+     "duration": 163,
+     "blocking": 113,
+     "samplesMs": 32,
+     "outer": [
+      [
+       "(program)",
+       32
+      ],
+      [
+       "(idle)",
+       0
+      ]
+     ],
+     "inner": [
+      [
+       "(program)",
+       32
+      ],
+      [
+       "(idle)",
+       0
+      ]
+     ],
+     "kinds": [
+      [
+       "(program)",
+       32
+      ],
+      [
+       "(idle)",
+       0
+      ]
+     ]
+    },
+    {
+     "start": 367,
+     "duration": 71,
+     "blocking": 21,
+     "samplesMs": 20,
+     "outer": [
+      [
+       "(program)",
+       20
+      ]
+     ],
+     "inner": [
+      [
+       "(program)",
+       20
+      ]
+     ],
+     "kinds": [
+      [
+       "(program)",
+       20
+      ]
+     ]
+    },
+    {
+     "start": 444,
+     "duration": 73,
+     "blocking": 23,
+     "samplesMs": 20,
+     "outer": [
+      [
+       "registerChunk turbopack-2u1d16houkiyo.js:0:9378",
+       16
+      ],
+      [
+       "U 39_j1bdzreq0m.js:0:5192",
+       2
+      ],
+      [
+       "t 1r4tpu9kyu516.js:1:88483",
+       1
+      ],
+      [
+       "fq 39_j1bdzreq0m.js:0:214776",
+       0
+      ],
+      [
+       "(program)",
+       0
+      ],
+      [
+       "(garbage collector)",
+       0
+      ]
+     ],
+     "inner": [
+      [
+       "I turbopack-2u1d16houkiyo.js:0:6194",
+       11
+      ],
+      [
+       "(anon) 39_j1bdzreq0m.js:0:2644",
+       1
+      ],
+      [
+       "t 1r4tpu9kyu516.js:1:88483",
+       1
+      ],
+      [
+       "(anon) 39_j1bdzreq0m.js:0:20887",
+       1
+      ],
+      [
+       "ev 1r4tpu9kyu516.js:1:88351",
+       1
+      ],
+      [
+       "(anon) 39_j1bdzreq0m.js:0:3903",
+       0
+      ],
+      [
+       "(anon) 1r4tpu9kyu516.js:1:83948",
+       0
+      ],
+      [
+       "(program)",
+       0
+      ]
+     ],
+     "kinds": [
+      [
+       "js",
+       20
+      ],
+      [
+       "(program)",
+       0
+      ],
+      [
+       "(garbage collector)",
+       0
+      ],
+      [
+       "native:querySelector",
+       0
+      ]
+     ]
+    },
+    {
+     "start": 641,
+     "duration": 141,
+     "blocking": 91,
+     "samplesMs": 36,
+     "outer": [
+      [
+       "(anon) 042nf3db7a8pw.js:0:14107",
+       28
+      ],
+      [
+       "(anon) 2p-2co6jra26d.js:388:56973",
+       8
+      ],
+      [
+       "(program)",
+       0
+      ],
+      [
+       "(garbage collector)",
+       0
+      ],
+      [
+       "(anon) 2p-2co6jra26d.js:0:0",
+       0
+      ]
+     ],
+     "inner": [
+      [
+       "I turbopack-2u1d16houkiyo.js:0:6194",
+       19
+      ],
+      [
+       "transaction 2p-2co6jra26d.js:357:52847",
+       4
+      ],
+      [
+       "(anon) 2p-2co6jra26d.js:0:148",
+       3
+      ],
+      [
+       "s 2p-2co6jra26d.js:357:52109",
+       2
+      ],
+      [
+       "c turbopack-2u1d16houkiyo.js:0:524",
+       1
+      ],
+      [
+       "setAttribute 2p-2co6jra26d.js:357:53062",
+       1
+      ],
+      [
+       "(anon) 2p-2co6jra26d.js:357:57109",
+       1
+      ],
+      [
+       "aE 2p-2co6jra26d.js:0:239109",
+       0
+      ]
+     ],
+     "kinds": [
+      [
+       "js",
+       30
+      ],
+      [
+       "native:useProgram",
+       4
+      ],
+      [
+       "native:readPixels",
+       1
+      ],
+      [
+       "native:texImage2D",
+       0
+      ]
+     ]
+    },
+    {
+     "start": 896,
+     "duration": 765,
+     "blocking": 715,
+     "samplesMs": 243,
+     "outer": [
+      [
+       "z 39_j1bdzreq0m.js:0:225801",
+       234
+      ],
+      [
+       "(garbage collector)",
+       5
+      ],
+      [
+       "(program)",
+       3
+      ],
+      [
+       "(anon) 2p-2co6jra26d.js:353:4809",
+       0
+      ],
+      [
+       "u 0qwsw8j7jcx19.js:87:1087",
+       0
+      ],
+      [
+       "add 0qwsw8j7jcx19.js:22:745",
+       0
+      ]
+     ],
+     "inner": [
+      [
+       "eE 0qwsw8j7jcx19.js:134:3096",
+       26
+      ],
+      [
+       "ei 0qwsw8j7jcx19.js:22:1207",
+       22
+      ],
+      [
+       "v 0qwsw8j7jcx19.js:22:4230",
+       18
+      ],
+      [
+       "cellsNear 0qwsw8j7jcx19.js:22:880",
+       13
+      ],
+      [
+       "(anon) 0qwsw8j7jcx19.js:417:8973",
+       12
+      ],
+      [
+       "(anon) 0qwsw8j7jcx19.js:417:7452",
+       10
+      ],
+      [
+       "(anon) 0qwsw8j7jcx19.js:22:2097",
+       9
+      ],
+      [
+       "te 0qwsw8j7jcx19.js:417:9848",
+       7
+      ]
+     ],
+     "kinds": [
+      [
+       "js",
+       232
+      ],
+      [
+       "(garbage collector)",
+       5
+      ],
+      [
+       "(program)",
+       3
+      ],
+      [
+       "native:getExtension",
+       1
+      ]
+     ]
+    },
+    {
+     "start": 1661,
+     "duration": 156,
+     "blocking": 106,
+     "samplesMs": 40,
+     "outer": [
+      [
+       "h2 2p-2co6jra26d.js:357:13113",
+       39
+      ],
+      [
+       "(program)",
+       1
+      ],
+      [
+       "(garbage collector)",
+       0
+      ],
+      [
+       "union 2p-2co6jra26d.js:0:98706",
+       0
+      ]
+     ],
+     "inner": [
+      [
+       "E 2p-2co6jra26d.js:322:933",
+       12
+      ],
+      [
+       "(anon) 2p-2co6jra26d.js:0:380418",
+       3
+      ],
+      [
+       "computeBoundingSphere 2p-2co6jra26d.js:0:102930",
+       1
+      ],
+      [
+       "e3 2p-2co6jra26d.js:346:41104",
+       1
+      ],
+      [
+       "getY 2p-2co6jra26d.js:0:93427",
+       1
+      ],
+      [
+       "uH 2p-2co6jra26d.js:300:10166",
+       1
+      ],
+      [
+       "hQ 2p-2co6jra26d.js:357:12665",
+       1
+      ],
+      [
+       "union 2p-2co6jra26d.js:0:98706",
+       1
+      ]
+     ],
+     "kinds": [
+      [
+       "js",
+       23
+      ],
+      [
+       "native:getProgramInfoLog",
+       11
+      ],
+      [
+       "native:bufferData",
+       2
+      ],
+      [
+       "native:shaderSource",
+       1
+      ]
+     ]
+    }
+   ],
+   "errors": [],
+   "warnings": [
+    "THREE.Clock: This module has been deprecated. Please use THREE.Timer instead.",
+    "The resource http://localhost:3266/_next/static/chunks/01rm0g65-2dbo.css was preloaded using link preload but not used within a few seconds from the window's load event. Please make sure it has an appropriate `as` value and it is preloaded intentionally."
+   ],
+   "pageErrors": [],
+   "external": [],
+   "failed": []
+  },
+  "mobile": {
+   "throttle": 4,
+   "fcp": 192,
+   "profileAligned": true,
+   "longTaskCount": 6,
+   "tbt": 904,
+   "tbtFirst3s": 904,
+   "tasks": [
+    {
+     "start": 112,
+     "duration": 72,
+     "blocking": 22,
+     "samplesMs": 19,
+     "outer": [
+      [
+       "(program)",
+       19
+      ],
+      [
+       "loop",
+       0
+      ]
+     ],
+     "inner": [
+      [
+       "(program)",
+       19
+      ],
+      [
+       "loop",
+       0
+      ]
+     ],
+     "kinds": [
+      [
+       "(program)",
+       19
+      ],
+      [
+       "native:loop",
+       0
+      ]
+     ]
+    },
+    {
+     "start": 187,
+     "duration": 58,
+     "blocking": 8,
+     "samplesMs": 15,
+     "outer": [
+      [
+       "registerChunk turbopack-2u1d16houkiyo.js:0:9378",
+       13
+      ],
+      [
+       "t 1r4tpu9kyu516.js:1:88483",
+       1
+      ],
+      [
+       "(anon) turbopack-2u1d16houkiyo.js:0:0",
+       1
+      ],
+      [
+       "(garbage collector)",
+       1
+      ],
+      [
+       "(program)",
+       0
+      ],
+      [
+       "value 1r4tpu9kyu516.js:1:77244",
+       0
+      ]
+     ],
+     "inner": [
+      [
+       "I turbopack-2u1d16houkiyo.js:0:6194",
+       10
+      ],
+      [
+       "(anon) 39_j1bdzreq0m.js:0:20887",
+       1
+      ],
+      [
+       "(garbage collector)",
+       1
+      ],
+      [
+       "(anon) turbopack-2u1d16houkiyo.js:0:1",
+       0
+      ],
+      [
+       "(program)",
+       0
+      ],
+      [
+       "(anon) 1r4tpu9kyu516.js:1:86514",
+       0
+      ],
+      [
+       "H turbopack-2u1d16houkiyo.js:0:6763",
+       0
+      ],
+      [
+       "(anon) 39_j1bdzreq0m.js:0:224513",
+       0
+      ]
+     ],
+     "kinds": [
+      [
+       "js",
+       14
+      ],
+      [
+       "(garbage collector)",
+       1
+      ],
+      [
+       "(program)",
+       0
+      ],
+      [
+       "native:querySelector",
+       0
+      ]
+     ]
+    },
+    {
+     "start": 255,
+     "duration": 67,
+     "blocking": 17,
+     "samplesMs": 16,
+     "outer": [
+      [
+       "(program)",
+       16
+      ],
+      [
+       "fq 39_j1bdzreq0m.js:0:214776",
+       0
+      ]
+     ],
+     "inner": [
+      [
+       "(program)",
+       16
+      ],
+      [
+       "tU 39_j1bdzreq0m.js:0:41664",
+       0
+      ],
+      [
+       "(anon) 39_j1bdzreq0m.js:0:176600",
+       0
+      ]
+     ],
+     "kinds": [
+      [
+       "(program)",
+       16
+      ],
+      [
+       "js",
+       0
+      ]
+     ]
+    },
+    {
+     "start": 429,
+     "duration": 120,
+     "blocking": 70,
+     "samplesMs": 32,
+     "outer": [
+      [
+       "(anon) 042nf3db7a8pw.js:0:14107",
+       28
+      ],
+      [
+       "(anon) 2p-2co6jra26d.js:388:56973",
+       4
+      ],
+      [
+       "(garbage collector)",
+       0
+      ],
+      [
+       "(program)",
+       0
+      ]
+     ],
+     "inner": [
+      [
+       "I turbopack-2u1d16houkiyo.js:0:6194",
+       20
+      ],
+      [
+       "(anon) 2p-2co6jra26d.js:0:148",
+       3
+      ],
+      [
+       "transaction 2p-2co6jra26d.js:357:52847",
+       2
+      ],
+      [
+       "c turbopack-2u1d16houkiyo.js:0:524",
+       1
+      ],
+      [
+       "s 2p-2co6jra26d.js:357:52109",
+       1
+      ],
+      [
+       "dr 2p-2co6jra26d.js:357:48259",
+       1
+      ],
+      [
+       "(anon) 2p-2co6jra26d.js:357:57109",
+       0
+      ],
+      [
+       "(anon) 2p-2co6jra26d.js:357:50496",
+       0
+      ]
+     ],
+     "kinds": [
+      [
+       "js",
+       29
+      ],
+      [
+       "native:useProgram",
+       2
+      ],
+      [
+       "native:readPixels",
+       0
+      ],
+      [
+       "(garbage collector)",
+       0
+      ]
+     ]
+    },
+    {
+     "start": 649,
+     "duration": 776,
+     "blocking": 726,
+     "samplesMs": 252,
+     "outer": [
+      [
+       "z 39_j1bdzreq0m.js:0:225801",
+       245
+      ],
+      [
+       "(garbage collector)",
+       5
+      ],
+      [
+       "(program)",
+       2
+      ],
+      [
+       "(anon) 2p-2co6jra26d.js:357:29978",
+       0
+      ],
+      [
+       "(anon) 0qwsw8j7jcx19.js:22:6598",
+       0
+      ],
+      [
+       "(anon) 2p-2co6jra26d.js:353:86043",
+       0
+      ]
+     ],
+     "inner": [
+      [
+       "eE 0qwsw8j7jcx19.js:134:3096",
+       27
+      ],
+      [
+       "ei 0qwsw8j7jcx19.js:22:1207",
+       21
+      ],
+      [
+       "v 0qwsw8j7jcx19.js:22:4230",
+       18
+      ],
+      [
+       "cellsNear 0qwsw8j7jcx19.js:22:880",
+       14
+      ],
+      [
+       "(anon) 0qwsw8j7jcx19.js:417:8973",
+       14
+      ],
+      [
+       "(anon) 0qwsw8j7jcx19.js:417:7452",
+       12
+      ],
+      [
+       "(anon) 0qwsw8j7jcx19.js:22:2097",
+       9
+      ],
+      [
+       "te 0qwsw8j7jcx19.js:417:9848",
+       8
+      ]
+     ],
+     "kinds": [
+      [
+       "js",
+       244
+      ],
+      [
+       "(garbage collector)",
+       5
+      ],
+      [
+       "(program)",
+       2
+      ],
+      [
+       "native:getExtension",
+       2
+      ]
+     ]
+    },
+    {
+     "start": 1426,
+     "duration": 141,
+     "blocking": 91,
+     "samplesMs": 38,
+     "outer": [
+      [
+       "h2 2p-2co6jra26d.js:357:13113",
+       38
+      ],
+      [
+       "(program)",
+       0
+      ],
+      [
+       "(garbage collector)",
+       0
+      ]
+     ],
+     "inner": [
+      [
+       "E 2p-2co6jra26d.js:322:933",
+       8
+      ],
+      [
+       "(anon) 2p-2co6jra26d.js:0:380418",
+       3
+      ],
+      [
+       "computeBoundingSphere 2p-2co6jra26d.js:0:102930",
+       1
+      ],
+      [
+       "uH 2p-2co6jra26d.js:300:10166",
+       1
+      ],
+      [
+       "getX 2p-2co6jra26d.js:0:93242",
+       1
+      ],
+      [
+       "expandByPoint 2p-2co6jra26d.js:0:85730",
+       1
+      ],
+      [
+       "expandByPoint 2p-2co6jra26d.js:0:98451",
+       1
+      ],
+      [
+       "fromBufferAttribute 2p-2co6jra26d.js:0:21671",
+       1
+      ]
+     ],
+     "kinds": [
+      [
+       "js",
+       25
+      ],
+      [
+       "native:getProgramInfoLog",
+       6
+      ],
+      [
+       "native:bufferData",
+       2
+      ],
+      [
+       "native:getShaderInfoLog",
+       1
+      ]
+     ]
+    }
+   ],
+   "errors": [],
+   "warnings": [
+    "THREE.Clock: This module has been deprecated. Please use THREE.Timer instead.",
+    "The resource http://localhost:3266/_next/static/chunks/01rm0g65-2dbo.css was preloaded using link preload but not used within a few seconds from the window's load event. Please make sure it has an appropriate `as` value and it is preloaded intentionally."
+   ],
+   "pageErrors": [],
+   "external": [],
+   "failed": []
+  }
+ },
+ "seconds": 25.4
+}
