@@ -4,10 +4,10 @@
 - Recovery: repo out of iCloud, 15 worktrees restored, dp-b's abandoned rebase backed up, part 3 rebased; RESUME-PLAN + RIDE-RUN saved.
 - Wave 1: content (zh), zone data (zd), project line (zc), page shell (S3), page layer (S2), pages (PA, PB), nav + persistent map (f-f2), iconic buildings (p3), phone (S5).
 - Staten Island (land + SIR + towers ≥ 30 m), part 6 perf + safety (CTY3 city.bin, workers, idle deferrals, poster as loading screen), no-WebGL fallback + SEO (FB).
-- Ride: T1 routes (travel.json, penalty 3), T2 camera, T3 HUD, T4 `travelTo` (absorbs S4), S1 dive camera. Globe v2: G1 data, G2 render, G3 camera, G4 About UI.
+- Ride: T1 routes (travel.json, penalty 3), T2 camera, T3 HUD, T4 `travelTo` (absorbs S4), S1 dive camera, and the **end-to-end loop** (nav / zone click / keys → ride → dive → fold → page → back; page → page; project stations; deep links; reduced motion; phone): `tests/travel.spec.ts` 5/5 on a prod build. Globe v2: G1 data, G2 render, G3 camera, G4 About UI.
 
-**Running:** T4 end-to-end wiring with S1's real dive · zones Lane E (zone tints + label slabs) · P2 finishing the section pages · P3 accessibility pass → Playwright suite + `npm run verify`.
-**Queued (not blocked):** part 6's City.tsx build order (land + subway first, buildings streamed) · P4 deploy prep (vercel.json, cache headers; no deploy).
+**Running:** zones Lane E (zone tints + label slabs) · P2 finishing the section pages · P3 accessibility pass → Playwright suite + `npm run verify` · part 6 follow-up (City.tsx build order: land + subway first, buildings streamed; "You are here" follows your station; phone Midtown fps).
+**Queued (not blocked):** P4 deploy prep (vercel.json, cache headers; no deploy).
 **Blocked on you:** nothing. Content still `[PLACEHOLDER]`: city years/blurbs/photos (9 of 10), project dates, About "now" rows, life photos, "what I'm looking for".
 
 **Lighthouse (mobile, `next start`, median of 3, `next` d26bb1e):** `/` Perf **97** · `/about` Perf **92** · Accessibility 100 · Best Practices 100 · SEO 100 (was 64–67 before part 6).
