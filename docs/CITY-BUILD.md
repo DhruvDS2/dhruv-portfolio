@@ -84,6 +84,8 @@ At each gate, Lane I posts one message containing:
 - The camera looks from the south toward the north, with FiDi in front.
 - The default framing is the **tight core**: 59th St down through FiDi, plus Downtown Brooklyn. The whole island is available by zooming out.
 - **Layer gap default = 550** (Dhruv picked it from the 300 / 550 / 800 captures). `LAYERS.gapDefault = 550`, and `<City>` defaults to it.
+- **Gate 1 passed (Nov 21, 2026):** verticalScale = 4 (`VERTICAL.scaleDefault`); water stays as-is (no darker L2 water); default framing approved. Tagged `v0.4-city`.
+- **Window and train lights are allowed** (DESIGN.md §1): small, dim, pixel-sharp; still no bloom, glow halos or lens effects.
 - Slabs stay teal (`#2E6E5E`, hover `#3B8F79`). Section accent colors appear only in label bullets and panels.
 - Real data only. No procedural "fabric" blocks, ever.
 - Labels use drei `<Text>` (troika) with a self-hosted JetBrains Mono `.ttf`. **Never drei `<Html>`**, which crashes on React 19.
@@ -470,11 +472,11 @@ PHASE 4: launch (Lane J)             ─> GATE 4
 
 ---
 
-## 5. Gate 1 decision packet (questions for Dhruv)
-1. verticalScale: 2, 4 or 6 (screenshots)?
-2. Layer gap: subtle, mock-like or dramatic (screenshots)?
-3. Water: a darker tone on L2, or keep the same plane color?
-4. Default framing OK (59th St → FiDi + Downtown Brooklyn)?
+## 5. Gate 1 decision packet (questions for Dhruv) — ANSWERED Nov 21, 2026
+1. verticalScale: 2, 4 or 6 (screenshots)? → **4**
+2. Layer gap: subtle, mock-like or dramatic (screenshots)? → **550**
+3. Water: a darker tone on L2, or keep the same plane color? → **as-is**
+4. Default framing OK (59th St → FiDi + Downtown Brooklyn)? → **approved**
 
 ## 6. Gate 2 decision packet
 1. Iconic models: recognizable? Which ones need another pass?

@@ -34,7 +34,7 @@ You're working on Dhruv Sharma's portfolio. **In your first session, follow docs
 ## Hard rules (summary of RULES.md)
 1. Never invent numbers or personal details. Unknown → `[PLACEHOLDER]`.
 2. No Texas A&M. No puns. Don't copy other people's signature lines.
-3. Color only means something: MTA route colors, section accents, amber entrances and teal slabs. Everything else is grayscale. No glow or bloom.
+3. Color only means something: MTA route colors, section accents, amber entrances and teal slabs, plus small, dim, pixel-sharp window and train lights. Everything else is grayscale. No glow, bloom or halos.
 4. Every section must also work as plain HTML without WebGL.
 5. Performance budget: fewer than 50 draw calls, 60fps on a MacBook Air, city.bin under about 3 MB gzipped.
 6. Builds never hit the network. Data is preprocessed by `npm run data` and committed.

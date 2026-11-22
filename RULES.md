@@ -21,8 +21,9 @@ Non-negotiables for anyone changing this repo: me, a collaborator, or an AI agen
    Projects = Brooklyn, Experience = Bronx, Travel = Queens, Interests = Staten
    Island, Say hi = last stop). Don't re-map them without updating HERO-NYC.md.
 8. **Color only means something.** It's only allowed for MTA route colors, section
-   accents (which are route colors), amber entrances and teal slabs. Everything else
-   is grayscale (DESIGN.md §2).
+   accents (which are route colors), amber entrances and teal slabs, plus small, dim,
+   pixel-sharp window and train lights (DESIGN.md §1). Everything else is grayscale
+   (DESIGN.md §2).
 9. **No glow, bloom or neon,** and no puns in headings or copy.
 10. Two typefaces: Helvetica Neue / Inter Tight and JetBrains Mono. Nothing else.
 11. **Every section must work without WebGL** as plain HTML below the hero.

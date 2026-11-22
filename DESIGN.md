@@ -12,6 +12,7 @@ The full spec for the hero city is [docs/HERO-NYC.md](docs/HERO-NYC.md). This fi
 1. **The city is the signature.** Nobody else has it. It's the hero and the navigation. Never cover it with heavy UI. Panels slide over one side only.
 2. **Color only means something.** The page is grayscale. Color appears only for MTA route colors, section accents (which are route colors too), amber station entrances, and teal on interactive slabs.
 3. **Diagram, not illustration.** The look comes from the groma.md architecture view: thin 1px lines, grids, dashed connectors and small mono labels. No gradients, glows, bloom or neon.
+   **Exception (Nov 21, 2026):** Window lights and moving train lights are allowed. They are small, dim, pixel-sharp points of light. Still no bloom, no glow halos, no lens effects. Keep the night-diagram look.
 4. **Numbers do the bragging.** Each role and project gets one large, true number. Never use an adjective where a metric works.
 5. **Plain words.** Headings are plain ("Projects", "Experience"). No puns.
 
@@ -31,6 +32,9 @@ The full spec for the hero city is [docs/HERO-NYC.md](docs/HERO-NYC.md). This fi
 | `--slab` | `#2E6E5E` | section slab top (hover `#3B8F79`) |
 | `--marker` | `#4FD1B5` | small landmark markers |
 | `--entrance` | `#E8A33D` | station entrances (dashed amber) |
+| `--window-warm` | `#E8C07A` at 55–75% | most lit windows (small, dim, pixel-sharp) |
+| `--window-cool` | `#BFD3E6` | ~20% of lit windows |
+| train light | route color mixed 40% toward white | moving train pulses on L1, kept dim |
 | `--ink` | `#EDEDED` | primary text |
 | `--ink-2` | `#7C828C` | secondary text, mono labels |
 
@@ -96,6 +100,7 @@ A day palette exists in the Metro3D mock (paper `#F4F1EA`, water `#B9D4EA`), but
 
 ## 7. Don'ts
 - No glow, bloom, lens flare or neon. The groma reference is flat and crisp.
+- Window lights and moving train lights are allowed. They are small, dim, pixel-sharp points of light. Still no bloom, no glow halos, no lens effects. Never pure white, nothing blinks fast.
 - No photos on the map itself.
 - No more than one yellow element in the hero.
 - Don't label every building. Labels go on landmarks and section slabs only.
