@@ -1,9 +1,10 @@
 "use client"
-import { usePathname, useRouter } from "next/navigation"
+import { usePathname } from "next/navigation"
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type RefObject } from "react"
 import type { CityApi, ProjectStation, SectionId } from "@dhruv/city"
 import { TRANSITION } from "@dhruv/city/constants"
 import { sectionForPath } from "@/lib/sections"
+import { openProject, openSection, travelToMap } from "@/lib/travel"
 import { CityHero } from "./CityHero"
 import { ZoneKeys } from "./ZoneKeys"
 
@@ -112,7 +113,6 @@ export interface CityStageProps {
 
 export function CityStage({ layerGap, verticalScale, projects }: CityStageProps) {
   const pathname = usePathname()
-  const router = useRouter()
   const mode = modeFor(pathname)
   const ref = useRef<HTMLDivElement>(null)
   const [zoneFocus, setZoneFocus] = useState<SectionId | null>(null)
@@ -128,10 +128,11 @@ export function CityStage({ layerGap, verticalScale, projects }: CityStageProps)
   const bandVisible = useBandVisible(mode === "section")
   const paused = mode === "off" || (mode === "home" && !onScreen) || (mode === "section" && !bandVisible)
 
-  // Station dive (S4 travelTo) replaces these two later; until then, a plain client navigation.
-  const onSectionOpen = useCallback((id: SectionId) => router.push(`/${id}`), [router])
-  const onProjectOpen = useCallback((slug: string) => router.push(`/projects/${slug}`), [router])
-  const toMap = useCallback(() => router.push("/"), [router])
+  // Zone and project-station clicks are subway trips (lane T4, lib/travel.ts travelTo); Esc on a
+  // page is the reverse trip (UNFOLD → UNDIVE). Each falls back to a plain client navigation.
+  const onSectionOpen = openSection
+  const onProjectOpen = openProject
+  const toMap = useCallback(() => { void travelToMap({ source: "esc" }) }, [])
   useEscapeToMap(mode === "section", toMap)
 
   useEffect(() => { if (mode !== "home") setZoneFocus(null) }, [mode])

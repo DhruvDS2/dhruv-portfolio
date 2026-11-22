@@ -9,8 +9,11 @@
 //     with a FOCUS_FALLBACK_MS safety net
 //   - the event always focuses the h1, so S2 can also fire it after a same-route replay
 // Focus uses preventScroll: the shell never moves the page on its own.
-import { useEffect, useRef } from "react"
+// Lane T4: it also tells the travel function (lib/travel.ts) that this route has rendered, before
+// paint, so a trip holding at FOLD start goes on and a page that mounts mid-FOLD is placed at once.
+import { useEffect, useLayoutEffect, useRef } from "react"
 import { usePathname } from "next/navigation"
+import { routeCommitted } from "@/lib/travel"
 import { FOCUS_FALLBACK_MS, FOLD_END_EVENT, PHASE_ATTR, STATION_H1_ID, focusStationHeading } from "./contract"
 
 // The first mount in this tab is a deep link only if the document was loaded at this path.
@@ -33,6 +36,8 @@ export function StationFocus() {
   const pathname = usePathname()
   // One decision per pathname, reused when StrictMode (dev) re-runs the effect.
   const decision = useRef<{ path: string; focus: boolean } | null>(null)
+
+  useLayoutEffect(() => { if (pathname) routeCommitted(pathname) }, [pathname])
 
   // The timeline's FOLD-end signal always focuses the h1.
   useEffect(() => {

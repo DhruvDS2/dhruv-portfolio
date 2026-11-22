@@ -5,7 +5,7 @@ import { LAYERS, VERTICAL } from "@dhruv/city/constants";
 import { SiteNav } from "@/components/Nav";
 import { CityStage } from "@/components/hero/CityStage";
 import { UI_COPY } from "@/content/site";
-import { PhoneNav } from "@/components/phone";
+import { TravelRoot } from "@/components/travel/TravelRoot";
 import { PosterFallback, WebGLGate, WEBGL_DETECT_SCRIPT } from "@/components/fallback";
 import { SITE_METADATA } from "@/lib/seo";
 import { projects } from "@/content/projects";
@@ -64,7 +64,9 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <div id="content" tabIndex={-1} className="sg-page">
           {children}
         </div>
-        <PhoneNav />
+        {/* The travel layer (lane T4): travelTo's station overlay, the ride HUD and the phone nav
+            (<PhoneNav> with its "Next stop" HUD slot; after {children} for its in-flow spacer). */}
+        <TravelRoot projects={PROJECT_STATIONS} />
       </body>
     </html>
   );

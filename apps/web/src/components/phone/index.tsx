@@ -9,14 +9,16 @@
 //              Drag down, tap the grabber or the dimmed map, or press Escape to collapse.
 //   pages      a "Back to map" pill (top left). The page shell adds swipe-down on its band with
 //              useSwipeBack, and the system back gesture is plain history.
-//   ride       TODO(lane S4): `nextStop` shows the single "Next stop" strip above the sheet. No ride
-//              exists yet (decisions.md #10), so nothing passes it and the strip stays hidden.
+//   ride       the `hud` slot (lane T4, t3-to-i #2): while a ride runs on a phone, <TravelRoot> passes
+//              T3's <RideHud variant="phone"> and it sits here as the single "Next stop" strip above
+//              the sheet. Chips and the back pill go through the travel function (lib/travel.ts).
 // Grayscale except the route bullets (DESIGN.md §1–2). No blur, glow or shadow.
 import Link from "next/link"
 import { usePathname } from "next/navigation"
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type PointerEvent, type MouseEvent } from "react"
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type PointerEvent, type MouseEvent, type ReactNode } from "react"
 import { RouteBullet } from "@dhruv/ui"
 import { SECTIONS, type SectionId } from "@/lib/sections"
+import { TravelLink } from "@/components/travel/TravelLink"
 import {
   NEXT_STOP_PX, SHEET_PX, announceDiveOrigin, useBackNavigation, useMapGestures, useTrackNavigation,
 } from "./navigation"
@@ -33,7 +35,6 @@ const LABELS = {
   open: "Show all stations",
   close: "Hide the station list",
   back: "Back to map",
-  nextStop: "Next stop",
 } as const
 
 const SAFE_BOTTOM = "env(safe-area-inset-bottom, 0px)"
@@ -57,12 +58,12 @@ function useReducedMotion(): boolean {
 }
 
 export interface PhoneNavProps {
-  /** TODO(ride, lane S4): the station the ride is heading to. While set, the ride HUD is this one
-   *  "Next stop" strip above the sheet. No ride exists yet (decisions.md #10). */
-  nextStop?: SectionId | null
+  /** The ride HUD while a ride runs (lane T4 passes <RideHud ref={…} path={…} variant="phone" />).
+   *  It sits in a fixed NEXT_STOP_PX strip right above the collapsed sheet. */
+  hud?: ReactNode
 }
 
-export function PhoneNav({ nextStop = null }: PhoneNavProps) {
+export function PhoneNav({ hud = null }: PhoneNavProps) {
   const pathname = usePathname() ?? "/"
   const onMap = pathname === "/"
   const active = activeSection(pathname)
@@ -131,8 +132,11 @@ export function PhoneNav({ nextStop = null }: PhoneNavProps) {
       <div aria-hidden="true" style={{ height: `calc(${SHEET_PX}px + ${SAFE_BOTTOM})` }} />
 
       {!onMap && (
+        // nav.toMap(): history back to the map when that's where we came from (popstate becomes the
+        // reverse trip), else travelToMap(). data-travel="off": the delegated link handler skips it.
         <Link
           href="/"
+          data-travel="off"
           onClick={(e) => { e.preventDefault(); nav.toMap() }}
           className="fixed left-3 top-[calc(env(safe-area-inset-top,0px)+12px)] z-50 inline-flex min-h-11 items-center gap-2 rounded-full border border-[var(--sg-chip-line)] bg-[var(--sg-bg)] pl-3.5 pr-4 text-[14px] font-medium leading-none text-[var(--sg-ink)] no-underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--sg-ink)]"
         >
@@ -141,7 +145,14 @@ export function PhoneNav({ nextStop = null }: PhoneNavProps) {
         </Link>
       )}
 
-      {nextStop && <NextStopStrip id={nextStop} />}
+      {hud && (
+        <div
+          className="pointer-events-none fixed inset-x-0 z-50"
+          style={{ bottom: `calc(${SHEET_PX}px + ${SAFE_BOTTOM})`, height: NEXT_STOP_PX }}
+        >
+          {hud}
+        </div>
+      )}
 
       {open && (
         <div
@@ -182,17 +193,18 @@ export function PhoneNav({ nextStop = null }: PhoneNavProps) {
             <ul className="m-0 grid list-none grid-cols-6 gap-0 px-1 pb-[2.5px] pt-1">
               {SECTIONS.map(s => (
                 <li key={s.id}>
-                  <Link
+                  <TravelLink
                     href={`/${s.id}`}
+                    source="chip"
                     aria-current={active === s.id ? "page" : undefined}
-                    onClick={(e) => announceDiveOrigin(s.id, e.currentTarget)}
+                    onClick={(e) => { announceDiveOrigin(s.id, e.currentTarget) }}
                     className="group flex h-[50px] min-w-11 flex-col items-center justify-center gap-[5px] rounded-[20px] text-[var(--sg-ink)] no-underline [--bullet-size:26px] aria-[current=page]:bg-[#101216] aria-[current=page]:ring-1 aria-[current=page]:ring-inset aria-[current=page]:ring-[var(--sg-chip-line)] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[var(--sg-ink)]"
                   >
                     <RouteBullet letter={s.bullet} color={s.accent} />
                     <span className="whitespace-nowrap text-[clamp(10.5px,2.95vw,11.5px)] font-medium leading-none tracking-[0.01em] decoration-2 underline-offset-[3px] group-aria-[current=page]:underline">
                       {s.label}
                     </span>
-                  </Link>
+                  </TravelLink>
                 </li>
               ))}
             </ul>
@@ -218,10 +230,11 @@ function StationList({ active }: { active: SectionId | null }) {
             className="transition-[opacity,translate] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] starting:translate-y-[14px] starting:opacity-0"
             style={{ transitionDelay: `${i * 35}ms` }}
           >
-            <Link
+            <TravelLink
               href={`/${s.id}`}
+              source="chip"
               aria-current={active === s.id ? "page" : undefined}
-              onClick={(e) => announceDiveOrigin(s.id, e.currentTarget)}
+              onClick={(e) => { announceDiveOrigin(s.id, e.currentTarget) }}
               className="group flex min-h-14 items-center gap-3.5 rounded-[20px] px-3 text-[var(--sg-ink)] no-underline [--bullet-size:28px] aria-[current=page]:bg-[#101216] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[var(--sg-ink)]"
             >
               <RouteBullet letter={s.bullet} color={s.accent} />
@@ -231,28 +244,10 @@ function StationList({ active }: { active: SectionId | null }) {
                 </span>
                 <span className="truncate font-mono text-[12px] leading-none text-[var(--sg-ink-2)]">{s.sub}</span>
               </span>
-            </Link>
+            </TravelLink>
           </li>
         ))}
       </ul>
-    </div>
-  )
-}
-
-/** The ride HUD on phones: one strip above the collapsed sheet. Static until the ride exists. */
-export function NextStopStrip({ id }: { id: SectionId }) {
-  const s = SECTIONS.find(x => x.id === id)
-  if (!s) return null
-  return (
-    <div
-      role="status"
-      className="fixed inset-x-0 z-50 flex items-center gap-3 border-t border-[var(--sg-chip-line)] bg-[var(--sg-bg)] px-4 text-[var(--sg-ink)]"
-      style={{ bottom: `calc(${SHEET_PX}px + ${SAFE_BOTTOM})`, height: NEXT_STOP_PX }}
-    >
-      <span className="font-mono text-[11px] uppercase leading-none tracking-[0.08em] text-[var(--sg-ink-2)]">{LABELS.nextStop}</span>
-      <RouteBullet letter={s.bullet} color={s.accent} size={22} />
-      <span className="text-[15px] font-bold leading-none">{s.label}</span>
-      <span className="ml-auto truncate font-mono text-[11px] leading-none text-[var(--sg-ink-2)]">{s.sub}</span>
     </div>
   )
 }
