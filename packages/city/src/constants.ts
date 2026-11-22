@@ -135,7 +135,7 @@ export const TRANSITION = {
 export const RIDE = {
   descend: 0.5, rideMin: 1.2, rideMax: 2.4, transferPause: 0.15,
   l2Opacity: 0.25, otherLines: 0.4, ridePitch: -18, mobileScale: 0.7,
-  transferPenaltyStops: 2, // Dijkstra: a transfer costs about two stops (T1)
+  transferPenaltyStops: 3, // Dijkstra: a transfer costs three stops (T1; Dhruv raised it from 2 on Nov 22, decision 27)
   simplifyM: 3,            // polyline simplification tolerance, metres (T1)
   maxExtraDrawCalls: 2,    // T2's budget for the lead train light + dimming
 } as const
