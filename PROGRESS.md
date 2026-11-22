@@ -3,6 +3,7 @@
 Newest first. One line per meaningful change; link PRs once the repo is on GitHub.
 
 ## 2026-11-21 (GO WIDE, unattended 21:55–23:30): integration branch `next`
+- **Zones v2 Lane H (content):** typed page model in `content/pages.ts` (`aboutPage`, `projectsPage`, `caseStudy(slug)`, `experiencePage`, `interestsPage`, `lifePage`, `sayHiPage`, `footer`; types in `content/types.ts`), referencing site/projects/personal data. Every project has `date` (ArgusLabs 2026-11; the rest `[PLACEHOLDER]`) + `category`; case-study sections tagged `part`; `interests`/`life`/`hiking`/`aboutExtras`/`sayHi` entries added as `[PLACEHOLDER]`. docs/CONTENT.md rewritten per page with a ranked ❓ list.
 - **Phase −1 + Phase 0 (orchestrator):** table in `docs/gates/phase-minus-1-2105.md`; decisions in `docs/gates/decisions.md`. Contracts frozen on `next`: zones v2 (`SectionId` with `life`/`say-hi`, `ZONES`, `ZONE_STYLE`, `ZoneRings`, `ProjectStation`, City mount stubs `src/zones` + `src/projectLine`), station dive (`TransitionPhase`, `TRANSITION`, `ScreenRect`, `CityApi.getLabelRect/frameBand/setRenderRegion`), app stubs `components/section-body` + `components/globe`. Saved docs/TRANSITIONS-RUN.md, docs/PAGES-RUN.md, docs/GLOBE-RUN.md. Wired `@dhruv/globe` into the app; installed gsap (runtime) and polygon-clipping, @playwright/test, @lhci/cli (dev). `master` frozen at 0ae6e65 until Dhruv approves.
 
 ## 2026-11-21: City polish, v0.4 → v1 (parts 1–6, stops after part 6)
