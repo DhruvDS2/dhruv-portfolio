@@ -1,0 +1,81 @@
+travel.json: 30 paths, 72 legs, 796 points; 25746 bytes raw, 2761 bytes gzip
+feed 20261028-fall-2026-pick-with-long-term-supplements; service_id "Weekday" (calendar.txt Mon–Fri), first departure 10:00–14:59: 2050 trips, 60 patterns kept (≥ 5 trips), 8 dropped (12 trips: 5×1 D×2 F×2 F×1 L×2 4×1 4×1 7X×2)
+graph: 1467 ride edges, 150 walk transfers; transfer penalty 2 stops, simplify 3 m
+stations: about=127 (127:6 R16:4 725:0 902:0); interests=122 (122:10); life=627 (627:10); projects=635 (635:4 R20:4 L03:2); experience=230 (230:10); say-hi=142 (142:10)
+stop-to-shape offset on ride legs: median 0.0 m, max 0.0 m; worst on any used pattern 0.0 m (-)
+planar length of points vs lengthM (haversine): max 0.11 % (normalise by stationM/lengthM)
+shortest: about → projects 2131.6 m (N); longest: say-hi → life 10769.1 m (1 > 2 > Q > 6)
+interests → life: 1 > 2 > Q > 6, 3 transfer(s) at 72 St (123); Times Sq-42 St (127) walk Times Sq-42 St (R16); Lexington Av/63 St (B08) walk 59 St (629)
+life → interests: 6 > Q > 2 > 1, 3 transfer(s) at 59 St (629) walk Lexington Av/63 St (B08); Times Sq-42 St (R16) walk Times Sq-42 St (127); 72 St (123)
+
+pair                     routes             transfers stops  lengthM  board→alight  transfer at
+about → interests        2 > 1                      1     2   3317.4  127→122       72 St (123)
+about → life             Q > 6                      1     4   4277.3  R16→627       Lexington Av/63 St (B08) walk 59 St (629)
+about → projects         N                          0     2   2131.6  R16→R20       -
+about → experience       2                          0     6   6106.6  127→230       -
+about → say-hi           2 > 1                      1     6   6491.8  127→142       Chambers St (137)
+interests → about        1 > 2                      1     2   3317.4  122→127       72 St (123)
+interests → life         1 > 2 > Q > 6              3     6   7594.7  122→627       72 St (123); Times Sq-42 St (127) walk Times Sq-42 St (R16); Lexington Av/63 St (B08) walk 59 St (629)
+interests → projects     1 > 2 > N                  2     4   5449.0  122→R20       72 St (123); Times Sq-42 St (127) walk Times Sq-42 St (R16)
+interests → experience   1 > 2                      1     8   9424.0  122→230       72 St (123)
+interests → say-hi       1 > 2 > 1                  2     8   9809.2  122→142       72 St (123); Chambers St (137)
+life → about             6 > Q                      1     4   4277.3  627→R16       59 St (629) walk Lexington Av/63 St (B08)
+life → interests         6 > Q > 2 > 1              3     6   7594.7  627→122       59 St (629) walk Lexington Av/63 St (B08); Times Sq-42 St (R16) walk Times Sq-42 St (127); 72 St (123)
+life → projects          6 > 5                      1     4   5079.8  627→635       59 St (629)
+life → experience        6 > 5 > 2                  2     7   8749.2  627→230       59 St (629); Fulton St (418) walk Fulton St (229)
+life → say-hi            6 > Q > 2 > 1              3    10  10769.1  627→142       59 St (629) walk Lexington Av/63 St (B08); Times Sq-42 St (R16) walk Times Sq-42 St (127); Chambers St (137)
+projects → about         N                          0     2   2131.6  R20→R16       -
+projects → interests     N > 2 > 1                  2     4   5449.0  R20→122       Times Sq-42 St (R16) walk Times Sq-42 St (127); 72 St (123)
+projects → life          5 > 6                      1     4   5079.8  635→627       59 St (629)
+projects → experience    5 > 2                      1     3   3669.4  635→230       Fulton St (418) walk Fulton St (229)
+projects → say-hi        L > 2 > 1                  2     5   4858.0  L03→142       6 Av (L02) walk 14 St (132); Chambers St (137)
+experience → about       2                          0     6   6106.6  230→127       -
+experience → interests   2 > 1                      1     8   9424.0  230→122       72 St (123)
+experience → life        2 > 5 > 6                  2     7   8749.2  230→627       Fulton St (229) walk Fulton St (418); 59 St (629)
+experience → projects    2 > 5                      1     3   3669.4  230→635       Fulton St (229) walk Fulton St (418)
+experience → say-hi      2 > 1                      1     6   2893.2  230→142       Chambers St (137)
+say-hi → about           1 > 2                      1     6   6491.8  142→127       Chambers St (137)
+say-hi → interests       1 > 2 > 1                  2     8   9809.2  142→122       Chambers St (137); 72 St (123)
+say-hi → life            1 > 2 > Q > 6              3    10  10769.1  142→627       Chambers St (137); Times Sq-42 St (127) walk Times Sq-42 St (R16); Lexington Av/63 St (B08) walk 59 St (629)
+say-hi → projects        1 > 2 > L                  2     5   4858.0  142→L03       Chambers St (137); 14 St (132) walk 6 Av (L02)
+say-hi → experience      1 > 2                      1     6   2893.2  142→230       Chambers St (137)
+
+B→A vs A→B (each direction computed on its own directed graph):
+about ↔ interests        mirror  (2>1 | 1>2)
+about ↔ life             mirror  (Q>6 | 6>Q)
+about ↔ projects         mirror  (N | N)
+about ↔ experience       mirror  (2 | 2)
+about ↔ say-hi           mirror  (2>1 | 1>2)
+interests ↔ life         mirror  (1>2>Q>6 | 6>Q>2>1)
+interests ↔ projects     mirror  (1>2>N | N>2>1)
+interests ↔ experience   mirror  (1>2 | 2>1)
+interests ↔ say-hi       mirror  (1>2>1 | 1>2>1)
+life ↔ projects          mirror  (6>5 | 5>6)
+life ↔ experience        mirror  (6>5>2 | 2>5>6)
+life ↔ say-hi            mirror  (6>Q>2>1 | 1>2>Q>6)
+projects ↔ experience    mirror  (5>2 | 2>5)
+projects ↔ say-hi        mirror  (L>2>1 | 1>2>L)
+experience ↔ say-hi      mirror  (2>1 | 1>2)
+
+Transfer-penalty sensitivity (not used for travel.json):
+penalty 1: 0 of 30 change
+penalty 3: 6 of 30 change
+    about→interests: 1
+    interests→about: 1
+    interests→life: 1 > Q > 6
+    interests→projects: 1 > N
+    life→interests: 6 > Q > 1
+    projects→interests: N > 1
+penalty 4: 10 of 30 change
+    about→interests: 1
+    interests→about: 1
+    interests→life: 1 > Q > 6
+    interests→projects: 1 > N
+    life→interests: 6 > Q > 1
+    life→projects: 6
+    projects→interests: N > 1
+    projects→life: 6
+    projects→say-hi: L > 1
+    say-hi→projects: 1 > L
+
+checks: all passed (30 pairs non-empty; leg ends ≤ 30 m from their stops; stationM increasing, ends at lengthM; every transfer real; interests ↔ life crosses town)
