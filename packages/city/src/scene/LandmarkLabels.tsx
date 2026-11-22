@@ -215,6 +215,9 @@ export function LandmarkLabels({
       m.scale.setScalar(k / zoom)
       m.fillOpacity = L.opacity * s.label[i] * s.tier[i] * intro
     }
+    // Publish the placed boxes (CSS px, y up, padded) so project-line labels keep off them.
+    // One-way: landmarks win (handoff zc-to-i.md; projectLine reads cam.userData.landmarkLabelBoxes).
+    cam.userData.landmarkLabelBoxes = s.boxes
   })
 
   return (

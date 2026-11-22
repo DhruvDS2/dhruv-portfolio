@@ -237,7 +237,7 @@ export function City({
             {sections && <SectionSlabs sections={sections} onFocus={onFocus} />}
             {/* Zones v2 mount points (contract): Lane E owns ./zones, Lane C owns ./projectLine. */}
             {data.zones && <Zones url={data.zones} verticalScale={vs} reducedMotion={reducedMotion} onOpen={onSectionOpen} />}
-            {projects && projects.length > 0 && <ProjectLine projects={projects} reducedMotion={reducedMotion} onOpen={onProjectOpen} />}
+            {projects && projects.length > 0 && <ProjectLine projects={projects} reducedMotion={reducedMotion} onOpen={onProjectOpen} subway={subwayData} />}
             {cityData && <LandmarkLabels city={cityData} landmarks={data.landmarks} verticalScale={vs} reducedMotion={reducedMotion} />}
           </group>
           <ReadyProbe ready={settled} onReady={fireReady} />
