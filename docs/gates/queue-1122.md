@@ -40,3 +40,4 @@ Saved verbatim from Dhruv's message, so a crash can't lose it (the Nov 21 queue 
 - 17:16 P6 merged (Lighthouse mobile 92/92). Running: S1, T4, E. Free slot → resume P2 pages.
 - 17:22 T4 merged (travelTo). Running: S1, E, P2. Free slot → P3 a11y pass. E2E wiring = resume T4 after S1 merges.
 - 17:28 S1 merged. SUMMARY captures done on d26bb1e (docs/gates/summary-grid.png; Lighthouse mobile median / 97, /about 92; a11y/BP/SEO 100). Next: resume T4 for end-to-end wiring with S1's real dive.
+- 17:38 T4 E2E merged: nav/zone click → ride → dive → fold → page → back on S1's real dive; tests/travel.spec.ts 5/5. Free slot → resume P6 for the City.tsx build order (PERF-RUN item 3).
