@@ -343,16 +343,20 @@
      line above names the focused zone's place in mono. The focused chip is a solid light bar with
      dark text (details.so: The Creative Website Manual's nav highlight), 17:1, so the focus state
      never depends on colour. */
+  /* Phones: above the fixed bottom sheet (FRAMING.phoneSheetPx = 72 + the safe area), so a focused
+     key is never covered (WCAG 2.4.11; lane P3). */
   .sg-zonekeys {
-    position: absolute; left: 16px; right: 16px; bottom: 16px; z-index: 10;
-    display: flex; flex-direction: column; gap: 8px; margin: 0; pointer-events: auto;
+    position: absolute; left: 16px; right: 16px; z-index: 10;
+    bottom: calc(var(--sheet-px, 72px) + 16px + env(safe-area-inset-bottom, 0px));
+    display: flex; flex-direction: column; align-items: flex-start; gap: 8px; margin: 0; pointer-events: auto;
   }
   @media (min-width: 768px) { .sg-zonekeys { left: 80px; right: auto; bottom: 32px; } }
   .sg-zonekeys:not(:focus-within) {
     width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
   }
+  /* Solid backing: the hint sits over the live map, so its 5.2:1 must not depend on the scene. */
   .sg-zonekeys__hint {
-    margin: 0; color: var(--sg-ink-2);
+    margin: 0; padding: 4px 6px; background: var(--sg-bg); color: var(--sg-ink-2);
     font: 500 11px/1.2 var(--font-mono); letter-spacing: 0.08em; text-transform: uppercase;
   }
   .sg-zonekeys__list { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }

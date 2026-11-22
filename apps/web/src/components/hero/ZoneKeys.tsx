@@ -12,6 +12,7 @@ import { TravelLink } from "@/components/travel/TravelLink"
 // resets the map view (CameraRig's existing handler). Hidden until a key inside it has focus;
 // the focused zone is announced politely and handed to the map as `focus` (Lane E highlights it).
 // Positions are a strip for now; once CityApi.getLabelRect lands, the keys can sit on the slabs.
+// `data-zone-key` lets a keyboard trip back to the map return focus to the zone it left (lib/travel.ts).
 export function ZoneKeys({ onZoneFocus }: { onZoneFocus: (id: SectionId | null) => void }) {
   const [active, setActive] = useState<number | null>(null)
   const total = SECTIONS.length
@@ -35,6 +36,7 @@ export function ZoneKeys({ onZoneFocus }: { onZoneFocus: (id: SectionId | null) 
             <TravelLink
               href={s.href}
               source="keys"
+              data-zone-key={s.id}
               className="sg-zonekey"
               onFocus={() => { setActive(i); onZoneFocus(s.id) }}
             >
