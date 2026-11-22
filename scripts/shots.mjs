@@ -107,8 +107,13 @@ async function startStatic(dir) {
 }
 
 // Counts WebGL draw calls and triangles per animation frame, plus FPS.
+// Only contexts whose canvas is in the DOM count toward `calls` (the scene budget, RULES 5).
+// Detached/offscreen contexts (troika's SDF glyph generator renders label glyphs on a detached
+// 2048×128 canvas, one draw per glyph, once) go to `offCalls`: before Nov 22 they were summed in,
+// which produced the "53-draw-call spike" (21 scene + 32 glyphs in one frame), see
+// docs/gates/mobile-investigation-1122.md.
 const PERF_INIT = () => {
-  const st = { calls: 0, tris: 0, frames: [], t: [] }
+  const st = { calls: 0, tris: 0, offCalls: 0, frames: [], t: [] }
   window.__shotsPerf = st
   const wrap = (proto) => {
     if (!proto) return
@@ -116,7 +121,11 @@ const PERF_INIT = () => {
     const w = (name, fn) => {
       const orig = proto[name]
       if (!orig) return
-      proto[name] = function (...a) { st.calls++; st.tris += fn(a); return orig.apply(this, a) }
+      proto[name] = function (...a) {
+        const c = this.canvas
+        if (c && c.isConnected) { st.calls++; st.tris += fn(a) } else st.offCalls++
+        return orig.apply(this, a)
+      }
     }
     w("drawArrays", a => tri(a[0], a[2]))
     w("drawElements", a => tri(a[0], a[1]))
@@ -126,9 +135,9 @@ const PERF_INIT = () => {
   wrap(window.WebGL2RenderingContext && WebGL2RenderingContext.prototype)
   wrap(window.WebGLRenderingContext && WebGLRenderingContext.prototype)
   const loop = (now) => {
-    st.frames.push({ calls: st.calls, tris: st.tris }); st.t.push(now)
+    st.frames.push({ calls: st.calls, tris: st.tris, off: st.offCalls }); st.t.push(now)
     if (st.frames.length > 600) { st.frames.shift(); st.t.shift() }
-    st.calls = 0; st.tris = 0
+    st.calls = 0; st.tris = 0; st.offCalls = 0
     requestAnimationFrame(loop)
   }
   requestAnimationFrame(loop)
@@ -161,7 +170,12 @@ async function capture(browser, url, vp, times, prefix) {
     const wait = t0 + t * 1000 - Date.now()
     if (wait > 0) await page.waitForTimeout(wait)
     const file = path.join(OUT, `${prefix}-${vp.name}-t${t}s.png`)
-    await page.screenshot({ path: file })
+    // New-headless GPU capture occasionally fails with "Unable to capture screenshot" when a
+    // second context starts right after the first (seen Nov 22, 1 in 3 full runs); retry briefly.
+    for (let i = 0; ; i++) {
+      try { await page.screenshot({ path: file }); break }
+      catch (e) { if (i >= 3) throw e; log(`screenshot retry ${i + 1}: ${String(e.message).split("\n")[0]}`); await page.waitForTimeout(300) }
+    }
     files.push({ t, file })
   }
   // Perf: sample 2s of frames after the last capture.
@@ -182,6 +196,7 @@ async function capture(browser, url, vp, times, prefix) {
       trianglesMedian: Math.round(tris[Math.floor(tris.length / 2)] ?? 0),
       fps: Math.round(((s.frames.length - 1) / dur) * 10) / 10,
       renderedFrames: fr.length,
+      offscreenDrawCallsMax: Math.max(0, ...s.frames.map(f => f.off || 0)), // detached contexts (glyph generator), not the scene
       gpu: ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : null,
       cityPerf: window.__cityPerf ?? null, // filled by Lane A's ?perf overlay when present
     }
