@@ -6,13 +6,19 @@
 @source "../../../../packages/skyline/src";
 @source "../../../../packages/city/src";
 
+/* Two typefaces only (RULES 10): Helvetica Neue → Inter Tight, and JetBrains Mono.
+   --font-serif is removed from Tailwind's theme so no `font-serif` utility can bring in a third face. */
 @theme {
-  --font-sans: "Inter Tight", "Helvetica Neue", Arial, sans-serif;
-  --font-serif: "Cormorant Garamond", Georgia, serif;
+  --font-sans: "Helvetica Neue", Helvetica, "Inter Tight", sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, monospace;
+  --font-serif: initial;
 }
 
-html { scroll-behavior: smooth; }
+html { scroll-behavior: smooth; background-color: #050607; }
 body { margin: 0; }
 a { color: inherit; }
-::selection { background: var(--hl-yellow); color: var(--ink); }
+::selection { background: #EDEDED; color: #050607; } /* grayscale: color only means something */
+
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+}

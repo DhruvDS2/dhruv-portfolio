@@ -36,11 +36,13 @@
   --feature-bg: #121316;     /* dark feature card */
   --feature-ink: #edebe6;
 
-  --font-script: "Playwrite US Trad", "Caveat", cursive;
-  --font-serif: "Cormorant Garamond", Georgia, serif;
-  --font-sans: "Inter Tight", "Helvetica Neue", Arial, sans-serif;
+  /* Two typefaces only (RULES 10, DESIGN.md §3): Helvetica Neue → Inter Tight, and JetBrains Mono.
+     The v0.2 script/serif/hand tokens are kept for the legacy pages but now resolve to the sans. */
+  --font-sans: "Helvetica Neue", Helvetica, "Inter Tight", sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, monospace;
-  --font-hand: "Caveat", cursive;
+  --font-script: var(--font-sans);
+  --font-serif: var(--font-sans);
+  --font-hand: var(--font-sans);
 
   --radius-card: 10px;
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
@@ -219,3 +221,93 @@
 }
 
 :focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
+
+/* ==========================================================================
+   Signage (v1, dark): DESIGN.md §2 tokens + §4 signage elements.
+   Components in signage.tsx. Color only means something: the yellow is the
+   notice badge / About route color; everything else here is grayscale.
+   ========================================================================== */
+:root {
+  --sg-bg: #050607;
+  --sg-ink: #EDEDED;
+  --sg-ink-2: #7C828C;     /* 5.3:1 on --sg-bg */
+  --sg-rule: #EDEDED;
+  --sg-yellow: #FCCC0A;
+  --sg-notice-ink: #0B0B0B;
+  --sg-chip-line: #2A2E35;
+}
+
+/* In the components layer so Tailwind utilities (a later layer) can override per breakpoint. */
+@layer components {
+  /* Night page: the v1 body (replaces the v0.2 .ds-paper on <body>). */
+  .ds-night {
+    background-color: var(--sg-bg);
+    color: var(--sg-ink);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* Signage band: black bar, thin white rule ~10px below its top edge. */
+  .sg-band { background: var(--sg-bg); color: var(--sg-ink); padding-top: 10px; }
+  .sg-band__rule { border-top: 1.5px solid var(--sg-rule); }
+
+  /* Route bullet: filled circle, one bold letter (black on yellow, white elsewhere). */
+  .sg-bullet {
+    display: inline-flex; align-items: center; justify-content: center; flex: none;
+    width: var(--bullet-size, 28px); height: var(--bullet-size, 28px); border-radius: 50%;
+    background: var(--bullet); color: var(--bullet-ink);
+    font-family: var(--font-sans); font-weight: 700; line-height: 1;
+    font-size: calc(var(--bullet-size, 28px) * 0.5);
+  }
+
+  /* Nav route link (bullet + label). Hover grows the bullet (Lines.dc.html); the current
+     section's label gets a 2px rule underneath (details.so: Michael Aust, active underline). */
+  .sg-route {
+    display: inline-flex; align-items: center; gap: 9px;
+    color: var(--sg-ink); text-decoration: none;
+    font-size: 14px; font-weight: 500; letter-spacing: 0.01em; line-height: 1.2;
+  }
+  .sg-route .sg-bullet { transition: transform 0.15s var(--ease-out); }
+  .sg-route:hover .sg-bullet { transform: scale(1.12); }
+  .sg-route__label {
+    text-decoration-line: underline; text-decoration-color: transparent;
+    text-decoration-thickness: 2px; text-underline-offset: 6px;
+    transition: text-decoration-color 0.15s var(--ease-out);
+  }
+  .sg-route:hover .sg-route__label { text-decoration-color: var(--sg-ink-2); }
+  .sg-route[aria-current] .sg-route__label { text-decoration-color: var(--sg-ink); }
+
+  /* MTA service-notice badge. */
+  .sg-notice {
+    display: inline-flex; align-items: center; gap: 10px; margin: 0;
+    padding: 7px 12px 7px 9px;
+    background: var(--sg-yellow); color: var(--sg-notice-ink);
+    font-family: var(--font-sans); font-size: 12px; font-weight: 700;
+    letter-spacing: 0.08em; line-height: 1;
+  }
+  .sg-notice__icon { width: 14px; height: 12px; flex: none; color: var(--sg-notice-ink); }
+
+  /* Small mono chip button (e.g. RESET VIEW over the map). Flat: no blur, no shadow. */
+  .sg-chip {
+    padding: 8px 14px; border: 1px solid var(--sg-chip-line); border-radius: 6px;
+    background: var(--sg-bg); color: var(--sg-ink);
+    font: 500 12px/1 var(--font-mono); letter-spacing: 0.04em; cursor: pointer;
+  }
+  .sg-chip:hover { border-color: var(--sg-ink-2); }
+
+  /* Hero fade behind the copy column. Desktop: the left fade from CITY-BUILD.md F1.
+     Mobile (<768px = FRAMING.mobileBreakpointPx): a top fade over the copy band
+     (--copy-frac = FRAMING.mobileCopyFrac), so the city underneath stays clear. */
+  .sg-hero-fade {
+    position: absolute; inset: 0; pointer-events: none;
+    background: linear-gradient(to bottom,
+      var(--sg-bg) calc(var(--copy-frac, 0.45) * 100% - 4%),
+      transparent calc(var(--copy-frac, 0.45) * 100% + 6%));
+  }
+  @media (min-width: 768px) {
+    .sg-hero-fade {
+      right: auto; width: 40vw;
+      background: linear-gradient(to right, var(--sg-bg) 20%, transparent);
+    }
+  }
+}

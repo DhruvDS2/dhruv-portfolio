@@ -50,12 +50,22 @@ function useGapOverride() {
   return gap
 }
 
-export function CityHero() {
+export interface CityHeroProps {
+  /** LAYERS.gapDefault from "@dhruv/city" (passed in by the server page). `?gap=N` overrides it for now;
+   *  Lane A adds a city-side override and the integrator reconciles the two. */
+  layerGap: number
+  /** VERTICAL.scaleDefault from "@dhruv/city". */
+  verticalScale: number
+}
+
+// The constants are imported by the (server) page and passed down as props, so this client island
+// never imports "@dhruv/city" by value; the scene (three.js) stays in the lazy chunk above.
+export function CityHero({ layerGap, verticalScale }: CityHeroProps) {
   const rm = useReducedMotion()
   const zoomed = useViewZoomed()
   const gap = useGapOverride()
   return (
-    <div style={{ width: "100vw", height: "100vh", position: "relative", overflow: "hidden" }}>
+    <div className="absolute inset-0 z-0 overflow-hidden">
       <City
         data={{
           city: "/data/city.bin",
@@ -64,18 +74,14 @@ export function CityHero() {
         }}
         sections={SECTIONS}
         reducedMotion={rm}
-        layerGap={gap}
+        layerGap={gap ?? layerGap}
+        verticalScale={verticalScale}
       />
       {zoomed && (
         <button
+          type="button"
+          className="sg-chip absolute bottom-6 right-6 z-10"
           onClick={() => window.dispatchEvent(new CustomEvent("city:reset-view"))}
-          style={{
-            position: "absolute", right: 24, bottom: 24, zIndex: 10,
-            padding: "8px 14px", border: "1px solid #2A2E35", borderRadius: 6,
-            background: "rgba(5,6,7,0.8)", color: "#EDEDED",
-            font: "500 12px/1 ui-monospace, 'JetBrains Mono', monospace", letterSpacing: "0.04em",
-            cursor: "pointer", backdropFilter: "blur(4px)",
-          }}
         >
           RESET VIEW
         </button>
