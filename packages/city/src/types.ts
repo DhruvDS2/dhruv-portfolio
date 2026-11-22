@@ -43,6 +43,27 @@ export interface LandmarkDef { id: string; name: string; lat: number; lon: numbe
 // Station dive (docs/TRANSITIONS-RUN.md). FROZEN contract.
 export type TransitionPhase = "ride" | "dive" | "fold" | "unfold" | "undive"
 export interface ScreenRect { x: number; y: number; width: number; height: number } // CSS px, viewport space
+/** Dive progress, 0..1 each, already eased by the master timeline (S2 handoff #1). */
+export interface DivePose { dive: number; band: number }
+
+// Subway ride (docs/RIDE-RUN.md). FROZEN contract (Phase 0, Nov 22, 2026).
+/** Where a trip can end: a section station, or a project station on the project line. */
+export type TravelTarget = SectionId | `project:${string}`
+/** One ride on one route between two stations (a transfer starts a new leg). */
+export interface TravelLeg {
+  routeId: string            // GTFS route_id (e.g. "1", "6", "R")
+  color: string              // "#RRGGBB", the route colour as drawn by SubwayLines
+  stationNames: string[]     // GTFS stop_name of every stop on the leg, boarding stop first
+  points: [number, number][] // the real GTFS track shape, scene [x, z] (shared projection), simplified ≈ 3 m
+}
+/** A precomputed trip between two section stations (public/data/travel.json). */
+export interface TravelPath { from: SectionId; to: SectionId; legs: TravelLeg[]; lengthM: number }
+/** A section's station: a real GTFS parent stop (stops.txt, location_type 1). */
+export interface RideStation { id: SectionId; stopId: string; name: string; x: number; z: number }
+/** public/data/travel.json (T1, scripts/travel.mjs): 6 stations + all 30 ordered pairs. */
+export interface TravelData { stations: RideStation[]; paths: TravelPath[] }
+/** Ride progress, 0..1 each, already eased by the master timeline. No tween of its own. */
+export interface RidePose { descend: number; ride: number }
 
 // Exposed by <City> via ref; used by the page and interaction lanes.
 export interface CityApi {
@@ -54,6 +75,16 @@ export interface CityApi {
   getLabelRect(id: SectionId): ScreenRect | null            // zone label slab on screen (Vector3.project)
   frameBand(id: SectionId, rect: ScreenRect): Promise<void>  // centre the station inside the page's header band
   setRenderRegion(rect: ScreenRect | null): void             // scissor to the band (30fps cap); null = full canvas
+  /** Called every frame by the master timeline: pose → camera transform, then invalidate(). S1 implements. */
+  setDivePose(id: SectionId, pose: Readonly<DivePose>): void
+  // Subway ride (docs/RIDE-RUN.md; T2 implements the camera half, T4 the wiring):
+  /** The trip from the current station to `to` (travel.json, extended along the project line for "project:<slug>"). */
+  getTravelPath(from: SectionId, to: TravelTarget): TravelPath | null
+  /** Called every frame by the master timeline: descend → ride along `path`, lead train light, line dimming. */
+  setRidePose(path: TravelPath, pose: Readonly<RidePose>): void
+  /** THE navigation entry point (nav, zone clicks, project stations, links, keyboard). T4 builds the one
+   *  master timeline here: [unfold if a page is open] → descend → ride → dive → fold. Retargets mid-ride. */
+  travelTo(target: TravelTarget, opts?: { instant?: boolean }): Promise<void>
 }
 
 // ── <City> props (§2.3, owned by Lane A, consumed by everyone) ─────────────

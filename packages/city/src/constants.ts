@@ -127,3 +127,27 @@ export const TRANSITION = {
   reducedMotionFade: 0.2,
   phoneRideScale: 0.7, phoneDiveRadiusPx: 20,
 } as const
+
+// ── Subway ride (docs/RIDE-RUN.md). FROZEN contract (Phase 0, Nov 22, 2026). Seconds / degrees. ──
+// Ride duration: linear in TravelPath.lengthM between the shortest and longest of the 30 pairs,
+// clamped to [rideMin, rideMax], × mobileScale under TRANSITION.phoneBreakpointPx; + transferPause per transfer.
+export const RIDE = {
+  descend: 0.5, rideMin: 1.2, rideMax: 2.4, transferPause: 0.15,
+  l2Opacity: 0.25, otherLines: 0.4, ridePitch: -18, mobileScale: 0.7,
+  transferPenaltyStops: 2, // Dijkstra: a transfer costs about two stops (T1)
+  simplifyM: 3,            // polyline simplification tolerance, metres (T1)
+  maxExtraDrawCalls: 2,    // T2's budget for the lead train light + dimming
+} as const
+
+// Section stations: real GTFS parent stops (MTA gtfs_subway.zip, stops.txt location_type 1),
+// checked against data-raw/gtfs on Nov 22, 2026. A complex lists every parent stop joined by
+// transfers.txt; T1 boards/alights at whichever of them its shortest path uses.
+export const RIDE_STATIONS = {
+  about:      { name: "Times Sq-42 St", stopIds: ["127", "R16", "725", "902"] }, // 1/2/3, N/Q/R/W, 7, S. Start position.
+  interests:  { name: "79 St",          stopIds: ["122"] },                      // 1 (Broadway–7 Av)
+  life:       { name: "77 St",          stopIds: ["627"] },                      // 6 (Lexington Av)
+  projects:   { name: "14 St-Union Sq", stopIds: ["635", "R20", "L03"] },        // 4/5/6, N/Q/R/W, L; then along the project line
+  experience: { name: "Wall St",        stopIds: ["230"] },                      // 2/3 (William St)
+  "say-hi":   { name: "South Ferry",    stopIds: ["142"] },                      // 1
+} as const
+
