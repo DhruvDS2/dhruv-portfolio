@@ -1,6 +1,6 @@
 {
   "task": "g-v2",
-  "when": "2026-11-22T22:20:24.704Z",
+  "when": "2026-11-22T22:31:27.980Z",
   "browser": "chromium new-headless (ANGLE/Metal GPU)",
   "url": "http://localhost:3100/dev/globe",
   "app": {
@@ -50,7 +50,7 @@
         "drawCallsMax": 6,
         "trianglesMedian": 1032,
         "fps": 60,
-        "renderedFrames": 120,
+        "renderedFrames": 119,
         "gpu": "ANGLE (Apple, ANGLE Metal Renderer: Apple M2, Unspecified Version)",
         "cityPerf": null
       },
@@ -71,7 +71,7 @@
         "drawCallsMax": 6,
         "trianglesMedian": 1032,
         "fps": 60,
-        "renderedFrames": 120,
+        "renderedFrames": 119,
         "gpu": "ANGLE (Apple, ANGLE Metal Renderer: Apple M2, Unspecified Version)",
         "cityPerf": null
       },
@@ -160,7 +160,7 @@
         "drawCallsMedian": 0,
         "drawCallsMax": 0,
         "trianglesMedian": 0,
-        "fps": 57.5,
+        "fps": 60,
         "renderedFrames": 0,
         "gpu": "ANGLE (Apple, ANGLE Metal Renderer: Apple M2, Unspecified Version)",
         "cityPerf": null

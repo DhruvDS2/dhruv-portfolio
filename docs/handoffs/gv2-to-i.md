@@ -85,8 +85,11 @@ Nothing here blocks G3/G4; they can start from this branch.
   Dub-style crop, India view + stop 4, reduced motion (USA), half-drawn line (`progress=4.5`).
   The India / reduced-motion / half-drawn variants report 0 draw calls while sampled: nothing
   animates there (no visible pulse), so on-demand rendering draws no frames. That's the point.
-- `docs/screens/g-v2-interact/`: scripted pointer check (hover lift before / on / 250 ms / 950 ms
-  after leaving; hover → `onStopHover`; click → `onStopClick`).
+- `docs/screens/g-v2-interact/`: scripted pointer check at the USA view. Hover lift, 120 × 120 px
+  around the cursor: 1,298 px change on hover (mean luma 11.06 → 11.52), still 1,086 px at 250 ms
+  after the cursor left (11.28), back to identical at 950 ms (the 600 ms ease). Hover over 06 →
+  `onStopHover(5)`; click → `onStopClick(5)` (the dev page's active stop became 06 Charlotte).
+- Per-frame `app-*.png` are git-ignored by the repo (`.gitignore` line 16); `grid.png` holds them.
 
 ## 7. Palette (decision 29, resolved)
 - The journey is About's accent in the GTFS palette, `#F6BC26` (was `#FCCC0A`), matching the About
