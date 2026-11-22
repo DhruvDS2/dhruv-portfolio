@@ -6,6 +6,7 @@ import type { CityData } from "../loaders"
 import { CAMERA, COLORS, INTRO, UNITS_PER_METRE, VERTICAL } from "../constants"
 import { buildingsFragmentShader, buildingsVertexShader } from "./shaders/buildings"
 import { createWindowUniforms, updateWindowUniforms } from "./shaders/windows"
+import { landmarkScene } from "./landmarks/sites"
 
 // CTY2 field order: cx, cz, w, d, angle, h, delay (+ optional extra fields later).
 const F_CX = 0, F_CZ = 1, F_W = 2, F_D = 3, F_ANGLE = 4, F_H = 5, F_DELAY = 6
@@ -17,7 +18,7 @@ function srgb(hex: string) {
 
 // Height at percentile p (0..1) of the stored heights. Computed from the data at
 // geometry build time, never hardcoded.
-function percentile(values: Float32Array, p: number) {
+export function percentile(values: Float32Array, p: number) {
   if (values.length === 0) return 1
   const sorted = values.slice().sort()
   return sorted[Math.min(sorted.length - 1, Math.floor(p * (sorted.length - 1)))]
@@ -34,7 +35,7 @@ function percentile(values: Float32Array, p: number) {
 //     oblique face is sideA, a lighter rim that separates a tower from the facades
 //     behind it. With the base yaw (-32°) nearly along Manhattan's avenues (~-28°),
 //     that oblique face is thin at the default view.
-function sideLight(data: Float32Array, count: number, stride: number) {
+export function sideLight(data: Float32Array, count: number, stride: number) {
   let c = 0, s = 0
   for (let i = 0; i < count; i++) {
     const o = i * stride
@@ -96,6 +97,8 @@ export function CityBuildings({
     // Outer-borough flag (normalized u8 → 0..1 in the shader). Always bound, so the shader
     // never reads a stale generic attribute value. Part 5 sets 255 for outer boroughs.
     geo.setAttribute("aOuter", new THREE.InstancedBufferAttribute(new Uint8Array(count), 1, true))
+    // Boxes replaced by a hand-built landmark model (B5, landmarks/sites.ts): 255 → collapsed.
+    geo.setAttribute("aHidden", new THREE.InstancedBufferAttribute(landmarkScene(city).hidden, 1, true))
     return {
       geometry: geo,
       p90: Math.max(percentile(height, 0.9), 1e-3),
