@@ -6,6 +6,8 @@ import { SiteNav } from "@/components/Nav";
 import { CityStage } from "@/components/hero/CityStage";
 import { UI_COPY } from "@/content/site";
 import { PhoneNav } from "@/components/phone";
+import { PosterFallback, WebGLGate, WEBGL_DETECT_SCRIPT } from "@/components/fallback";
+import { SITE_METADATA } from "@/lib/seo";
 import { projects } from "@/content/projects";
 // Two typefaces only (RULES 10), self-hosted from npm (OFL-1.1): bundled by Next, so neither the
 // build nor the browser reaches a font CDN (docs/gates/mobile-investigation-1122.md §2).
@@ -17,12 +19,9 @@ import "@fontsource/jetbrains-mono/500.css";
 import "@fontsource/jetbrains-mono/700.css";
 import "./globals.css";
 
-export const metadata: Metadata = {
-  title: "Dhruv Sharma",
-  description: "Dhruv Sharma builds AI agents and researches how LLMs remember. CS @ UT Dallas.",
-  metadataBase: new URL("https://example.com"), // TODO: real domain (TASKS.md)
-  openGraph: { title: "Dhruv Sharma", description: "AI agents, evals, LLM memory. And New York.", type: "website" },
-};
+// Site-wide defaults, metadataBase (the one SITE_URL constant) and the OG image: lib/seo.ts.
+// Each page sets its own title, description and canonical.
+export const metadata: Metadata = SITE_METADATA;
 
 export const viewport: Viewport = {
   themeColor: "#050607",
@@ -48,11 +47,20 @@ const PROJECT_STATIONS: ProjectStation[] = projects.map((p) => ({
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     // data-scroll-behavior: Next turns smooth scrolling off during route changes (s3-to-i #1).
-    <html lang="en" data-theme="dark" data-scroll-behavior="smooth">
+    // suppressHydrationWarning: the no-WebGL probe below may add data-webgl="off" before React hydrates.
+    <html lang="en" data-theme="dark" data-scroll-behavior="smooth" suppressHydrationWarning>
+      <head>
+        {/* No-WebGL probe (RULES 11): sets <html data-webgl="off"> before the body parses. */}
+        <script dangerouslySetInnerHTML={{ __html: WEBGL_DETECT_SCRIPT }} />
+      </head>
       <body className="ds-night min-h-screen">
         <a href="#content" className="sg-skip">{UI_COPY.skipToContent}</a>
         <SiteNav />
-        <CityStage layerGap={LAYERS.gapDefault} verticalScale={VERTICAL.scaleDefault} projects={PROJECT_STATIONS} />
+        {/* Without WebGL the gate drops the map and the poster takes its box (components/fallback). */}
+        <WebGLGate>
+          <CityStage layerGap={LAYERS.gapDefault} verticalScale={VERTICAL.scaleDefault} projects={PROJECT_STATIONS} />
+        </WebGLGate>
+        <PosterFallback />
         <div id="content" tabIndex={-1} className="sg-page">
           {children}
         </div>

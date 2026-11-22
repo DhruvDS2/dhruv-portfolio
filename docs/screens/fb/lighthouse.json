@@ -1,0 +1,46 @@
+{
+  "server": "next start (production build of lane/fb-seo), localhost:3171",
+  "tool": "@lhci/cli 0.16.1 collect, 1 run, default mobile emulation",
+  "results": [
+    {
+      "url": "/",
+      "lighthouse": "13.6.0",
+      "formFactor": "mobile",
+      "fetchTime": "2026-11-22T22:34:08.457Z",
+      "scores": {
+        "performance": 64,
+        "accessibility": 100,
+        "bestPractices": 100,
+        "seo": 100
+      },
+      "metrics": {
+        "fcp": "0.9 s",
+        "lcp": "0.9 s",
+        "tbt": "10,160 ms",
+        "cls": "0"
+      },
+      "webglRan": true,
+      "posterRequested": false
+    },
+    {
+      "url": "/about",
+      "lighthouse": "13.6.0",
+      "formFactor": "mobile",
+      "fetchTime": "2026-11-22T22:34:28.665Z",
+      "scores": {
+        "performance": 66,
+        "accessibility": 100,
+        "bestPractices": 100,
+        "seo": 100
+      },
+      "metrics": {
+        "fcp": "0.9 s",
+        "lcp": "0.9 s",
+        "tbt": "8,250 ms",
+        "cls": "0"
+      },
+      "webglRan": true,
+      "posterRequested": false
+    }
+  ]
+}

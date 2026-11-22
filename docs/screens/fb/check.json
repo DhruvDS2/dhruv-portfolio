@@ -1,0 +1,166 @@
+{
+  "base": "http://localhost:3171",
+  "at": "2026-11-22T22:33:52.418Z",
+  "webglOff": [
+    {
+      "flag": "--disable-webgl",
+      "viewport": "desktop",
+      "ok": true,
+      "state": {
+        "attr": "off",
+        "canvases": 0,
+        "stage": false,
+        "posterDisplay": "block",
+        "posterImage": "url(\"http://localhost:3171/poster/desktop.webp\")",
+        "posterBox": {
+          "x": 0,
+          "y": 0,
+          "width": 1440,
+          "height": 900,
+          "top": 0,
+          "right": 1440,
+          "bottom": 900,
+          "left": 0
+        },
+        "h1": "DhruvSharma"
+      },
+      "section": {
+        "h1": "About,A",
+        "posterDisplay": "block",
+        "canvases": 0
+      },
+      "nav": "desktop nav: / → /about → /projects",
+      "posterDownloaded": [
+        "/poster/desktop.webp"
+      ],
+      "sceneDataRequests": [],
+      "errors": []
+    },
+    {
+      "flag": "--disable-webgl",
+      "viewport": "phone",
+      "ok": true,
+      "state": {
+        "attr": "off",
+        "canvases": 0,
+        "stage": false,
+        "posterDisplay": "block",
+        "posterImage": "url(\"http://localhost:3171/poster/phone.webp\")",
+        "posterBox": {
+          "x": 0,
+          "y": 0,
+          "width": 390,
+          "height": 844,
+          "top": 0,
+          "right": 390,
+          "bottom": 844,
+          "left": 0
+        },
+        "h1": "DhruvSharma"
+      },
+      "section": {
+        "h1": "About,A",
+        "posterDisplay": "block",
+        "canvases": 0
+      },
+      "nav": "phone sheet: row → /about, expanded list → /experience",
+      "posterDownloaded": [
+        "/poster/phone.webp"
+      ],
+      "sceneDataRequests": [],
+      "errors": []
+    },
+    {
+      "flag": "--disable-3d-apis",
+      "viewport": "desktop",
+      "ok": true,
+      "state": {
+        "attr": "off",
+        "canvases": 0,
+        "stage": false,
+        "posterDisplay": "block",
+        "posterImage": "url(\"http://localhost:3171/poster/desktop.webp\")",
+        "posterBox": {
+          "x": 0,
+          "y": 0,
+          "width": 1440,
+          "height": 900,
+          "top": 0,
+          "right": 1440,
+          "bottom": 900,
+          "left": 0
+        },
+        "h1": "DhruvSharma"
+      },
+      "section": {
+        "h1": "About,A",
+        "posterDisplay": "block",
+        "canvases": 0
+      },
+      "nav": "desktop nav: / → /about → /projects",
+      "posterDownloaded": [
+        "/poster/desktop.webp"
+      ],
+      "sceneDataRequests": [],
+      "errors": []
+    },
+    {
+      "flag": "--disable-3d-apis",
+      "viewport": "phone",
+      "ok": true,
+      "state": {
+        "attr": "off",
+        "canvases": 0,
+        "stage": false,
+        "posterDisplay": "block",
+        "posterImage": "url(\"http://localhost:3171/poster/phone.webp\")",
+        "posterBox": {
+          "x": 0,
+          "y": 0,
+          "width": 390,
+          "height": 844,
+          "top": 0,
+          "right": 390,
+          "bottom": 844,
+          "left": 0
+        },
+        "h1": "DhruvSharma"
+      },
+      "section": {
+        "h1": "About,A",
+        "posterDisplay": "block",
+        "canvases": 0
+      },
+      "nav": "phone sheet: row → /about, expanded list → /experience",
+      "posterDownloaded": [
+        "/poster/phone.webp"
+      ],
+      "sceneDataRequests": [],
+      "errors": []
+    }
+  ],
+  "webglOn": [
+    {
+      "viewport": "desktop",
+      "ok": true,
+      "state": {
+        "attr": null,
+        "canvases": 1,
+        "posterDisplay": "none"
+      },
+      "posterRequests": [],
+      "errors": []
+    },
+    {
+      "viewport": "phone",
+      "ok": true,
+      "state": {
+        "attr": null,
+        "canvases": 1,
+        "posterDisplay": "none"
+      },
+      "posterRequests": [],
+      "errors": []
+    }
+  ]
+}
