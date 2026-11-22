@@ -6,6 +6,7 @@ Newest first. One line per meaningful change; link PRs once the repo is on GitHu
 - **Orchestrator housekeeping (Lane I):** deleted agenttalk.md; CLAUDE.md now names docs/CITY-BUILD.md as the active brief; contracts in code (`packages/city/src/constants.ts`, `types.ts` §2 additions, exported from `@dhruv/city`); `LAYERS.gapDefault = 550` wired as `<City>`'s default; slabs + hero SECTIONS moved to the §2.6 anchors (Say hi = Flushing–Main St, GTFS stop 701); finished the I1 harness (`npm run shots -- --task <id>`, GPU headless Chromium, draw-call/FPS counter, grid vs preview.html + groma-reference); leva 0.10.1 added as a dev dependency for A2's `?tune` panel (dev-only, React 19 compatible). Baseline: 88 draw calls desktop / 106 mobile, 60 fps, city.bin 1.03 MB gzip.
 
 ## Lane D
+- **D1 clean heights:** city.bin field 5 is now roof height in metres (`HEIGHT_SCALE` dropped; same 40,149 records, every other field bit-identical). `height_roof` verified as a numeric string in feet: 74 zero dropped, 0 missing / negative / > 560 m. New `scripts/data/stats.mjs`: median 18.3 m, p90 46.3, p99 130.4, max 472.4. ESB roof 377.6 m, One WTC 429.3, 432 Park 425.5; 30 Rock, 30 HY and 270 Park mismatch because the §2.5 points sit in the street (handoffs to I/B/A). 1.12 MB raw / 1.03 MB gzip; 88 / 106 draw calls, unchanged. Typecheck passes; `next build` is blocked in the worktree by iCloud-evicted node_modules (handoff d-to-i).
 
 ## Lane A
 
