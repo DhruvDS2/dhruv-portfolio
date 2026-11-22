@@ -1,5 +1,6 @@
 import type { ReactNode } from "react"
-import { isPlaceholder, PLACEHOLDER, type Link, type Photo } from "./content"
+import { isPlaceholder, PLACEHOLDER } from "@/content/pages"
+import type { Link, Photo } from "@/content/types"
 
 // Shared building blocks for the section pages (Lane PA; Lane PB may reuse them). Server-only,
 // no hooks. Grayscale + hairlines (DESIGN.md §1–3); color appears only where a caller passes a

@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import { ExperienceBody } from "@/components/pages/experience/ExperienceBody";
-// TEMP (Lane H): switch to `import { experiencePage } from "@/content/pages"` when content/pages.ts lands.
-import { experiencePage } from "@/components/pages/experience/model";
+import { experiencePage } from "@/content/pages";
 
 export const metadata: Metadata = {
   title: `${experiencePage.head.title} — Dhruv Sharma`,

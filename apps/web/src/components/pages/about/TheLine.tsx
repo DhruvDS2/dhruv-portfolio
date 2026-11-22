@@ -1,5 +1,6 @@
 import { AboutGlobe } from "@/components/globe"
-import { pageLabels, type AboutPage, type Chapter } from "../shared/content"
+import { pageLabels } from "@/content/pages"
+import type { AboutPage, Chapter } from "@/content/types"
 import { INK2, LABEL, PhotoFrame, Txt } from "../shared/ui"
 
 // "The line": the About globe on top, then one chapter per lived-in city along a vertical

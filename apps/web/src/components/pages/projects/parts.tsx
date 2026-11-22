@@ -2,7 +2,8 @@ import type { ReactNode } from "react"
 import { RouteBullet } from "@dhruv/ui"
 import type { Link } from "@/content/types"
 import { DemoVideo } from "./DemoVideo"
-import { isPlaceholder, PLACEHOLDER, type CategoryMeta, type Photo, type Stat } from "./model"
+import { isPlaceholder, PLACEHOLDER } from "@/content/pages"
+import type { CategoryMeta, Photo, Stat } from "@/content/types"
 
 /*
  * Shared, server-only pieces for the PB pages (/projects, /projects/[slug], /experience,

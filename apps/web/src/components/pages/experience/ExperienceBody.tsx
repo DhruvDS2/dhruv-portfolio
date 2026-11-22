@@ -1,7 +1,7 @@
 import type { CSSProperties } from "react"
 import { SECTIONS } from "@/lib/sections"
 import { BigMetric, ContentLink, PageGrid, Ph, RowHeading } from "../projects/parts"
-import type { ExperiencePage, ExperienceStop } from "./model"
+import type { ExperiencePage, ExperienceStop } from "@/content/types"
 
 /**
  * /experience (Wall St): a vertical subway line, newest stop on top, in the Experience route

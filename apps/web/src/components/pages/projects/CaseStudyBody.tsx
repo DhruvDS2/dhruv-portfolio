@@ -1,6 +1,6 @@
 import Link from "next/link"
 import type { ReactNode } from "react"
-import type { CaseStudy, StopRef } from "./model"
+import type { CaseStudy, StopRef } from "@/content/types"
 import { BigMetric, ChipList, ContentLink, LineTag, MediaFrame, PageGrid, Ph } from "./parts"
 
 /**

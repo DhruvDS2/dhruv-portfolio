@@ -382,3 +382,22 @@ export const footer: Footer = {
   name: profile.name,
   backToMap: { label: "Back to the map", href: "/" },
 };
+
+/** Field and row labels used by the PA pages. Words from PAGES-RUN §C (moved from the PA shim, Nov 22). */
+export const pageLabels = {
+  about: {
+    workingOn: "Working on",
+    motto: "Motto",
+    updated: "Updated",
+    photo: "Photo",
+    when: "When",
+    where: "Where",
+    why: "Why it mattered",
+    nearTerm: "Near term",
+    longTerm: "Long term",
+    now: "now",
+    transfer: "Transfer",
+  },
+  life: { photo: "Photo" },
+  sayHi: { opensChat: "opens a new chat" },
+} as const

@@ -1,5 +1,6 @@
 import Link from "next/link"
-import { PLACEHOLDER_LINK, type FeaturedProject } from "./model"
+import { PLACEHOLDER_LINK } from "@/content/pages"
+import type { FeaturedProject } from "@/content/types"
 import { CARD_LINK } from "./RestGrid"
 import { BigMetric, ChipList, ContentLink, LineTag, MediaFrame } from "./parts"
 

@@ -1,6 +1,6 @@
 import type { Metadata } from "next"
 import { AboutBody } from "@/components/pages/about/AboutBody"
-import { aboutPage } from "@/components/pages/shared/content"
+import { aboutPage } from "@/content/pages"
 import { profile } from "@/content/site"
 
 // /about (Times Sq). Lane PA. The (sections) layout (Lane S3) adds the band, the station sign

@@ -1,9 +1,9 @@
 import type { CSSProperties } from "react"
 import { RouteBullet } from "@dhruv/ui"
 import { SECTIONS } from "@/lib/sections"
-import { isPlaceholder } from "../projects/model"
+import { isPlaceholder } from "@/content/pages"
 import { MediaFrame, PageGrid, Ph, RowHeading } from "../projects/parts"
-import type { InterestTile, InterestsPage, NycSpot } from "./model"
+import type { InterestTile, InterestsPage, NycSpot } from "@/content/types"
 
 /**
  * /interests (79 St): four tiles, then "My NYC line", a strip map of favorite spots drawn in

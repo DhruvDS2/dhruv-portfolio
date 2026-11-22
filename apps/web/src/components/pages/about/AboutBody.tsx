@@ -1,5 +1,6 @@
 import { Fragment } from "react"
-import { pageLabels, type AboutPage } from "../shared/content"
+import { pageLabels } from "@/content/pages"
+import type { AboutPage } from "@/content/types"
 import { FactList, INK2, LABEL, LinkList, PageBody, PhotoFrame, RULE, Row, Txt } from "../shared/ui"
 import { TheLine } from "./TheLine"
 

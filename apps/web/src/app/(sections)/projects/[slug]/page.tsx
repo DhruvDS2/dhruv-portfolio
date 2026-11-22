@@ -2,8 +2,7 @@ import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import { projects, getProject } from "@/content/projects";
 import { CaseStudyBody } from "@/components/pages/projects/CaseStudyBody";
-// TEMP (Lane H): switch to `import { caseStudy } from "@/content/pages"` when content/pages.ts lands.
-import { caseStudy } from "@/components/pages/projects/model";
+import { caseStudy } from "@/content/pages";
 
 // Moved from app/projects/[slug] (v0.2) into the (sections) shell; same URL, same static params
 // and metadata. Every project in content/projects.ts prerenders; unknown slugs 404.

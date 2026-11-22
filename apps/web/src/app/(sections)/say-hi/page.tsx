@@ -1,6 +1,6 @@
 import type { Metadata } from "next"
 import { SayHiBody } from "@/components/pages/say-hi/SayHiBody"
-import { sayHiPage } from "@/components/pages/shared/content"
+import { sayHiPage } from "@/content/pages"
 import { profile } from "@/content/site"
 
 // /say-hi (South Ferry, "End of the line"). Lane PA. Shell, sign (h1) and footer come from the

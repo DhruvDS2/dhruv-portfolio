@@ -1,7 +1,7 @@
 import Link from "next/link"
 import type { ProjectCategory } from "@/content/types"
 import { CategoryFilter, type FilterLine } from "./CategoryFilter"
-import type { CategoryMeta, RestProject } from "./model"
+import type { CategoryMeta, RestProject } from "@/content/types"
 import { ChipList, LineTag } from "./parts"
 
 // Each card hides itself when the filter (CategoryFilter's `data-filter`) names another line.

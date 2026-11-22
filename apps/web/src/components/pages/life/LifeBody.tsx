@@ -1,4 +1,5 @@
-import { pageLabels, type LifePage } from "../shared/content"
+import { pageLabels } from "@/content/pages"
+import type { LifePage } from "@/content/types"
 import { LABEL, PageBody, PhotoFrame, RULE, Row, Txt } from "../shared/ui"
 
 // /life (77 St): a cooking photo grid, then short "everything else" notes. Nothing here is

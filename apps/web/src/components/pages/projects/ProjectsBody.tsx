@@ -1,5 +1,5 @@
 import { FeaturedCard } from "./FeaturedCard"
-import type { ProjectsPage } from "./model"
+import type { ProjectsPage } from "@/content/types"
 import { PageGrid, RowHeading } from "./parts"
 import { RestGrid } from "./RestGrid"
 

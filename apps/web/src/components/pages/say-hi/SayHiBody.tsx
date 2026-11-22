@@ -1,4 +1,5 @@
-import { askAiHref, isPlaceholder, type SayHiPage } from "../shared/content"
+import { askAiHref, isPlaceholder } from "@/content/pages"
+import type { SayHiPage } from "@/content/types"
 import { displayHref, LABEL, PageBody, RULE, Row, Txt } from "../shared/ui"
 import { SITE_TOKEN, type AskAiLink } from "./askAi"
 import { AskAiLinks } from "./AskAiLinks"

@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import { InterestsBody } from "@/components/pages/interests/InterestsBody";
-// TEMP (Lane H): switch to `import { interestsPage } from "@/content/pages"` when content/pages.ts lands.
-import { interestsPage } from "@/components/pages/interests/model";
+import { interestsPage } from "@/content/pages";
 
 export const metadata: Metadata = {
   title: `${interestsPage.head.title} — Dhruv Sharma`,

@@ -14,7 +14,7 @@ import type { SectionId } from "@/lib/sections"
 import { SECTIONS } from "@/lib/sections"
 import { projects } from "@/content/projects"
 import { experience, shortVersion } from "@/content/site"
-import { aboutPage, isPlaceholder, lifePage, sayHiPage } from "@/components/pages/shared/content"
+import { aboutPage, isPlaceholder, lifePage, sayHiPage } from "@/content/pages"
 import { INK2, LABEL, LinkList, RULE, Txt } from "@/components/pages/shared/ui"
 
 export type SectionVariant = "page" | "home" | "panel"
