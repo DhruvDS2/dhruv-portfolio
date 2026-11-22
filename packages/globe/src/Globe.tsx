@@ -4,10 +4,11 @@
 //   · labels (1 troika BatchedText = outline pass + fill pass)
 //
 // The camera is orthographic and fixed on +z; the globe group turns (view lat/lon) and the
-// camera zoom sets the radius in CSS px. G3 (camera + interaction) drives it through the
-// imperative handle (setView/setFraming) or the `view`/`framing` props; G4 (UI) through
-// activeStop/drawProgress/onStopClick. Per-frame state lives in a plain store object, never in
-// React state. frameloop="demand": a frame is drawn only when something changes, or while
+// camera zoom sets the radius in CSS px. G3 (camera + interaction, controls.ts) runs inside the
+// scene's frame: drag/inertia, pinch + ctrl/⌘+wheel zoom, idle spin, flights and the intro, on
+// when the `controls` prop is set. The app (G4) drives it through the handle (flyToPreset,
+// focusStop) and activeStop/onStopClick. Per-frame state lives in a plain store object
+// (store.ts), never in React state. frameloop="demand": a frame is drawn only when something changes, or while
 // the pulse / cursor trail / a label fade runs AND the canvas is on screen and the tab visible.
 import { Canvas, useFrame, useThree } from "@react-three/fiber"
 import { Text } from "@react-three/drei"
@@ -16,7 +17,8 @@ import {
   type HTMLAttributes,
 } from "react"
 import * as THREE from "three"
-import { CURSOR, DEFAULT_VIEW, FRAME, GLOBE_COLORS, LABELS, ORDER, QUALITY, STOPS } from "./constants"
+import { CONTROLS, CURSOR, FRAME, GLOBE_COLORS, LABELS, ORDER, QUALITY, STOPS } from "./constants"
+import { GlobeControls } from "./controls"
 import { CursorTrail } from "./cursor"
 import { latticePositions, loadGlobeBin, type GlobeBin } from "./globebin"
 import {
@@ -29,53 +31,15 @@ import {
   setViewportUniforms,
 } from "./materials"
 import { orthoZoomFor } from "./sphere"
+import { createStore, type GlobeStore } from "./store"
 import { BatchedText, onSyncComplete, type TroikaText } from "./troika"
-import type { GlobeFraming, GlobeHandle, GlobeProps, GlobeStop, GlobeView } from "./types"
+import type { GlobeHandle, GlobeProps, GlobeStop } from "./types"
 
 const D2R = Math.PI / 180
 const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v))
 const smooth = (a: number, b: number, x: number) => {
   const t = clamp((x - a) / (b - a), 0, 1)
   return t * t * (3 - 2 * t)
-}
-
-/** Mutable state shared by the React shell, the scene and the handle (no re-renders). */
-interface GlobeStore {
-  view: Required<GlobeView>
-  framing: Required<GlobeFraming>
-  activeStop: number
-  drawProgress: number
-  reducedMotion: boolean
-  visible: boolean
-  onScreen: boolean
-  stopCount: number
-  sx: Float32Array      // stop centres, CSS px from the canvas top-left (written each frame)
-  sy: Float32Array
-  dotAlpha: Float32Array
-  hover: number
-  canvas: HTMLCanvasElement | null
-  invalidate: () => void
-  onStopClick?: (index: number) => void
-  onStopHover?: (index: number | null) => void
-}
-
-function createStore(): GlobeStore {
-  return {
-    view: { ...DEFAULT_VIEW },
-    framing: { radius: FRAME.radiusFrac, offsetY: 0 },
-    activeStop: -1,
-    drawProgress: 1e9,
-    reducedMotion: false,
-    visible: true,
-    onScreen: true,
-    stopCount: 0,
-    sx: new Float32Array(0),
-    sy: new Float32Array(0),
-    dotAlpha: new Float32Array(0),
-    hover: -1,
-    canvas: null,
-    invalidate: () => {},
-  }
 }
 
 function usePrefersReducedMotion(): boolean {
@@ -99,6 +63,7 @@ const _buf = new THREE.Vector2()
 
 interface SceneProps {
   store: GlobeStore
+  ctl: GlobeControls
   land: Float32Array | null
   pitchRad: number          // land point spacing, radians
   journey: Journey | null
@@ -107,7 +72,7 @@ interface SceneProps {
   accent: string
 }
 
-function GlobeScene({ store, land, pitchRad, journey, names, nowIndex, accent }: SceneProps) {
+function GlobeScene({ store, ctl, land, pitchRad, journey, names, nowIndex, accent }: SceneProps) {
   const camera = useThree((s) => s.camera)
   const gl = useThree((s) => s.gl)
   const invalidate = useThree((s) => s.invalidate)
@@ -134,6 +99,7 @@ function GlobeScene({ store, land, pitchRad, journey, names, nowIndex, accent }:
 
   useEffect(() => {
     if (journey) setLandStops(landMaterial, journey.units)
+    store.journey = journey
     store.stopCount = n
     store.sx = new Float32Array(n)
     store.sy = new Float32Array(n)
@@ -162,7 +128,7 @@ function GlobeScene({ store, land, pitchRad, journey, names, nowIndex, accent }:
   }), [n])
 
   // Cursor: trail for the land lift, hover + click on stops. Listeners on the canvas element;
-  // G3 adds drag on the same element (a click is a press that moved < 5 px).
+  // the controls (G3) add drag/zoom on the same element (a click is a press that moved < 5 px).
   const trail = useMemo(() => new CursorTrail(), [])
   useEffect(() => {
     const el = gl.domElement
@@ -190,7 +156,7 @@ function GlobeScene({ store, land, pitchRad, journey, names, nowIndex, accent }:
     const setHover = (i: number) => {
       if (i === store.hover) return
       store.hover = i
-      el.style.cursor = i >= 0 ? "pointer" : ""
+      if (!store.dragging) el.style.cursor = i >= 0 ? "pointer" : store.idleCursor
       store.onStopHover?.(i >= 0 ? i : null)
     }
     const onMove = (e: PointerEvent) => {
@@ -239,6 +205,7 @@ function GlobeScene({ store, land, pitchRad, journey, names, nowIndex, accent }:
       store.canvas = null
     }
   }, [gl, camera, store, trail, invalidate])
+  useEffect(() => ctl.attach(gl.domElement), [ctl, gl])
 
   useFrame((state, delta) => {
     const g = groupRef.current
@@ -247,6 +214,10 @@ function GlobeScene({ store, land, pitchRad, journey, names, nowIndex, accent }:
     const { width, height } = state.size
     const dpr = state.viewport.dpr
     const now = performance.now()
+    store.width = width
+    store.height = height
+    store.baseRadiusPx = orthoZoomFor(width, height, 1, store.framing.radius)
+    const moving = ctl.update(delta) // G3: flights, inertia, zoom easing, idle spin, intro
     const v = store.view
 
     // View: zoom = sphere radius in CSS px; the camera moves up to push the globe down (crop).
@@ -275,7 +246,7 @@ function GlobeScene({ store, land, pitchRad, journey, names, nowIndex, accent }:
     const progress = clamp(store.drawProgress, 0, legs)
     ru.uProgress!.value = progress >= legs ? 1e9 : progress
     const active = store.activeStop >= 0 && store.activeStop < n ? store.activeStop : Math.max(0, n - 1)
-    ru.uActive!.value = active
+    ru.uActive!.value = store.sweep >= 0 ? clamp(store.sweep, 0, Math.max(0, n - 1)) : active
 
     // Stops: screen positions, facing, draw progress → dot alpha.
     _toCam.set(0, 0, 1).applyQuaternion(cam.quaternion)
@@ -333,7 +304,7 @@ function GlobeScene({ store, land, pitchRad, journey, names, nowIndex, accent }:
     }
 
     const pulsing = nowIndex >= 0 && !store.reducedMotion && nowAlpha > 0
-    if (store.visible && (pulsing || lifting || fading)) invalidate()
+    if (store.visible && (pulsing || lifting || fading || moving)) invalidate()
   })
 
   return (
@@ -398,11 +369,14 @@ const stopsKey = (stops: readonly GlobeStop[]) => stops.map((s) => `${s.id}:${s.
 export function Globe({
   stops, data = "/data/globe.bin", fallback = "/data/landmask.json", view, framing, activeStop, drawProgress,
   onStopClick, onStopHover, quality = "auto", reducedMotion, accent = GLOBE_COLORS.accent,
-  className, style, ariaLabel, ref,
+  className, style, ariaLabel, controls, intro = false, onInteract, ref,
 }: GlobeProps) {
   const storeRef = useRef<GlobeStore | null>(null)
   if (!storeRef.current) storeRef.current = createStore()
   const store = storeRef.current
+  const ctlRef = useRef<GlobeControls | null>(null)
+  if (!ctlRef.current) ctlRef.current = new GlobeControls(store)
+  const ctl = ctlRef.current
   const containerRef = useRef<HTMLDivElement>(null)
   const prefersReduced = usePrefersReducedMotion()
 
@@ -456,14 +430,27 @@ export function Globe({
   const namesKey = stops.map((s) => s.name).join("\n")
   const names = useMemo(() => namesKey.split("\n"), [namesKey])
   const nowIndex = stops.findIndex((s) => s.now)
+  useLayoutEffect(() => {
+    const list = stopsRef.current
+    store.stopLat = Float32Array.from(list, (s) => s.lat)
+    store.stopLon = Float32Array.from(list, (s) => s.lon)
+    store.nowIndex = nowIndex
+  }, [store, key, nowIndex])
 
   // Props → store (then one frame).
   useLayoutEffect(() => {
     store.reducedMotion = reducedMotion ?? prefersReduced
     store.onStopClick = onStopClick ? (i) => { const s = stopsRef.current[i]; if (s) onStopClick(i, s) } : undefined
     store.onStopHover = onStopHover
+    ctl.onInteract = onInteract
     store.invalidate()
   })
+  // Controls (G3). The options object is compared by value so an inline literal is fine.
+  const controlsKey = JSON.stringify(controls ?? false)
+  useLayoutEffect(() => {
+    ctl.configure(JSON.parse(controlsKey) as GlobeProps["controls"])
+    store.invalidate()
+  }, [ctl, store, controlsKey])
   useLayoutEffect(() => {
     if (view) store.view = { lat: view.lat, lon: view.lon, zoom: view.zoom ?? 1 }
     store.invalidate()
@@ -473,14 +460,37 @@ export function Globe({
     store.invalidate()
   }, [store, framing?.radius, framing?.offsetY])
   // Separate on purpose: a new activeStop must not reset a drawProgress the handle is animating.
+  // A stop flight (focusStop) sweeps the lit line itself; a bare prop change cuts to it.
   useLayoutEffect(() => {
     store.activeStop = activeStop ?? (nowIndex >= 0 ? nowIndex : stops.length - 1)
+    if (!ctl.flying) store.sweep = store.activeStop
     store.invalidate()
-  }, [store, activeStop, nowIndex, stops.length])
+  }, [store, ctl, activeStop, nowIndex, stops.length])
   useLayoutEffect(() => {
     store.drawProgress = drawProgress ?? 1e9
     store.invalidate()
   }, [store, drawProgress])
+  // The intro is armed once (after drawProgress, which it overrides) and plays when ≥ 35% of the
+  // canvas is in view; under reduced motion it only sets the end state.
+  const controlsOn = !!controls
+  useLayoutEffect(() => {
+    if (intro && controlsOn) {
+      ctl.armIntro()
+      store.invalidate()
+    }
+  }, [ctl, store, intro, controlsOn])
+  useEffect(() => {
+    const el = containerRef.current
+    if (!el || !intro) return
+    const io = new IntersectionObserver((entries) => {
+      const e = entries[entries.length - 1]
+      if (!e) return
+      ctl.introVisible = e.intersectionRatio >= CONTROLS.introVisible
+      if (ctl.introVisible) store.invalidate()
+    }, { threshold: [0, CONTROLS.introVisible, 1] })
+    io.observe(el)
+    return () => io.disconnect()
+  }, [ctl, store, intro])
 
   // Pause off-screen (160 px early, like Cloudflare) and in hidden tabs.
   useEffect(() => {
@@ -534,7 +544,12 @@ export function Globe({
     },
     getCanvas: () => store.canvas,
     invalidate: () => store.invalidate(),
-  }), [store])
+    flyTo: (v, o) => ctl.flyTo(v, o?.duration),
+    flyToPreset: (name, o) => ctl.flyToPreset(name, o?.duration),
+    focusStop: (i, o) => ctl.focusStop(i, o?.duration, o?.zoom),
+    playIntro: () => ctl.playIntro(),
+    stopAutoRotate: () => ctl.stopAutoRotate(),
+  }), [store, ctl])
 
   const a11y: HTMLAttributes<HTMLDivElement> = ariaLabel
     ? { role: "img", "aria-label": ariaLabel }
@@ -557,7 +572,7 @@ export function Globe({
         onCreated={(s) => { store.invalidate = s.invalidate }}
         style={{ width: "100%", height: "100%" }}
       >
-        <GlobeScene store={store} land={land} pitchRad={pitchRad} journey={journey} names={names} nowIndex={nowIndex} accent={accent} />
+        <GlobeScene store={store} ctl={ctl} land={land} pitchRad={pitchRad} journey={journey} names={names} nowIndex={nowIndex} accent={accent} />
       </Canvas>
     </div>
   )
