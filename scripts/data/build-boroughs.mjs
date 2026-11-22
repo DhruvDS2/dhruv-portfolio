@@ -3,8 +3,13 @@
  * build-boroughs.mjs
  * Input:  data-raw/boroughs.geojson
  * Output: apps/web/public/data/boroughs.json
- * Dataset: NYC Open Data Borough Boundaries ID: 7t3b-ywvw
- *   Name field: BoroName  Code field: BoroCode
+ * Dataset: NYC Open Data Borough Boundaries ID: gthc-hcne (fetch.mjs; the old 7t3b-ywvw note
+ *   was stale). Fields as downloaded (checked 2026-11-22, lane SI): borocode ("1".."5", text),
+ *   boroname, shape_area, shape_leng; every geometry is a MultiPolygon. The lowercase names
+ *   weren't matched before, so boroughs.json had no `name` (BoroughOutline.name is required);
+ *   the old capitalised names stay as a fallback.
+ * All 5 boroughs are land, Staten Island included (4 polygons): every polygon's outer ring,
+ *   simplified at 50 m. City.tsx sizes the planes from these rings (lane SI).
  */
 import { readFile, writeFile, mkdir } from "fs/promises"
 import path from "path"
@@ -31,8 +36,8 @@ function simplify(pts, tol) {
 const raw = JSON.parse(await readFile(path.join(ROOT, "data-raw/boroughs.geojson"), "utf8"))
 const boroughs = []
 for (const f of raw.features) {
-  const id = f.properties.BoroCode || f.properties.borocode
-  const name = f.properties.BoroName || f.properties.boro_name
+  const id = f.properties.borocode || f.properties.BoroCode
+  const name = f.properties.boroname || f.properties.BoroName || f.properties.boro_name
   const rings = []
   const coords = f.geometry.type === "Polygon" ? [f.geometry.coordinates] : f.geometry.coordinates
   for (const poly of coords) {
