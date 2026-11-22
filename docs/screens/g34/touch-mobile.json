@@ -1,0 +1,13 @@
+{
+  "verticalSwipeOnGlobe": {
+    "scrollYBefore": 1919,
+    "scrollYAfter": 2160,
+    "pageScrolled": true
+  },
+  "sidewaysSwipeOnGlobe": {
+    "scrollYBefore": 1919,
+    "scrollYAfter": 1919,
+    "pageScrolled": false,
+    "globePixelsChanged": 83052
+  }
+}
