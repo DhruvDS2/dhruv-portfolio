@@ -1,52 +1,40 @@
-# p2 → i: finish the section pages (WIP, paused)
+# p2 → i: finish the section pages
 
-Status: PAUSED for S1/T4 (orchestrator, Nov 22). Audit done, no code changed yet. Branch `lane/p2-pages-finish` from `next` @3722fb3.
+Branch `lane/p2-pages-finish` (from `next` @3722fb3, `next` @bc53632 merged in after the pause). Small commits, never merged. `npm run check` passes.
 
-## Audit (PAGES-RUN §C vs content/* vs components/pages/**)
+**PROGRESS line:** `p2 (Nov 22): section pages finished per PAGES-RUN §C: /projects line filter works without JS (radios + CSS :has, no client island), case studies drop the duplicate name heading and show date/status with end-of-line links, /experience Industry/Research + Now tags, /say-hi no-JS copy fallback, page rows sit directly in the shell grid; [PLACEHOLDER] wherever content/ has nothing (docs/screens/p2-*/).`
 
-### /projects
-- Featured: 2 cards (faxtract, bugfix-harness are the only `featured` flags; max 4). Card has demo frame, huge metric, one-liner, route, stack, links. OK.
-- GAP: the "And the rest" filter (`CategoryFilter.tsx`) only works with JS: its buttons stay `disabled` until hydration. Plan: a server-only radio group (`<fieldset>` + visually hidden radios + labels styled as line bullets), with cards hidden by `group-has-[#line-x:checked]/f:hidden`. CSS only, no JS, keyboard-native; drop the client island.
+## What changed, per page
 
-### /projects/[slug] (8 slugs)
-- Order: sign → header (tagline, route, context) → hero video → problem → approach → results (metric cards) → stack → links → prev/next. Prev/next follow projects.ts order. OK.
-- GAP: the header repeats the project name as an `<h2>` (old TODO(S3)). The sign's h1 already shows it, so drop the h2.
-- GAP: `status`/`year` are shown, but `date` is not shown anywhere (it's [PLACEHOLDER] for 7 of 8 projects).
-- Placeholders OK: phonegym (stack, metric, status), arguslabs/treatment-studio/software-rasterizer (write-up "[Short write-up.]" under approach; problem/results [PLACEHOLDER]; metrics [PLACEHOLDER]).
+| Page | Added / fixed | Still [PLACEHOLDER] |
+|---|---|---|
+| all section pages | `PageGrid` / `PageBody` are now fragments, so each row is a direct child of `[data-shell="content"]`. This fixes the doubled phone gutter (16 → 32px) and lets the FOLD stagger see each row (it saw one block before). `Row` lost its bottom padding; the shell's row gap spaces the rows now. | n/a |
+| /projects | The "And the rest" filter is a server-only radio group (`<fieldset>`, visually hidden radios, labels styled as line bullets with the route-colour underline), filtered by `group-has-[#line-x:checked]/f:hidden`. It works with JS off, before hydration and after; arrow keys move between lines; the focus ring is on the label. The client island is gone. Status shows as Shipped / Building. Placeholder demo frames say "Demo video". | demos (2 featured), links on cards without a GitHub link; only 2 projects are flagged `featured` |
+| /projects/[slug] ×8 | The duplicate `<h2>` project name is removed (the sign's h1 already has it). The header shows Date (`monthYear(p.date)`: "Nov 2026" for ArgusLabs) and Status. The prev/next slot past either end reads "End of the line → All projects" (/projects). Prev/next follow projects.ts order. The demo `<video>` ships native `controls`, so it can be played with no JS. | date (7 of 8), hero video (8), PhoneGym/ArgusLabs/Treatment Studio/rasterizer write-ups + metrics, GitHub links (7) |
+| /experience | Each stop has an Industry / Research tag (`kind`) and "Now" on the current role. "GPA" moved to the labels. | Iyer metric, a link per role (4), a second hackathon, teaching |
+| /interests | Placeholder tile frames say "Photo". A NYC-line stop with a name and `coords` links to `/?cam=<lon>,<lat>,3` with a visible "On the map →" and a full page load (the map reads ?cam once, on mount). | all tiles, NYC line intro + 8 spots (no coords yet, so no links) |
+| /life | unchanged content (6 photo slots + 3 notes) | everything |
+| /say-hi | The copy-email button ships `hidden` and shows on hydration; `<noscript>` shows the address as one-click `select-all` text ("Select to copy"). Ask-AI links get a screen-reader note ("opens a new chat"). | what I'm looking for, site domain |
+| footer | Present on every page (name + "Back to the map"). | n/a |
 
-### /experience
-- Vertical line, newest on top (sort by start). Each stop: role, org, dates, big metric, line, link ([PLACEHOLDER] for all 4). Also: clubs (ACM), hackathons (HackUTD 2026 + a [PLACEHOLDER] row), teaching [PLACEHOLDER]. Education: UT Dallas, B.S. CS, May 2027, GPA 3.83. Mostly OK.
-- Check: the Iyer metric "[—]" renders as [PLACEHOLDER] (isPlaceholder matches the brackets).
+New labels only, no personal facts: `pageLabels.projects` {filter, units, demo, endOfLine, allProjects, status}, `.experience` {kind, now, gpa}, `.interests` {photo, onMap}, `.sayHi.copyFallback`; `CaseStudy.date` and `headings.date/status`; `monthYear()`. docs/CONTENT.md's ❓ list is updated.
 
-### /interests
-- 4 tiles + "My NYC line", 8 spots, all coords null → rendered without links. The `/?cam=lon,lat,zoom` link is wired (zoom 3). OK.
-- Unrendered content: `basketball.favoritePlayer.{team,number,position,scoutingReport}`, `basketball.me.{goToMove,playsLike}`, `shelf` books/films, `nycGuide` (legacy, superseded by interests.nycLine).
+## Verified
+- `npm run check` passes.
+- No-JS audit of the production HTML (`.next/server/app/*.html`, scripts stripped, noscript parsed) for /about, /projects, the 8 case studies, /experience, /interests, /life and /say-hi: exactly one h1, no skipped heading levels, no visible "undefined"/"null"/"NaN", no empty section, footer on every page.
+- The generated CSS has the `:has(#line-…:checked)` rules.
 
-### /life
-- 6 dashed photo placeholders + 3 notes, all [PLACEHOLDER]. OK.
+## Defaults chosen (GO WIDE)
+1. Filter = radios + CSS rather than `?line=` links: links would make /projects dynamic (searchParams) or need JS; `:target` links jump the scroll. The filter is not shareable by URL.
+2. Featured stays at the 2 flagged projects (no empty "featured" placeholder cards). The filter only lists lines that have projects in "the rest", so there is no Agents chip while both agents projects are featured.
+3. With no JS and no domain, the Ask-AI prompt says "at [PLACEHOLDER]". With JS the island swaps in the origin. No domain is invented.
+4. The project date renders "[PLACEHOLDER]" rather than falling back to the year, so the gap stays visible.
 
-### /say-hi
-- Looking for [PLACEHOLDER]; big link rows; Ask-AI links are plain `<a>` and work without JS (origin is swapped in after hydration). OK.
-- GAP: the copy-email button has no no-JS fallback (it's dead without JS). Plan: hide the button until hydration and add a `<noscript>` with the address as `select-all` text, plus a label in `pageLabels.sayHi`.
-- Unused label: `pageLabels.sayHi.opensChat`.
+## For other lanes
+- **S3 / T4 (page-shell, not mine):** `ShellFooter` hardcodes "Back to the map" and the "/" href; `footer.backToMap` in content/pages.ts has both (RULES 13).
+- **G34 (/about, AboutBody is theirs):** (a) `visited.others` (other places visited) and `visited.next` (next destination) are in the model but not rendered; both are CONTENT.md ❓ items, so add them as [PLACEHOLDER] rows under "Transfer stations". (b) `PageBody` is now a fragment, so /about's rows sit directly in the shell grid like the other pages: one gutter on phones, per-row stagger. Nothing for G34 to change unless the globe row wants its own spacing.
+- **Not rendered, all placeholder-only (no real fact lost):** `basketball.favoritePlayer.{team,number,position,scoutingReport}`, `basketball.me.{goToMove,playsLike}`, `shelf` books/films, legacy `nycGuide`, `lessons`, `thanks`, `uses`.
+- **Design research:** no new UI pattern was added (the filter keeps PB's look; only the mechanism changed), so no new details.so references; INSPIRATION.md is untouched.
 
-### Footer
-- ShellFooter (S3, not P2's to edit) renders name + "Back to the map". OK. Note: the label is hardcoded, not taken from `footer.backToMap.label` in content (RULES 13). For S3/I.
-
-### Structure (all pages)
-- The page bodies wrap themselves in `PageGrid`/`PageBody` (their own max-w-1100 + px-4), inside the shell's content grid, which already has px-4 + max-w. That doubles the gutters (32px on phones), and the FOLD stagger (`[data-shell="content"] > *`) sees one child instead of rows. Plan: return the rows as direct children (a fragment) and drop the inner padding.
-
-### /about (non-globe; AboutBody is lane G34's, so these are requests, not edits)
-- Not rendered: `visited.others` (other places visited) and `visited.next` (next destination). Both are CONTENT.md ❓ items, so add them as [PLACEHOLDER] rows under "Transfer stations".
-- AboutBody also wraps in `PageBody` (same double-gutter / one-row-stagger issue).
-- Resume link correctly left out (no public/resume.pdf).
-
-## Left to do
-1. Projects filter: no-JS radios.
-2. Case study: drop the duplicate h2; show the date (or [PLACEHOLDER]).
-3. Say-hi: no-JS copy fallback.
-4. Rows as direct children of the shell grid (projects, case study, experience, interests, life, say-hi).
-5. Copy labels into content/pages.ts; CONTENT.md ❓ list update.
-6. `npm run check`; curl every route from `next start` (no "undefined"/"null"/empty sections); shots at 1440×900 + 390×844 under the lock → docs/screens/p2-*/.
-
-PROGRESS line (draft): `p2: section pages finished per PAGES-RUN §C (no-JS projects filter, copy-email fallback, case-study cleanup), [PLACEHOLDER] where content is missing.`
+## Screenshots
+See docs/screens/p2-*/ (1440×900 and 390×844, t = 2 s, `next start` build).
