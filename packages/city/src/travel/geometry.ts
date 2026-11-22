@@ -18,7 +18,7 @@ import { PROJECT_LEG_ROUTE } from "./data"
 export const SAMPLE_M = 10
 export const SNAP_M = 60          // a sample farther than this from its route's ribbon keeps its raw GTFS point
 const STICKY_M = 8                // keep the previous fragment unless another one is this much closer (no zig-zag)
-export const HEADING_HALF_M = 350
+export const HEADING_HALF_M = 250
 /** The ribbon the project-line leg rides on: the line is cut from the R train's Broadway shape (projectLine/path.ts). */
 export const PROJECT_TRACK_ROUTE = "R"
 

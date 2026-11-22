@@ -134,7 +134,11 @@ export function RideDriver({ state, subway, travel, gap }: {
 }
 
 const LEAD_LENGTH = 1.3     // × an ambient train's length: reads as the lead without being brighter
+const LEAD_MIN_PX = 26      // … and never shorter than this on screen: at RIDE.ridePitch (−18°) the
+                            //   ortho view foreshortens the track ahead to sin 18° ≈ 0.31
+const LEAD_WIDTH = 1.35     // × the ribbon's colour core (ambient trains: 1)
 const LEAD_HEAD_ALPHA = 1   // ambient trains: HEAD_ALPHA (0.9)
+const _fwd = new THREE.Vector3()
 const LEAD_ORDER = RENDER_ORDER + 0.05 // just after the ambient trains, still under the L2 fill
 
 /** The lead train light. Mount inside the L1 group. */
@@ -168,16 +172,17 @@ export function LeadLight({ state }: { state: RideState }) {
     const zf = zoom / defaultZoom(camera)
     const w = ribbonWidth(zf, size.width, width)
     u.uViewport.value.set(size.width, size.height)
-    u.uHalf.value = 0.5 * w.core * w.scale
+    u.uHalf.value = 0.5 * w.core * w.scale * LEAD_WIDTH
     u.uSpacing.value = w.spacing
     u.uHeadAlpha.value = LEAD_HEAD_ALPHA * f.light.alpha
     u.uTailAlpha.value = (TAIL_ALPHA * LEAD_HEAD_ALPHA / HEAD_ALPHA) * f.light.alpha
-    const len = (TRAIN_LOOK.trainM * LEAD_LENGTH * w.scale) / zf
+    const along = Math.max(0.2, Math.abs(camera.getWorldDirection(_fwd).y)) // screen px per ground metre ahead = zoom × this
+    const len = Math.max((TRAIN_LOOK.trainM * LEAD_LENGTH * w.scale) / zf, LEAD_MIN_PX / (zoom * along))
     const tail = TRAIN_LOOK.tailLengths * len * f.light.speed
     const front = f.light.s + len / 2
     for (let k = 0; k < SAMPLES; k++) {
-      const along = k < 3 ? (len * k) / 2 : len + (tail * (k - 2)) / 4
-      sampleRide(g, front - along, sample)
+      const back = k < 3 ? (len * k) / 2 : len + (tail * (k - 2)) / 4
+      sampleRide(g, front - back, sample)
       const o = k * 2 * 4
       data[o] = sample.x; data[o + 1] = sample.z; data[o + 2] = sample.tx; data[o + 3] = sample.tz
       data[o + 4] = sample.lane; data[o + 5] = SAMPLE_U[k]
@@ -235,15 +240,13 @@ export function LayerRenderer({ state, l1, l2, between }: {
     b.visible = false
     if (m) m.visible = false
     gl.render(scene, camera)
-    // 2. Keep it: framebuffer → texture (RGB: the canvas has no alpha channel).
+    // 2. Keep it: framebuffer → texture. RGBA8, no colour space (raw sRGB bytes), nearest, no mips:
+    //    the same FramebufferTexture copy three's Lensflare makes from an alpha:false canvas.
     gl.getDrawingBufferSize(fade.size)
     const w = Math.max(1, Math.floor(fade.size.x)), h = Math.max(1, Math.floor(fade.size.y))
     if (!fade.tex || fade.tex.image.width !== w || fade.tex.image.height !== h) {
       fade.tex?.dispose()
       fade.tex = new THREE.FramebufferTexture(w, h)
-      fade.tex.format = THREE.RGBFormat
-      fade.tex.minFilter = fade.tex.magFilter = THREE.NearestFilter
-      fade.tex.generateMipmaps = false
       fade.material.uniforms.uL1.value = fade.tex
     }
     gl.copyFramebufferToTexture(fade.tex)

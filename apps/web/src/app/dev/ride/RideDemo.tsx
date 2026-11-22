@@ -142,7 +142,8 @@ export function RideDemo() {
   }
 
   return (
-    <div className="pointer-events-none fixed inset-x-0 bottom-0 z-10 p-4 font-mono text-[11px] leading-[1.5] text-[#EDEDED] max-md:bottom-[calc(var(--sheet-px,72px)+8px)]">
+    // Phones: at the top, under the back pill, so the lead light (62% down the frame) stays visible.
+    <div className="pointer-events-none fixed inset-x-0 bottom-0 z-10 p-4 font-mono text-[11px] leading-[1.5] text-[#EDEDED] max-md:bottom-auto max-md:top-[88px] max-md:p-2 max-md:text-[10px]">
       <div className="pointer-events-auto ml-auto max-w-[560px] rounded border border-[#2A2E35] bg-[rgba(5,6,7,0.88)] p-3">
         <div className="mb-2 flex flex-wrap items-center gap-2">
           <select
@@ -175,7 +176,7 @@ export function RideDemo() {
           }}
         />
         <pre ref={readoutRef} className="m-0 whitespace-pre-wrap text-[#EDEDED]" aria-live="off" />
-        <pre className="m-0 mt-1 whitespace-pre-wrap text-[#7C828C]">{ready ? info : "loading the map…"}</pre>
+        <pre className="m-0 mt-1 whitespace-pre-wrap text-[#7C828C] max-md:hidden">{ready ? info : "loading the map…"}</pre>
       </div>
     </div>
   )
