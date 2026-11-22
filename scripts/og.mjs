@@ -5,7 +5,7 @@
  *   node scripts/og.mjs [--url http://localhost:3000]
  *
  * Opens the dev-only route /dev/og (404 in production, so this needs `next dev`) at 1200×630,
- * waits for Inter Tight 700 and the poster still (public/poster/desktop@2x.webp, made by
+ * waits for Inter Tight 700 and the poster still (public/poster/desktop.webp, made by
  * scripts/poster.mjs — run that first), hides the site chrome, screenshots #og and writes
  * apps/web/public/og.png. lib/seo.ts points every page's og:image and twitter:image at it.
  *

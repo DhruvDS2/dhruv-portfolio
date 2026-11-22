@@ -19,8 +19,8 @@
      width, so anchoring the image at 66% keeps it there when "cover" crops the sides. */
   background-size: cover;
   background-position: 66% 50%;
+  /* 2880×1800 (a 2× still of the 1440×900 canvas): sharp on retina, downscaled on 1× screens. */
   background-image: url("/poster/desktop.webp");
-  background-image: image-set(url("/poster/desktop.webp") 1x, url("/poster/desktop@2x.webp") 2x);
 }
 
 /* Section routes: fixed behind the page, like the map; the band is the window onto it. */
@@ -30,7 +30,7 @@
 }
 
 /* Phones (TRANSITION.phoneBreakpointPx = Tailwind md): the city fits the bottom of the screen
-   under the copy, so the image is anchored to the bottom. Phones are 2× or more. */
+   under the copy, so the image is anchored to the bottom. 780×1688: phones are 2× or more. */
 @media (max-width: 767.98px) {
   :global(html[data-webgl="off"]) .poster,
   .noscript {

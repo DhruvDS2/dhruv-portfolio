@@ -6,11 +6,12 @@
  *       Opens "/" in Chromium with the GPU (ANGLE/Metal, like scripts/shots.mjs) and reduced
  *       motion (no intro, no drift: the frame is deterministic), waits until t ≈ --at seconds
  *       after navigation, hides everything but the map, and screenshots ONLY the canvas element:
- *         desktop 1440×900 @2×  →  apps/web/public/poster/desktop@2x.webp (2880×1800)
- *                                   apps/web/public/poster/desktop.webp    (1440×900, downscaled)
- *         phone    390×844 @2×  →  apps/web/public/poster/phone.webp      (780×1688)
- *       Each file is WebP, or PNG if that comes out smaller (the CSS names .webp; a PNG win is
- *       reported so the names can follow). Budget: ~250 KB for all of them together.
+ *         desktop 1440×900 @2×  →  apps/web/public/poster/desktop.webp  (2880×1800)
+ *         phone    390×844 @2×  →  apps/web/public/poster/phone.webp    (780×1688)
+ *       2× so lines and labels stay pixel-sharp on retina screens; 1× screens downscale. Both are
+ *       WebP at the highest quality ladder step whose total fits the budget (~250 KB), with the
+ *       phone one step sharper (it has fewer pixels). A PNG is used instead only if it is smaller
+ *       (it never is for this scene; the CSS names .webp, so a PNG win is reported, not shipped).
  *
  *   node scripts/poster.mjs --check [--url ...] [--out docs/screens/fb]
  *       1. WebGL OFF (Chromium --disable-webgl, then --disable-3d-apis), desktop and phone:
@@ -87,38 +88,51 @@ async function grabCanvas(browser, vp) {
   return png
 }
 
-// WebP (visually lossless for thin 1px lines at q≈88), or PNG when that is smaller.
-async function encode(input, file, resize) {
-  const img = () => (resize ? sharp(input).resize(resize.width, resize.height, { kernel: "lanczos3" }) : sharp(input))
-  const webp = await img().webp({ quality: 88, alphaQuality: 100, smartSubsample: true, effort: 6 }).toBuffer()
-  const png = await img().png({ compressionLevel: 9, adaptiveFiltering: true, palette: false }).toBuffer()
-  const usePng = png.length < webp.length
-  const out = usePng ? file.replace(/\.webp$/, ".png") : file
-  await writeFile(out, usePng ? png : webp)
-  const { width, height } = await sharp(usePng ? png : webp).metadata()
-  return { file: path.relative(ROOT, out), width, height, bytes: (usePng ? png : webp).length, webp: webp.length, png: png.length }
-}
+// Quality ladder: the first step whose two files fit BUDGET_KB together wins.
+const LADDER = [84, 80, 76, 72, 68, 64, 60, 56, 52, 48]
+const PHONE_BONUS = 8 // the phone file is a step or two sharper: it has a third of the pixels
+
+const webp = (png, q) => sharp(png).webp({ quality: Math.min(q, 90), smartSubsample: true, effort: 6 }).toBuffer()
 
 async function capture() {
   await mkdir(POSTER_DIR, { recursive: true })
   const browser = await launchGpu()
-  const out = []
+  let desk, phone
   try {
-    const desk = await grabCanvas(browser, VIEWPORTS[0])
-    out.push(await encode(desk, path.join(POSTER_DIR, "desktop@2x.webp")))
-    out.push(await encode(desk, path.join(POSTER_DIR, "desktop.webp"), { width: 1440, height: 900 }))
-    const phone = await grabCanvas(browser, VIEWPORTS[1])
-    out.push(await encode(phone, path.join(POSTER_DIR, "phone.webp")))
+    desk = await grabCanvas(browser, VIEWPORTS[0])
+    phone = await grabCanvas(browser, VIEWPORTS[1])
   } finally {
     await browser.close()
   }
-  const total = out.reduce((s, f) => s + f.bytes, 0)
-  for (const f of out) log(`${f.file}  ${f.width}×${f.height}  ${(f.bytes / 1024).toFixed(1)} KB  (webp ${(f.webp / 1024).toFixed(1)} / png ${(f.png / 1024).toFixed(1)})`)
+  let pick
+  for (const q of LADDER) {
+    const d = await webp(desk, q)
+    const p = await webp(phone, q + PHONE_BONUS)
+    pick = { q, d, p }
+    if (d.length + p.length <= BUDGET_KB * 1024) break
+  }
+  const files = [["desktop.webp", desk, pick.d, pick.q], ["phone.webp", phone, pick.p, Math.min(pick.q + PHONE_BONUS, 90)]]
+  let total = 0
+  for (const [name, raw, buf, q] of files) {
+    const png = await sharp(raw).png({ compressionLevel: 9, adaptiveFiltering: true }).toBuffer()
+    if (png.length < buf.length) log(`${name}: PNG would be smaller (${(png.length / 1024).toFixed(1)} KB): switch the CSS to .png`)
+    await writeFile(path.join(POSTER_DIR, name), buf)
+    const { width, height } = await sharp(buf).metadata()
+    total += buf.length
+    log(`apps/web/public/poster/${name}  ${width}×${height}  WebP q${q}  ${(buf.length / 1024).toFixed(1)} KB  (PNG ${(png.length / 1024).toFixed(1)} KB)`)
+  }
   log(`total ${(total / 1024).toFixed(1)} KB (budget ~${BUDGET_KB} KB)${total > BUDGET_KB * 1024 ? "  OVER BUDGET" : ""}`)
 }
 
 // ── check ──────────────────────────────────────────────────────────────────────────────────
 const isPoster = (u) => new URL(u).pathname.startsWith("/poster/")
+
+// next dev only: the dev-indicator portal sits over the phone sheet's first link. Errors still
+// reach the console listener below, so hiding it hides nothing the check relies on.
+const HIDE_DEV_PORTAL = () => {
+  const add = () => { const st = document.createElement("style"); st.textContent = "nextjs-portal{display:none!important}"; document.head.append(st) }
+  if (document.head) add(); else document.addEventListener("DOMContentLoaded", add)
+}
 
 function watch(page) {
   const w = { errors: [], posterRequests: [], posterOk: [], sceneRequests: [] }
@@ -145,6 +159,7 @@ async function noWebgl(flagName, shots) {
     for (const vp of VIEWPORTS) {
       const dsf = vp.name === "phone" ? 2 : 1
       const ctx = await browser.newContext({ viewport: { width: vp.width, height: vp.height }, deviceScaleFactor: dsf, hasTouch: vp.name === "phone", isMobile: vp.name === "phone" })
+      await ctx.addInitScript(HIDE_DEV_PORTAL)
       const page = await ctx.newPage()
       const w = watch(page)
       await page.goto(`${BASE}/`, { waitUntil: "commit", timeout: 180000 })
@@ -214,6 +229,7 @@ async function webglOn(shots) {
     for (const vp of VIEWPORTS) {
       const dsf = vp.name === "phone" ? 2 : 1
       const ctx = await browser.newContext({ viewport: { width: vp.width, height: vp.height }, deviceScaleFactor: dsf, hasTouch: vp.name === "phone", isMobile: vp.name === "phone" })
+      await ctx.addInitScript(HIDE_DEV_PORTAL)
       const page = await ctx.newPage()
       const w = watch(page)
       const t0 = Date.now()

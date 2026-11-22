@@ -23,8 +23,8 @@ const OG_SIZE = { width: 1200, height: 630 } as const
 const frame: CSSProperties = {
   position: "fixed", left: 0, top: 0, ...OG_SIZE, zIndex: 9999, overflow: "hidden",
   backgroundColor: "var(--sg-bg)",
-  // The 2× desktop still, cropped like the hero (island centre at 66% of the width).
-  backgroundImage: "url(/poster/desktop@2x.webp)",
+  // The desktop still (2880×1800), cropped like the hero (island centre at 66% of the width).
+  backgroundImage: "url(/poster/desktop.webp)",
   backgroundSize: "cover",
   backgroundPosition: "66% 50%",
   backgroundRepeat: "no-repeat",
