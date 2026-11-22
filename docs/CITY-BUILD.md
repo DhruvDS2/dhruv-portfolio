@@ -258,7 +258,7 @@ Lanes can run in parallel unless a "depends on" says otherwise.
 - drei `<Text>`, JetBrains Mono `.ttf` from `/fonts/`, 11–12px equivalent at the default zoom. Labels are offset up and to the right and kept upright by billboarding.
 - Tier 1 is visible at the core view; tier 2 when zoom > 1.6×.
 - Collision avoidance: hide lower-priority labels that overlap, using a screen-space check each frame with refs only.
-- The "Times Square" marker doubles as the "You are here" pulse (a red `#EE352E` ring, 2s loop, off under reduced motion).
+- The "Times Square" marker doubles as the "You are here" pulse (a red `#D82233` ring, 2s loop, off under reduced motion).
 
 **B5. Iconic models** (Phase 2; depends on B1)
 - Hide each matched box with an instance attribute `aHidden = 1` and replace it with a hand-built low-poly model, using the same three-tone shader:
