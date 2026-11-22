@@ -2,6 +2,9 @@
 
 Newest first. One line per meaningful change; link PRs once the repo is on GitHub.
 
+## 2026-11-21: City polish, v0.4 → v1 (parts 1–6, stops after part 6)
+- **Start:** tagged `v0.4-city`; Gate 1 decisions recorded (vs = 4, water as-is, framing approved); DESIGN.md allows small, dim, pixel-sharp window and train lights. Harness gained `?cam=lon,lat,zoom[,h]` close-ups and `--compare <prev>` before/after grids; reference capture `docs/screens/v1-p0/`.
+
 ## 2026-11-21: Phase 1 (orchestrator run, stops at Gate 1)
 - **Orchestrator housekeeping (Lane I):** deleted agenttalk.md; CLAUDE.md now names docs/CITY-BUILD.md as the active brief; contracts in code (`packages/city/src/constants.ts`, `types.ts` §2 additions, exported from `@dhruv/city`); `LAYERS.gapDefault = 550` wired as `<City>`'s default; slabs + hero SECTIONS moved to the §2.6 anchors (Say hi = Flushing–Main St, GTFS stop 701); finished the I1 harness (`npm run shots -- --task <id>`, GPU headless Chromium, draw-call/FPS counter, grid vs preview.html + groma-reference); leva 0.10.1 added as a dev dependency for A2's `?tune` panel (dev-only, React 19 compatible). Baseline: 88 draw calls desktop / 106 mobile, 60 fps, city.bin 1.03 MB gzip.
 
