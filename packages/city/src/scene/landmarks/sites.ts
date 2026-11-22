@@ -11,8 +11,10 @@
 // whose centre falls inside the model's ground plan. Buildings.tsx collapses them in its vertex
 // shader (aHidden), so they cost nothing on screen.
 //
-// Computed once per CityData (WeakMap), shared by CityBuildings and LandmarkModels.
-import type { CityData } from "../../loaders"
+// Computed once per CityData (WeakMap), shared by CityBuildings and LandmarkModels. Since part 6
+// (PERF-RUN item 2) the loader worker runs build() off the main thread and ships the result as
+// plain arrays (CityData.derived.landmarks); landmarkScene() only re-attaches the model specs.
+import type { CityData, LandmarkSceneData } from "../../loaders"
 import { LANDMARKS } from "../../data/landmarks"
 import { project } from "../../projection"
 import { ModelMesh, centroid, type P2 } from "./mesh"
@@ -50,6 +52,7 @@ export interface LandmarkScene {
 
 /** Street-grid rotation of the footprints (area-weighted axial mean mod 90°), in (−45°, 45°]. */
 function gridAngle(city: CityData) {
+  if (city.meta) return city.meta.gridAngleAll // CTY3: precomputed by build-city.mjs, same formula
   const { count, stride, data } = city
   let c = 0, s = 0
   for (let i = 0; i < count; i++) {
@@ -193,6 +196,16 @@ const cache = new WeakMap<CityData, LandmarkScene>()
 /** The placed landmark models and the instance mask for one city.bin (cached). */
 export function landmarkScene(city: CityData): LandmarkScene {
   let s = cache.get(city)
-  if (!s) { s = build(city); cache.set(city, s) }
+  if (!s) {
+    const d = city.derived?.landmarks
+    s = d ? { ...d, models: d.models.map(m => ({ ...m, spec: MODELS[m.id] })) } : build(city)
+    cache.set(city, s)
+  }
   return s
+}
+
+/** build() as plain, transferable data (the loader worker posts this). */
+export function landmarkSceneData(city: CityData): LandmarkSceneData {
+  const s = build(city)
+  return { ...s, models: s.models.map(({ spec: _spec, ...m }) => m) }
 }

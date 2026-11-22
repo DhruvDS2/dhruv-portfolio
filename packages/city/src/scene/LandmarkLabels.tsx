@@ -8,7 +8,8 @@
 //            BatchedText into ONE draw call, billboarded upright, a constant 11 CSS px
 //            (10 on phones), drawn on top of the buildings (depthTest off), kept off the
 //            hero copy (desktop: FRAMING.desktopCopyPx; phones: the copy's measured fade,
-//            labels/keepout.ts); glyphs preloaded while the data loads (labels/preload.ts)
+//            labels/keepout.ts); the text (troika's glyph pass and SDF warm-up) mounts when the
+//            main thread is first idle after the scene appears (labels/preload.ts, PERF-RUN item 4)
 //   tiers    tier 1 at the default view; tier 2 when camera.userData.zoomFactor > 1.6
 //   overlap  every frame, in screen space, refs only: labels are placed in priority order
 //            (config.ts) at the first free spot around their marker (up-right, up-left,
@@ -16,7 +17,7 @@
 //            visible marker everywhere fades out. Extra clearance to come back: no flicker
 //
 // Draw calls: 2 (markers + labels), whatever the number of labels.
-import { Suspense, useEffect, useMemo, useRef } from "react"
+import { Suspense, useEffect, useMemo, useRef, useState } from "react"
 import { useFrame } from "@react-three/fiber"
 import { Text } from "@react-three/drei"
 import * as THREE from "three"
@@ -30,10 +31,7 @@ import { anchorY, labelSpecs } from "./labels/anchors"
 import { createMarkerMesh, pulseAt, type MarkerInstance } from "./labels/markers"
 import { createKeepOutProbe } from "./labels/keepout"
 import { preloadLabelGlyphs } from "./labels/preload"
-
-// Start the label glyphs now: this module evaluates with the scene chunk, while city.bin and
-// the JSON files are still loading, so the SDF pass is done before the intro (part 6).
-preloadLabelGlyphs()
+import { whenIdle } from "./landmarks/state"
 
 // troika reads a member's colour as sRGB hex bytes, unpacks them as LINEAR values and the
 // material then encodes to sRGB, so pass the linear components to land the token on screen.
@@ -117,6 +115,10 @@ export function LandmarkLabels({
     s.boxes = []; s.marks = new Array(n).fill(null); s.px = new Float32Array(n * 2)
   }, [n])
   const keepOutProbe = useMemo(createKeepOutProbe, [])
+  // Labels fade in after the rise (INTRO), so the text can wait for the first idle moment: then
+  // troika builds every label glyph in one pass (preload.ts) and the Text members mount.
+  const [textOn, setTextOn] = useState(false)
+  useEffect(() => whenIdle(() => { preloadLabelGlyphs(); setTextOn(true) }, 1000), [])
 
   useFrame((state, delta) => {
     const group = groupRef.current
@@ -233,7 +235,7 @@ export function LandmarkLabels({
   return (
     <group ref={groupRef}>
       <primitive object={markers.mesh} />
-      <Suspense fallback={null}>
+      {textOn && <Suspense fallback={null}>
         <primitive object={batch}>
           {specs.map((sp, i) => (
             <Text
@@ -252,7 +254,7 @@ export function LandmarkLabels({
             </Text>
           ))}
         </primitive>
-      </Suspense>
+      </Suspense>}
     </group>
   )
 }

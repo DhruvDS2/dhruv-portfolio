@@ -4,8 +4,9 @@
 // preload the landmark and project-line labels (both JetBrains Mono, LABEL_STYLE.fontUrl, drei's
 // default sdfGlyphSize 64) asked for their glyphs when they mounted, after city.bin arrived, so
 // ~40 glyph draws landed in the middle of the intro. Preloading every printable ASCII glyph
-// once, as soon as the scene chunk evaluates (while the data files are still loading), puts
-// them in the shared atlas first; the labels then sync with no new glyphs.
+// once puts them in the shared atlas in one pass; the labels then sync with no new glyphs.
+// When: LandmarkLabels calls it at the first idle moment after the scene appears (PERF-RUN
+// item 4), well before the labels fade in after the rise.
 //
 // Printable ASCII covers every label today (landmark names in config.ts, project names in
 // content/projects.ts) and drei's own preload text, and JetBrains Mono has all of it, so troika

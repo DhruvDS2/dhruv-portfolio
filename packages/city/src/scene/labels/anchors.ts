@@ -5,7 +5,7 @@
 // data is taller than the brief's height. heightM 0 (Times Square, "marker only") = street level.
 import type { LandmarkDef } from "../../types"
 import type { CityData } from "../../loaders"
-import { CTY2_FIELD } from "../../loaders"
+import { CTY2_FIELD } from "../../workers/parse"
 import { project } from "../../projection"
 import { UNITS_PER_METRE } from "../../constants"
 import { LANDMARK_LABELS, YOU_ARE_HERE_ID } from "./config"
@@ -35,7 +35,7 @@ export function labelSpecs(landmarks: readonly LandmarkDef[], city: CityData | n
     const ground = !(lm.heightM > 0)
     return {
       id: lm.id, text, tier, x, z,
-      topM: ground ? 0 : Math.max(lm.heightM, city ? roofAt(city, x, z) : 0),
+      topM: ground ? 0 : Math.max(lm.heightM, city ? roofFor(city, lm, x, z) : 0),
       pulse: lm.id === YOU_ARE_HERE_ID,
     }
   })
@@ -46,9 +46,16 @@ export function anchorY(spec: LabelSpec, verticalScale: number) {
   return spec.topM * verticalScale * UNITS_PER_METRE
 }
 
+// The loader worker already computed the roof under each LANDMARKS entry (CityData.derived,
+// part 6): use it when this is the same landmark at the same point, else scan here.
+function roofFor(city: CityData, lm: LandmarkDef, x: number, z: number) {
+  const r = city.derived?.roofs[lm.id]
+  return r && r.lat === lm.lat && r.lon === lm.lon ? r.roofM : roofAt(city, x, z)
+}
+
 // Tallest record whose oriented box contains (x, z), in metres; 0 if none. Same box test as
 // stats.mjs (rotation.y = angle; world→local rotates by −angle).
-function roofAt(city: CityData, x: number, z: number) {
+export function roofAt(city: CityData, x: number, z: number) {
   const { count, stride, data } = city
   const F = CTY2_FIELD
   let best = 0

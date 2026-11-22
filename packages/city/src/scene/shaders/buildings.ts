@@ -2,10 +2,12 @@
 // lighting model: three tones per block (top, lit side, shaded side), all from
 // COLORS in constants.ts (passed in as uniforms; no color literals here).
 //
-// Geometry: a unit box with its base at local y = 0 (translated +0.5). The instance
-// matrix carries position, rotation.y and the footprint (w, 1, d); height is NOT in
-// the matrix. The vertex shader scales local y by aHeight × uVScale, so changing
-// verticalScale is a uniform write, never a matrix rebuild.
+// Geometry: a unit box with its base at local y = 0 (translated +0.5), instanced once per
+// city.bin record. Since part 6 (PERF-RUN item 1) there is no instance matrix: the record is
+// bound as is (aBox = cx, cz, w, d; aMeta = angle, hM, delay, borough) and this shader does the
+// placement three's Object3D did per building on the main thread: scale (w, ·, d), rotation.y =
+// angle, translate (cx, 0, cz). The same matrix maths, so every box lands where it did. Height is
+// local y × hM × uVScale, so changing verticalScale is a uniform write.
 //
 // Colors are passed as sRGB components and written straight to gl_FragColor (no
 // <colorspace_fragment>, no tone mapping), so the hex tokens land on screen as-is.
@@ -15,10 +17,10 @@
 import { WINDOW_COMMON_GLSL, WINDOW_LIGHTS_GLSL } from "./windows"
 
 export const buildingsVertexShader = /* glsl */ `
-  attribute float aDelay;   // 0-1 distance from Times Square (rise stagger)
-  attribute float aHeight;  // height as stored in city.bin field 5 (metres per the contract)
-  attribute float aOuter;   // 0 = Manhattan, 1 = outer borough (half window density; part 5 fills it)
-  attribute float aHidden;  // 1 = replaced by a landmark model (B5): collapsed, draws nothing
+  attribute vec4 aBox;      // city.bin fields 1–4: centre x, z (scene units), width, depth
+  attribute vec4 aMeta;     // fields 5–8: angle (rotation.y), height (m), delay 0–1 from Times Square, borough code
+  attribute float aHidden;  // 1 = replaced by a landmark model (B5): collapsed once the model is drawn
+  uniform float uHideReplaced; // 1 once the landmark models are on screen (they mount at idle, part 6)
   uniform float uRise;      // intro progress 0 → 1; holds at 1
   uniform float uVScale;    // verticalScale × UNITS_PER_METRE
   varying vec3 vWorldNormal;
@@ -34,13 +36,18 @@ export const buildingsVertexShader = /* glsl */ `
   ${WINDOW_COMMON_GLSL}
 
   void main() {
-    if (aHidden > 0.5) { gl_Position = vec4(0.0, 0.0, 2.0, 1.0); return; } // outside the clip volume, zero area
+    if (aHidden * uHideReplaced > 0.5) { gl_Position = vec4(0.0, 0.0, 2.0, 1.0); return; } // outside the clip volume, zero area
+    float aHeight = aMeta.y;
+    float aDelay = aMeta.z;
+    float aOuter = abs(aMeta.w - 1.0) > 0.5 ? 1.0 : 0.0; // borough ≠ 1 (Manhattan) = outer-borough scenery
+    // three's rotation.y = angle: local (x, z) → (x·c + z·s, −x·s + z·c).
+    float c = cos(aMeta.x), s = sin(aMeta.x);
+    mat3 rotY = mat3(c, 0.0, -s,  0.0, 1.0, 0.0,  s, 0.0, c); // columns
     vHeight = aHeight;
     vY = position.y;
-    // world-space normal including the per-instance rotation. The footprint scale
-    // (w, 1, d) is along the box's own axes, so normalize() restores the true
-    // face normal for every face.
-    vWorldNormal = normalize(mat3(modelMatrix) * mat3(instanceMatrix) * normal);
+    // World-space normal: the footprint scale (w, 1, d) is along the box's own axes, so the
+    // rotated face normal is already the true one.
+    vWorldNormal = normalize(mat3(modelMatrix) * rotY * normal);
 
     // Rise: staggered by distance from Times Square. At uRise = 1 every building's
     // progress is (1 - 0.6·delay) / 0.4 ≥ 1, so all are fully risen.
@@ -49,19 +56,21 @@ export const buildingsVertexShader = /* glsl */ `
 
     vec3 pos = position;
     pos.y *= aHeight * uVScale * eased;
+    // Instance transform: T(cx, 0, cz) · R_y(angle) · S(w, 1, d).
+    vec3 local = vec3(aBox.x, 0.0, aBox.y) + rotY * vec3(pos.x * aBox.z, pos.y, pos.z * aBox.w);
 
-    // Window inputs. Box faces with a local ±x normal span the depth (matrix column 2),
-    // the others the width (column 0). Lights come up as each building finishes rising.
-    vec4 base = modelMatrix * vec4(instanceMatrix[3].xyz, 1.0);
+    // Window inputs. Box faces with a local ±x normal span the depth, the others the width.
+    // Lights come up as each building finishes rising.
+    vec4 base = modelMatrix * vec4(aBox.x, 0.0, aBox.y, 1.0);
     vOrigin = base.xz;
     vStreetY = base.y;
     vSeed = windowSeed(vOrigin);
-    vFaceHalfW = 0.5 * length((abs(normal.x) > 0.5 ? instanceMatrix[2] : instanceMatrix[0]).xyz);
+    vFaceHalfW = 0.5 * (abs(normal.x) > 0.5 ? aBox.w : aBox.z);
     vWinP = windowDensity(aHeight, vOrigin, aOuter) * smoothstep(0.85, 1.0, eased);
-    vWorldPos = (modelMatrix * instanceMatrix * vec4(pos, 1.0)).xyz;
+    vWorldPos = (modelMatrix * vec4(local, 1.0)).xyz;
     vOuter = aOuter;
 
-    gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(pos, 1.0);
+    gl_Position = projectionMatrix * modelViewMatrix * vec4(local, 1.0);
   }
 `
 

@@ -1,19 +1,39 @@
 "use client"
 import { useEffect, useLayoutEffect, useMemo, useRef } from "react"
-import { useFrame } from "@react-three/fiber"
+import { useFrame, useThree } from "@react-three/fiber"
 import * as THREE from "three"
 import type { CityData } from "../loaders"
 import { CAMERA, COLORS, INTRO, UNITS_PER_METRE, VERTICAL } from "../constants"
 import { buildingsFragmentShader, buildingsVertexShader } from "./shaders/buildings"
 import { createWindowUniforms, updateWindowUniforms } from "./shaders/windows"
 import { landmarkScene } from "./landmarks/sites"
+import { sceneState } from "./landmarks/state"
 
-// CTY2 field order: cx, cz, w, d, angle, h, delay (+ optional extra fields later).
-const F_CX = 0, F_CZ = 1, F_W = 2, F_D = 3, F_ANGLE = 4, F_H = 5, F_DELAY = 6
+// city.bin field order: cx, cz, w, d, angle, h, delay, borough (the shader reads all eight).
+const F_W = 2, F_D = 3, F_ANGLE = 4, F_H = 5
 
 // A design token as a uniform holding its sRGB components (written to the screen as-is).
 function srgb(hex: string) {
   return new THREE.Color(hex).convertLinearToSRGB()
+}
+
+// Manhattan's p90 roof (metres): CTY3's META when present (build-city.mjs, the same nearest-rank
+// formula on the same Float32 values), else computed here. Shared with LandmarkModels.
+export function manhattanP90(city: CityData): number {
+  if (city.meta) return Math.max(city.meta.p90M, 1e-3)
+  const { count, data } = city
+  const stride = count > 0 ? data.length / count : 7
+  const outer = outerMask(city)
+  const h: number[] = []
+  for (let i = 0; i < count; i++) if (!outer[i]) h.push(data[i * stride + F_H])
+  return Math.max(percentile(Float32Array.from(h), 0.9), 1e-3)
+}
+
+/** sideLight() for a city: from CTY3's precomputed grid angle when present. Shared with LandmarkModels. */
+export function cityLight(city: CityData) {
+  if (city.meta) return lightFromGrid(city.meta.gridAngleManhattan)
+  const stride = city.count > 0 ? city.data.length / city.count : 7
+  return sideLight(city.data, city.count, stride, outerMask(city))
 }
 
 // Height at percentile p (0..1) of the stored heights. Computed from the data at
@@ -52,7 +72,11 @@ export function sideLight(data: Float32Array, count: number, stride: number, out
     c += area * Math.cos(4 * a)
     s += area * Math.sin(4 * a)
   }
-  const grid = Math.atan2(s, c) / 4
+  return lightFromGrid(Math.atan2(s, c) / 4)
+}
+
+/** Steps 2–3 of sideLight() for a known grid angle (radians). */
+export function lightFromGrid(grid: number) {
   const yaw = CAMERA.yawDeg * (Math.PI / 180)
   const toCamera = new THREE.Vector2(Math.sin(yaw), Math.cos(yaw))
   // rotation.y = t maps local +x to world (cos t, -sin t); k·90° covers all four sides.
@@ -67,7 +91,8 @@ export function sideLight(data: Float32Array, count: number, stride: number, out
   return side.clone().sub(normals[f]).normalize()
 }
 
-// One InstancedMesh for every building: a single draw call.
+// One instanced draw for every building: a single draw call (an InstancedBufferGeometry on a
+// plain Mesh; the per-instance transform is the vertex shader's, from the record itself).
 // Drawn height = stored height × verticalScale × UNITS_PER_METRE (contract §2.4: metres).
 // Note: the instance matrices carry no height (y scale 1), so a future raycast against
 // this mesh must scale by the same factor.
@@ -84,37 +109,34 @@ export function CityBuildings({
   reducedMotion?: boolean
   verticalScale?: number
 }) {
-  const meshRef = useRef<THREE.InstancedMesh>(null)
+  const meshRef = useRef<THREE.Mesh>(null)
   const riseStart = useRef<number | null>(null)
   const time = useRef(0) // window flicker clock; held at 0 under reduced motion
   const win = useMemo(() => createWindowUniforms(), [])
 
+  // No per-building JS (PERF-RUN item 1, part 6): city.bin's records ARE the instance buffer.
+  // Two interleaved vec4 attributes read them in place (aBox = cx, cz, w, d; aMeta = angle, hM,
+  // delay, borough) and the vertex shader places each box; the outer-borough flag comes from the
+  // borough code in the shader. p90 and the light come precomputed (CTY3 META). The only array
+  // built per building is the landmark mask, and the loader worker builds that (landmarks/sites.ts).
   const { geometry, p90, light } = useMemo(() => {
-    const { count, data } = city
-    const stride = count > 0 ? data.length / count : 7
-    const geo = new THREE.BoxGeometry(1, 1, 1)
-    geo.translate(0, 0.5, 0) // base at local y = 0, so scaling y grows the building upward
-    const height = new Float32Array(count)
-    const delay = new Float32Array(count)
-    for (let i = 0; i < count; i++) {
-      height[i] = data[i * stride + F_H]
-      delay[i] = data[i * stride + F_DELAY]
-    }
-    geo.setAttribute("aHeight", new THREE.InstancedBufferAttribute(height, 1))
-    geo.setAttribute("aDelay", new THREE.InstancedBufferAttribute(delay, 1))
-    // Outer-borough flag (normalized u8 → 0..1 in the shader). Always bound, so the shader
-    // never reads a stale generic attribute value. Part 5 sets 255 for outer boroughs.
-    // Filled from CTY2 field 8 (city.borough, v1 part 5): any code ≠ 1 (Manhattan) is outer.
-    const outer = outerMask(city)
-    geo.setAttribute("aOuter", new THREE.InstancedBufferAttribute(outer, 1, true))
+    const { count } = city
+    const stride = count > 0 ? city.data.length / count : 8
+    // Legacy 7-field files: pad to 8 with borough 1 (Manhattan), the meaning of a missing field.
+    const data = stride >= 8 ? city.data : padTo8(city.data, count, stride)
+    const box = new THREE.BoxGeometry(1, 1, 1)
+    box.translate(0, 0.5, 0) // base at local y = 0, so scaling y grows the building upward
+    const geo = new THREE.InstancedBufferGeometry()
+    geo.index = box.index
+    geo.setAttribute("position", box.getAttribute("position"))
+    geo.setAttribute("normal", box.getAttribute("normal"))
+    geo.instanceCount = count
+    const records = new THREE.InstancedInterleavedBuffer(data, Math.max(8, stride))
+    geo.setAttribute("aBox", new THREE.InterleavedBufferAttribute(records, 4, 0))
+    geo.setAttribute("aMeta", new THREE.InterleavedBufferAttribute(records, 4, 4))
     // Boxes replaced by a hand-built landmark model (B5, landmarks/sites.ts): 255 → collapsed.
     geo.setAttribute("aHidden", new THREE.InstancedBufferAttribute(landmarkScene(city).hidden, 1, true))
-    return {
-      geometry: geo,
-      // p90 and the light describe Manhattan only, so adding scenery doesn't shift its look.
-      p90: Math.max(percentile(city.borough ? height.filter((_, i) => !outer[i]) : height, 0.9), 1e-3),
-      light: sideLight(data, count, stride, outer),
-    }
+    return { geometry: geo, p90: manhattanP90(city), light: cityLight(city) }
   }, [city])
 
   // Created once; every later change is a uniform write (no mesh rebuild).
@@ -123,6 +145,7 @@ export function CityBuildings({
     fragmentShader: buildingsFragmentShader,
     uniforms: {
       uRise: { value: reducedMotion ? 1 : 0 },
+      uHideReplaced: { value: 0 }, // 1 once LandmarkModels is on screen (landmarks/state.ts)
       uVScale: { value: verticalScale * UNITS_PER_METRE },
       uP90: { value: p90 },
       uLightXZ: { value: light },
@@ -151,23 +174,22 @@ export function CityBuildings({
   useEffect(() => () => { geometry.dispose() }, [geometry])
   useEffect(() => () => { material.dispose() }, [material])
 
+  // Compile the program without blocking the main thread (KHR_parallel_shader_compile via
+  // compileAsync), and draw the mesh only once it is ready (PERF-RUN, part 6). Without this the
+  // first frame waited on the link synchronously (three's checkShaderErrors → getProgramInfoLog).
+  const { gl, camera, scene } = useThree()
+  const ready = useRef(false)
   useLayoutEffect(() => {
     const mesh = meshRef.current
     if (!mesh) return
-    const { count, data } = city
-    const stride = count > 0 ? data.length / count : 7
-    const dummy = new THREE.Object3D()
-    for (let i = 0; i < count; i++) {
-      const o = i * stride
-      dummy.position.set(data[o + F_CX], 0, data[o + F_CZ])
-      dummy.rotation.set(0, data[o + F_ANGLE], 0)
-      dummy.scale.set(data[o + F_W], 1, data[o + F_D])
-      dummy.updateMatrix()
-      mesh.setMatrixAt(i, dummy.matrix)
-    }
-    mesh.instanceMatrix.needsUpdate = true
-    mesh.count = count
-  }, [city, geometry])
+    let live = true
+    ready.current = false
+    mesh.visible = true // compile() only visits visible objects
+    const done = gl.compileAsync(mesh, camera, scene)
+    mesh.visible = false
+    done.catch(() => {}).then(() => { if (live) { mesh.visible = true; ready.current = true } })
+    return () => { live = false }
+  }, [gl, camera, scene, geometry, material])
 
   // Window uniforms right before the draw, so they match this frame's camera exactly
   // (the pixel snapping depends on it). Street level = the mesh's world y.
@@ -180,20 +202,26 @@ export function CityBuildings({
     return () => { mesh.onBeforeRender = () => {} }
   }, [win, city, geometry]) // new args → r3f rebuilds the mesh; re-attach
 
-  // Rise intro: 0 → 1 over INTRO.riseMs, once on mount, then holds at 1.
+  // Rise intro: 0 → 1 over INTRO.riseMs, from the first frame the mesh is drawn, then holds at 1.
   useFrame(({ clock }) => {
     time.current = reducedMotion ? 0 : clock.elapsedTime // static lights under reduced motion
+    const shared = sceneState(city)
+    material.uniforms.uHideReplaced.value = shared.modelsShown ? 1 : 0
     const u = material.uniforms.uRise
-    if (reducedMotion || u.value >= 1) return
-    if (riseStart.current === null) riseStart.current = clock.elapsedTime
+    if (reducedMotion || u.value >= 1 || !ready.current) return
+    if (riseStart.current === null) riseStart.current = shared.riseStart = clock.elapsedTime
     u.value = Math.min((clock.elapsedTime - riseStart.current) / (INTRO.riseMs / 1000), 1)
   })
 
-  return (
-    <instancedMesh
-      ref={meshRef}
-      args={[geometry, material, city.count]}
-      frustumCulled={false}
-    />
-  )
+  return <mesh ref={meshRef} geometry={geometry} material={material} frustumCulled={false} visible={false} />
+}
+
+// A 7-field (pre part 5) file as 8 fields, borough = 1.
+function padTo8(data: Float32Array, count: number, stride: number) {
+  const out = new Float32Array(count * 8)
+  for (let i = 0; i < count; i++) {
+    for (let f = 0; f < 7; f++) out[i * 8 + f] = data[i * stride + f]
+    out[i * 8 + 7] = 1
+  }
+  return out
 }

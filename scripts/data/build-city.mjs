@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * build-city.mjs — NYC buildings → CTY2 (one record per building)
+ * build-city.mjs — NYC buildings → CTY3 (one record per building + a precomputed META trailer)
  * Input:  data-raw/buildings.geojson        Manhattan (fetch.mjs, base_bbl like '1%')
  *         data-raw/buildings-outer.geojson  Bronx / Brooklyn / Queens / Staten Island scenery
  *                                           (fetch.mjs, v1 part 5 + lane SI)
@@ -26,12 +26,24 @@
  *     No filtering on feature_code is done here.
  *   - Re-run `node scripts/data/stats.mjs` to see the distribution and landmark matches.
  *
- * Format CTY2 — one oriented box per building:
- *   magic       4 bytes  "CTY2"
+ * Format CTY3 — one oriented box per building (PERF-RUN item 1, part 6; CTY2 + a trailer):
+ *   magic       4 bytes  "CTY3" ("CTY2" files have no trailer; readers accept both)
  *   count       uint32   number of buildings
  *   per_record  uint8    8 (Float32 fields; was 7 before v1 part 5 — readers use this stride)
  *   padding     3 bytes  0x00
  *   data        count × 8 × Float32 LE: [cx, cz, w, d, angle, hM, delay, borough]
+ *               The records ARE the GPU instance buffer: Buildings.tsx binds them as two
+ *               interleaved vec4 attributes (cx,cz,w,d | angle,hM,delay,borough) and places each
+ *               box in the vertex shader, so loading is an upload with no per-building JS.
+ *   trailer     "META" + uint32 byteLength + UTF-8 JSON (CityMeta in packages/city/src/loaders.ts):
+ *               the whole-city numbers the client used to compute at load, computed here from
+ *               the packed Float32 records with the client's exact formulas (bit-identical):
+ *                 p90M                Manhattan's 90th-percentile roof (nearest rank, Buildings.tsx)
+ *                 gridAngleManhattan  area-weighted axial mean of the angles mod 90°, Manhattan
+ *                                     only (Buildings.tsx sideLight)
+ *                 gridAngleAll        the same over every record (landmarks/sites.ts gridAngle)
+ *                 bounds              min/max of cx ± w/2, cz ± d/2 and the tallest hM (City.tsx
+ *                                     computeBounds)
  *   Record order: Manhattan first (fetch order: base_bbl, :id), then the outer boroughs in the
  *   same order (2 Bronx, 3 Brooklyn, 4 Queens, 5 Staten Island last).
  *
@@ -190,9 +202,10 @@ if (drop.missing + drop.nonNumeric > totalFeatures * 0.05) {
 // Second pass: normalize delay and pack.
 const FIELDS = 8
 const headerBytes = 12 // 4 magic + 4 count + 1 per_record + 3 pad
-const buf = Buffer.allocUnsafe(headerBytes + records.length * FIELDS * 4)
+const body = Buffer.allocUnsafe(headerBytes + records.length * FIELDS * 4)
+const buf = body
 let off = 0
-buf.write("CTY2", off); off += 4
+buf.write("CTY3", off); off += 4
 buf.writeUInt32LE(records.length, off); off += 4
 buf.writeUInt8(FIELDS, off); off += 1
 buf.writeUInt8(0, off); buf.writeUInt8(0, off + 1); buf.writeUInt8(0, off + 2); off += 3
@@ -208,15 +221,56 @@ for (const r of records) {
   buf.writeFloatLE(r.borough, off); off += 4
 }
 
+// META trailer: computed from the packed Float32 records (not the doubles above), with the same
+// formulas and summation order as the client, so a reader gets bit-identical numbers.
+const recs = new Float32Array(body.buffer.slice(body.byteOffset + headerBytes, body.byteOffset + body.length))
+const meta = cityMeta(recs, records.length, FIELDS)
+const metaJson = Buffer.from(JSON.stringify(meta), "utf8")
+const trailer = Buffer.alloc(8)
+trailer.write("META", 0)
+trailer.writeUInt32LE(metaJson.length, 4)
+const file = Buffer.concat([body, trailer, metaJson])
+
 const outDir = path.join(ROOT, "apps/web/public/data")
 await mkdir(outDir, { recursive: true })
-await writeFile(path.join(outDir, "city.bin"), buf)
+await writeFile(path.join(outDir, "city.bin"), file)
 
-const gz = gzipSync(buf)
-console.log(`city.bin (CTY2, ${FIELDS} fields, heights in metres): ${records.length} buildings from ${totalFeatures} features`)
+function cityMeta(data, count, stride) {
+  const F = { cx: 0, cz: 1, w: 2, d: 3, angle: 4, h: 5, borough: 7 }
+  const manhattanH = []
+  let cm = 0, sm = 0, ca = 0, sa = 0
+  let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity, maxH = 0
+  for (let i = 0; i < count; i++) {
+    const o = i * stride
+    const outerRec = data[o + F.borough] !== BOROUGH.manhattan
+    const area = data[o + F.w] * data[o + F.d], a = data[o + F.angle]
+    ca += area * Math.cos(4 * a); sa += area * Math.sin(4 * a)
+    if (!outerRec) { cm += area * Math.cos(4 * a); sm += area * Math.sin(4 * a); manhattanH.push(data[o + F.h]) }
+    const cx = data[o + F.cx], cz = data[o + F.cz], hw = data[o + F.w] * 0.5, hd = data[o + F.d] * 0.5, h = data[o + F.h]
+    if (cx - hw < minX) minX = cx - hw
+    if (cx + hw > maxX) maxX = cx + hw
+    if (cz - hd < minZ) minZ = cz - hd
+    if (cz + hd > maxZ) maxZ = cz + hd
+    if (h > maxH) maxH = h
+  }
+  const sorted = Float32Array.from(manhattanH).sort()
+  const p90 = sorted.length ? sorted[Math.min(sorted.length - 1, Math.floor(0.9 * (sorted.length - 1)))] : 1
+  return {
+    version: 3,
+    manhattanCount: manhattanH.length,
+    p90M: p90,
+    gridAngleManhattan: Math.atan2(sm, cm) / 4,
+    gridAngleAll: Math.atan2(sa, ca) / 4,
+    bounds: { minX, maxX, minZ, maxZ, maxHM: maxH },
+  }
+}
+
+const gz = gzipSync(file)
+console.log(`city.bin (CTY3, ${FIELDS} fields, heights in metres, META ${metaJson.length} B): ${records.length} buildings from ${totalFeatures} features`)
+console.log(`  meta: p90 ${meta.p90M.toFixed(2)} m (Manhattan ${meta.manhattanCount}), grid ${(meta.gridAngleManhattan * 180 / Math.PI).toFixed(2)}° / all ${(meta.gridAngleAll * 180 / Math.PI).toFixed(2)}°, tallest ${meta.bounds.maxHM.toFixed(1)} m`)
 console.log(`  dropped for height: ${dropped} (missing ${drop.missing}, non-numeric ${drop.nonNumeric}, zero ${drop.zero}, negative ${drop.negative}, > ${MAX_PLAUSIBLE_M} m ${drop.implausible})`)
 console.log(`  skipped: ${skippedShort} short (Manhattan < ${MIN_HEIGHT_OUTSIDE_M} m outside Midtown/FiDi; outer < ${FULL_DETAIL_MIN_HEIGHT_M} m in the full-detail boxes, < ${OUTER_MIN_HEIGHT_M} m elsewhere), ${skippedGeom} bad geometry, ${skippedBorough} wrong/malformed borough`)
 for (const [code, c] of Object.entries(perBorough)) {
   console.log(`  ${BOROUGH_NAME[code].padEnd(13)} ${String(c.kept).padStart(6)} kept` + (Number(code) === BOROUGH.manhattan ? "" : ` (${c.box} in a full-detail box)`) + `, ${c.short} short skipped`)
 }
-console.log(`  raw ${(buf.length / 1e6).toFixed(2)} MB, gzip ${(gz.length / 1e6).toFixed(2)} MB`)
+console.log(`  raw ${(file.length / 1e6).toFixed(2)} MB, gzip ${(gz.length / 1e6).toFixed(2)} MB`)
