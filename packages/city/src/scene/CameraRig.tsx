@@ -65,6 +65,7 @@ export function CameraRig({
   fitPoints,
   islandPoints,
   pivot,
+  startView = null,
 }: {
   reducedMotion: boolean
   pitchDeg?: number
@@ -72,6 +73,7 @@ export function CameraRig({
   fitPoints: Float32Array | null     // must be fully visible in the default view (core, both layers, towers)
   islandPoints: Float32Array | null  // zoom-out floor: the whole island
   pivot: [number, number, number]    // rotation centre for parallax (core centre, mid-gap)
+  startView?: { x: number; y: number; z: number; zoom: number } | null // ?cam= review close-up
 }) {
   const { camera, gl, size } = useThree()
   // `focus` is the world point drawn at the framing rect's centre (`anchor`, px from the
@@ -129,8 +131,14 @@ export function CameraRig({
     anchor.current = { x: (r.x0 + r.x1) / 2 - size.width / 2, y: (r.y0 + r.y1) / 2 - size.height / 2 }
     focus.current.copy(baseFocus.current)
     userZoom.current = 1
+    // Published for other scene parts (subway √zoom width, label tiers, trains).
+    camera.userData.fitZoom = zoom
+    if (startView) {
+      focus.current.set(startView.x, startView.y, startView.z)
+      userZoom.current = Math.min(ZOOM.maxOverCore, Math.max(minFactor.current, startView.zoom))
+    }
     emitState()
-  }, [camera, size, fitPoints, islandPoints, pivot, pitch, yaw]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [camera, size, fitPoints, islandPoints, pivot, pitch, yaw, startView]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // Zoom / pan / reset input on the canvas (A4; unchanged behaviour).
   useEffect(() => {
@@ -217,6 +225,7 @@ export function CameraRig({
     const ortho = camera as OrthographicCamera
     const z = Math.min(ZOOM.maxOverCore * fitZoom.current, Math.max(minFactor.current * fitZoom.current, effZoom()))
     if (Math.abs(ortho.zoom - z) > 1e-4) { ortho.zoom = z; ortho.updateProjectionMatrix() }
+    camera.userData.zoomFactor = z / fitZoom.current
     const p = parallax.current
     if (!reducedMotion) {
       p.yaw += (p.tYaw - p.yaw) * CAMERA.lerp

@@ -143,6 +143,11 @@ export function City({
   // Precedence: live ?tune panel > URL (?gap, ?vs) > props > defaults.
   const gap = tune?.layerGap ?? dev.gap ?? layerGap
   const vs = tune?.verticalScale ?? dev.vs ?? verticalScale
+  const startView = useMemo(() => {
+    if (!dev.cam) return null
+    const [x, z] = project(dev.cam.lon, dev.cam.lat)
+    return { x, y: gap + dev.cam.heightM * vs * UNITS_PER_METRE, z, zoom: dev.cam.zoom }
+  }, [dev.cam, gap, vs])
   const pitchDeg = tune?.pitchDeg ?? CAMERA.pitchDeg
   const yawDeg = tune?.yawDeg ?? CAMERA.yawDeg
   const look = {
@@ -200,6 +205,7 @@ export function City({
             fitPoints={fitPoints}
             islandPoints={islandPoints}
             pivot={pivot}
+            startView={startView}
           />
           {/* L1 — underground. Plane and outlines sit just below the ribbons (y −2/−1). */}
           <group position={[0, 0, 0]}>

@@ -24,6 +24,8 @@
  *   --params "a=1&b=2"   query string added to every app capture (e.g. "gap=550")
  *   --variants "a|b|c"   extra desktop captures at t=5s, one per query string
  *   --times 0.5,2,5      capture times in seconds
+ *   --compare <prevId>   also write compare.png: every frame present in both
+ *                        docs/screens/<prevId>/ and this run, side by side (before | after)
  *   --no-preview         skip preview.html
  *   --mobile-only / --desktop-only
  *
@@ -300,6 +302,26 @@ try {
     const cells = VARIANTS.map(v => ({ file: results.variants[v].files[0].file, label: `?${v}`, h: 300 }))
     await grid(browser, [{ label: "variants (1440×900, t=5s)", cells }], path.join(OUT, "variants.png"), `${task} variants`)
   }
+  // Before/after against a previous run (same file names).
+  const prev = opt("compare")
+  if (prev) {
+    const { readdir } = await import("node:fs/promises")
+    const prevDir = path.join(ROOT, "docs/screens", prev)
+    const mine = (await readdir(OUT)).filter(f => /^(app|variant)-.*\.png$/.test(f)).sort()
+    const theirs = new Set(existsSync(prevDir) ? await readdir(prevDir) : [])
+    const pairs = mine.filter(f => theirs.has(f))
+    if (pairs.length) {
+      const rows = pairs.map(f => ({
+        label: f.replace(/\.png$/, ""),
+        cells: [
+          { file: path.join(prevDir, f), label: `before (${prev})`, h: f.includes("mobile") ? 420 : 340 },
+          { file: path.join(OUT, f), label: `after (${task})`, h: f.includes("mobile") ? 420 : 340 },
+        ],
+      }))
+      await grid(browser, rows, path.join(OUT, "compare.png"), `${prev} → ${task}`)
+      results.compare = { prev, pairs }
+    } else log(`--compare ${prev}: no matching frames found`)
+  }
   await browser.close()
   if (stat_) stat_.server.close()
 
@@ -316,6 +338,7 @@ try {
 
   log(`grid → ${rel(path.join(OUT, "grid.png"))}`)
   if (VARIANTS.length) log(`variants → ${rel(path.join(OUT, "variants.png"))}`)
+  if (results.compare) log(`compare → ${rel(path.join(OUT, "compare.png"))} (${results.compare.pairs.length} pairs)`)
   const blank = Object.entries(results.app).filter(([, r]) => !r.perf || r.perf.drawCallsMedian === 0)
   if (blank.length) console.error(`[shots] WARNING: 0 draw calls in ${blank.map(b => b[0]).join(", ")} — the scene did not render; these captures are not valid`)
   for (const [vp, r] of Object.entries(results.app)) {

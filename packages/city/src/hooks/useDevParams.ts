@@ -6,11 +6,15 @@ import { LAYERS, VERTICAL } from "../constants"
 //   ?vs=<n>    vertical exaggeration (clamped to VERTICAL.min..max)
 //   ?perf      draw-call / triangle / FPS overlay + window.__cityPerf
 //   ?tune      Leva tuning panel (dev builds only; loaded on demand)
+//   ?cam=lon,lat,zoom[,heightM]  start view for review close-ups: centre the framing rect
+//              on that point (street level + heightM × verticalScale) at zoom × the default
+export interface DevCam { lon: number; lat: number; zoom: number; heightM: number }
 export interface DevParams {
   gap?: number
   vs?: number
   perf: boolean
   tune: boolean
+  cam?: DevCam
 }
 
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v))
@@ -31,7 +35,15 @@ export function readDevParams(search: string): DevParams {
     vs: vs === undefined ? undefined : clamp(vs, VERTICAL.min, VERTICAL.max),
     perf: q.has("perf"),
     tune: q.has("tune"),
+    cam: readCam(q.get("cam")),
   }
+}
+
+function readCam(raw: string | null): DevCam | undefined {
+  if (!raw) return undefined
+  const [lon, lat, zoom = 3, heightM = 0] = raw.split(",").map(Number)
+  if (![lon, lat, zoom, heightM].every(Number.isFinite)) return undefined
+  return { lon, lat, zoom: clamp(zoom, 0.25, 6), heightM }
 }
 
 // <City> is client-only (next/dynamic ssr:false), so reading location in the
