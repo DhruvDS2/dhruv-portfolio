@@ -37,7 +37,9 @@ export function GlobeCard({ c, total }: { c: Chapter; total: number }) {
       <p className="m-0 mt-2 text-[15px] leading-[1.45]">
         <Txt value={c.line} />
       </p>
-      <PhotoFrame photo={c.photo} label={L.photo} sizes="aspect-[4/3]" className="mt-4 max-w-[220px] lg:max-w-none" />
+      {/* Over the globe (≥1024 px) the photo stays small so the card ends above the World view's
+          India stops (they sit ~375 px down the stage, under the card's right column). */}
+      <PhotoFrame photo={c.photo} label={L.photo} sizes="aspect-[4/3]" className="mt-4 max-w-[220px] lg:max-w-[132px]" />
     </div>
   )
 }

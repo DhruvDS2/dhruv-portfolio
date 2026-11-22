@@ -46,8 +46,9 @@ const FRAMING = {
   tablet: { radius: 0.62, offsetY: 0.3 },
   wide: { radius: 0.62, offsetY: 0.3 },
 } as const
+// Phones: stop flights zoom less (1.5) so the globe stays close to whole (GLOBE-RUN mobile).
 const CONTROLS = {
-  phone: { anchor: { x: 0.5, y: 0.5 } },
+  phone: { anchor: { x: 0.5, y: 0.5 }, stopZoom: 1.5 },
   tablet: { anchor: { x: 0.5, y: 0.5 } },
   wide: { anchor: { x: 0.38, y: 0.5 } },
 } as const

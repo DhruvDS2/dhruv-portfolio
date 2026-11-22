@@ -115,7 +115,7 @@ export const VIEW_PRESETS = {
 
 export const VIEW_PRESETS_WHOLE = {
   world: { lat: 60, lon: -10, zoom: 1 },
-  usa: { lat: 22.5, lon: -100.5, zoom: 2.6 },
+  usa: { lat: 29, lon: -98, zoom: 2.4 },
   india: { lat: 19, lon: 76, zoom: 2.4 },
 } as const
 

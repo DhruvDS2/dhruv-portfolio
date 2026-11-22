@@ -111,6 +111,7 @@ export class GlobeControls {
   private pinch: { d0: number; z0: number } | null = null
   private gestureZ0 = 1
   private lastInteractCall = -1e9
+  private pending: { index: number; zoom: number } | null = null
   /** ≥ CONTROLS.introVisible of the canvas is in view (set by the Globe's observer). */
   introVisible = false
   onInteract?: () => void
@@ -167,9 +168,19 @@ export class GlobeControls {
 
   focusStop(index: number, duration: number = CONTROLS.flightS, zoom?: number): Promise<void> {
     const s = this.store
-    if (index < 0 || index >= s.stopCount) return Promise.resolve()
+    if (index < 0 || index >= s.stopLat.length) return Promise.resolve()
     this.userAction()
     s.activeStop = index
+    if (!this.ready()) {
+      // Before the data / first frame (e.g. a chapter was active before the canvas mounted):
+      // cut to it as soon as the globe can be framed.
+      this.finishFlight()
+      s.sweep = index
+      this.pending = { index, zoom: zoom ?? this.opt.stopZoom }
+      s.invalidate()
+      return Promise.resolve()
+    }
+    this.pending = null
     const to = this.anchorView(s.stopLat[index] ?? 0, s.stopLon[index] ?? 0, zoom ?? this.opt.stopZoom)
     return this.fly(to, duration, index)
   }
@@ -195,6 +206,12 @@ export class GlobeControls {
     this.clock += dt
     const rm = s.reducedMotion
     let busy = false
+
+    const pend = this.pending
+    if (pend && this.ready()) {
+      this.pending = null
+      s.view = this.anchorView(s.stopLat[pend.index] ?? 0, s.stopLon[pend.index] ?? 0, pend.zoom)
+    }
 
     // Intro: prepare the start view once the stops are known, then draw when in view.
     if (this.intro === "armed" && this.ready()) {
@@ -482,6 +499,7 @@ export class GlobeControls {
    *  hands the camera back from the intro's follow. Not reported through onInteract. */
   private userAction(): void {
     this.interacted = true
+    this.pending = null
     if (this.intro === "armed") {
       this.intro = "done"
       this.store.drawProgress = 1e9
