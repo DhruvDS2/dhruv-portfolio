@@ -1,0 +1,105 @@
+{
+  "task": "t3",
+  "when": "2026-11-22T22:07:25.259Z",
+  "browser": "chromium new-headless (ANGLE/Metal GPU)",
+  "url": "http://localhost:3100/dev/travel?trip=interests-life&ride=0.43",
+  "app": {
+    "desktop": {
+      "files": [
+        {
+          "t": 3,
+          "file": "docs/screens/t3/app-desktop-t3s.png"
+        }
+      ],
+      "perf": {
+        "drawCallsMedian": 0,
+        "drawCallsMax": 0,
+        "trianglesMedian": 0,
+        "fps": 60,
+        "renderedFrames": 0,
+        "gpu": "ANGLE (Apple, ANGLE Metal Renderer: Apple M2, Unspecified Version)",
+        "cityPerf": null
+      },
+      "errors": []
+    },
+    "mobile": {
+      "files": [
+        {
+          "t": 3,
+          "file": "docs/screens/t3/app-mobile-t3s.png"
+        }
+      ],
+      "perf": {
+        "drawCallsMedian": 0,
+        "drawCallsMax": 0,
+        "trianglesMedian": 0,
+        "fps": 60,
+        "renderedFrames": 0,
+        "gpu": "ANGLE (Apple, ANGLE Metal Renderer: Apple M2, Unspecified Version)",
+        "cityPerf": null
+      },
+      "errors": []
+    }
+  },
+  "preview": {},
+  "variants": {
+    "specimen=1": {
+      "files": [
+        {
+          "t": 3,
+          "file": "docs/screens/t3/variant-specimen=1-desktop-t3s.png"
+        }
+      ],
+      "perf": {
+        "drawCallsMedian": 0,
+        "drawCallsMax": 0,
+        "trianglesMedian": 0,
+        "fps": 60,
+        "renderedFrames": 0,
+        "gpu": "ANGLE (Apple, ANGLE Metal Renderer: Apple M2, Unspecified Version)",
+        "cityPerf": null
+      },
+      "errors": []
+    },
+    "trip=about-experience&ride=0.42": {
+      "files": [
+        {
+          "t": 3,
+          "file": "docs/screens/t3/variant-trip=about-experience_ride=0.42-desktop-t3s.png"
+        }
+      ],
+      "perf": {
+        "drawCallsMedian": 0,
+        "drawCallsMax": 0,
+        "trianglesMedian": 0,
+        "fps": 60,
+        "renderedFrames": 0,
+        "gpu": "ANGLE (Apple, ANGLE Metal Renderer: Apple M2, Unspecified Version)",
+        "cityPerf": null
+      },
+      "errors": []
+    },
+    "trip=interests-life&ride=0.53": {
+      "files": [
+        {
+          "t": 3,
+          "file": "docs/screens/t3/variant-trip=interests-life_ride=0.53-desktop-t3s.png"
+        }
+      ],
+      "perf": {
+        "drawCallsMedian": 0,
+        "drawCallsMax": 0,
+        "trianglesMedian": 0,
+        "fps": 60,
+        "renderedFrames": 0,
+        "gpu": "ANGLE (Apple, ANGLE Metal Renderer: Apple M2, Unspecified Version)",
+        "cityPerf": null
+      },
+      "errors": []
+    }
+  },
+  "data": {
+    "cityBinRawBytes": 1387244,
+    "cityBinGzipBytes": 1119235
+  }
+}

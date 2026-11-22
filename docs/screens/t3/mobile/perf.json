@@ -1,0 +1,69 @@
+{
+  "task": "t3/mobile",
+  "when": "2026-11-22T22:06:47.702Z",
+  "browser": "chromium new-headless (ANGLE/Metal GPU)",
+  "url": "http://localhost:3100/dev/travel?trip=interests-life&ride=0.53",
+  "app": {
+    "mobile": {
+      "files": [
+        {
+          "t": 3,
+          "file": "docs/screens/t3/mobile/app-mobile-t3s.png"
+        }
+      ],
+      "perf": {
+        "drawCallsMedian": 0,
+        "drawCallsMax": 0,
+        "trianglesMedian": 0,
+        "fps": 60,
+        "renderedFrames": 0,
+        "gpu": "ANGLE (Apple, ANGLE Metal Renderer: Apple M2, Unspecified Version)",
+        "cityPerf": null
+      },
+      "errors": []
+    }
+  },
+  "preview": {},
+  "variants": {
+    "specimen=1": {
+      "files": [
+        {
+          "t": 3,
+          "file": "docs/screens/t3/mobile/variant-specimen=1-mobile-t3s.png"
+        }
+      ],
+      "perf": {
+        "drawCallsMedian": 0,
+        "drawCallsMax": 0,
+        "trianglesMedian": 0,
+        "fps": 60,
+        "renderedFrames": 0,
+        "gpu": "ANGLE (Apple, ANGLE Metal Renderer: Apple M2, Unspecified Version)",
+        "cityPerf": null
+      },
+      "errors": []
+    },
+    "trip=about-experience&ride=0.42": {
+      "files": [
+        {
+          "t": 3,
+          "file": "docs/screens/t3/mobile/variant-trip=about-experience_ride=0.42-mobile-t3s.png"
+        }
+      ],
+      "perf": {
+        "drawCallsMedian": 0,
+        "drawCallsMax": 0,
+        "trianglesMedian": 0,
+        "fps": 60,
+        "renderedFrames": 0,
+        "gpu": "ANGLE (Apple, ANGLE Metal Renderer: Apple M2, Unspecified Version)",
+        "cityPerf": null
+      },
+      "errors": []
+    }
+  },
+  "data": {
+    "cityBinRawBytes": 1387244,
+    "cityBinGzipBytes": 1119235
+  }
+}

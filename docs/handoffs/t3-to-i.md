@@ -41,9 +41,14 @@ Branch `lane/t3-hud` (from `next` @cd6bb9b). Lane T3 of docs/RIDE-RUN.md: `packa
 ## 5. Palette decision to log (no change made)
 - DESIGN.md §2 lists the official MTA hexes (`#EE352E` for the 1/2/3 …), but subway.json and therefore `TravelLeg.color` carry GTFS `route_color` (`#D82233` …). The HUD uses `leg.color` so the bullet matches the line on the map. If DESIGN.md's table should win everywhere, that's a data change for build-subway.mjs + T1, not the HUD.
 
-## 6. Screenshots
-- `docs/screens/t3/` (desktop 1440×900 + 390×844): app captures are the Interests → Life trip at ride 0.43, mid-transfer (1 → S bullets, "Next stop · Transfer: Times Sq-42 St"). Variants (desktop): the specimen grid of every state, About → Experience mid-ride, the S → 6 transfer on the shuttle.
-- `docs/screens/t3/mobile/` (390×844): the phone specimen and the S → 6 transfer above the mock S5 sheet.
+## 6. Screenshots (harness, lock held 16:03–16:08, no server left running)
+- `docs/screens/t3/` (`--params "trip=interests-life&ride=0.43"`):
+  - `app-desktop-t3s.png` (1440×900) and `app-mobile-t3s.png` (390×844): **mid-transfer**, Interests → Life on the 1 approaching Times Sq-42 St, bullets 1 → S, "Next stop · Transfer"; desktop HUD bottom-left at the 80px inset, phone strip above a mock 72px S5 sheet.
+  - `variant-specimen=1-desktop-t3s.png`: every state in one frame (boarding, mid-ride, 1 → S, the transfer pause at the leg boundary, S → 6 on the shuttle, on the 6, arrived "This stop", the 18-stop leg).
+  - `variant-trip=about-experience_ride=0.42-desktop-t3s.png` (2 train, next stop Chambers St), `variant-trip=interests-life_ride=0.53-desktop-t3s.png` (S → 6, Grand Central-42 St).
+  - `grid.png`: the app frames next to `groma-reference.png`; `variants.png`.
+- `docs/screens/t3/mobile/` (390×844): `app-mobile-t3s.png` = S → 6 mid-transfer; `variant-specimen=1-mobile-t3s.png` = every state as the one-line phone strip; About → Experience mid-ride.
+- Against the groma reference: same black ground, thin lines, small mono labels, colour only from the routes; the HUD adds no glow, shadow or gradient. Gaps found and fixed before this run: the phone strip truncated "Grand Central-…" during a transfer (the counter now hides while two bullets show); the dev page read the first of a repeated query key, so variants showed the base state (now the last value wins).
 - `/dev/travel` has no WebGL, so the harness prints "0 draw calls … captures are not valid": expected for this route; the HTML captures are valid.
 
 ## 7. Paste for the integrator

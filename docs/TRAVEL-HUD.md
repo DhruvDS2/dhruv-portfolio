@@ -93,7 +93,7 @@ Handle (`RideHudHandle`): `setRidePose({ descend, ride })` (the same pose T4 pas
 | Bullet | `RouteBullet` 34px; transfer: bullet → bullet | 22px |
 | Label | JetBrains Mono 11px, uppercase, +0.08em, `--sg-ink-2`; "· Transfer" in `--sg-ink` | same |
 | Name | 22px / 700 / −0.01em, `--sg-ink`, ellipsis | 15px / 700 |
-| Counter | mono 11px, tabular, "03/07" | same |
+| Counter | mono 11px, tabular, "03/07" | same, hidden during a transfer (the second bullet needs the room at 390px) |
 | Progress | strip map: legs 3px in route colour, white 8px station dots (11px at transfers) ringed in `--bg`, passed part veiled `rgba(5,6,7,0.62)`, 2×17px white mark | 2px hairline in the route colour along the top |
 
 ### Motion (measured references in §1)

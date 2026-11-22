@@ -136,16 +136,18 @@ function TripDiagram({ dg, markRef }: { dg: Diagram; markRef: RefObject<HTMLSpan
 
 function readParams() {
   const q = new URLSearchParams(window.location.search)
-  const num = (k: string) => (q.has(k) && Number.isFinite(Number(q.get(k))) ? Number(q.get(k)) : null)
-  const v = q.get("variant")
+  // The last value wins: the harness appends --variants after --params, which may repeat a key.
+  const get = (k: string) => q.getAll(k).at(-1) ?? null
+  const num = (k: string) => { const v = get(k); return v !== null && Number.isFinite(Number(v)) ? Number(v) : null }
+  const v = get("variant")
   return {
-    trip: q.get("trip"),
+    trip: get("trip"),
     ride: num("ride"),
-    play: q.get("play") === "1",
+    play: get("play") === "1",
     speed: num("speed"),
-    rm: q.get("rm") === "1",
+    rm: get("rm") === "1",
     variant: (v === "desktop" || v === "phone" || v === "auto" ? v : null) as Variant | null,
-    specimen: q.get("specimen") === "1",
+    specimen: get("specimen") === "1",
   }
 }
 
@@ -255,7 +257,7 @@ export function TravelDemo() {
       </section>
 
       {/* The trip */}
-      <div className="absolute inset-x-0 bottom-[150px] top-[230px] flex justify-center md:bottom-[190px] md:left-[480px] md:top-10 md:justify-start">
+      <div className="absolute inset-x-0 bottom-[150px] top-[340px] flex justify-center md:bottom-[190px] md:left-[480px] md:top-10 md:justify-start">
         <TripDiagram key={fixture.id} dg={dg} markRef={markRef} />
       </div>
 

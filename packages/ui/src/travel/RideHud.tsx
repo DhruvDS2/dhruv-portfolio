@@ -339,7 +339,8 @@ function PhoneStrip({ st, prevName, L }: { st: HudState; prevName: string | null
       <Bullets st={st} size={22} />
       <span className={`flex-none ${LABEL}`}>{st.arrived ? L.thisStop : L.nextStop}</span>
       <Ticker name={st.nextStop} prevName={prevName} className="flex-1 text-[15px] font-bold leading-[1.25]" />
-      <span className={`flex-none tabular-nums ${LABEL}`}>{stopCounter(st)}</span>
+      {/* During a transfer the second bullet takes the counter's room, so the station name fits at 390px. */}
+      {!st.transfer && <span className={`flex-none tabular-nums ${LABEL}`}>{stopCounter(st)}</span>}
     </div>
   )
 }
