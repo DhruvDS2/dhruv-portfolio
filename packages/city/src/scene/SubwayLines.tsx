@@ -52,7 +52,8 @@ const BUNDLE_OUT = 30        // m lateral: zero weight (separate streets are ≥
 const ANGLE_IN = 10 * DEG    // full weight below this angle between routes
 const ANGLE_OUT = 20 * DEG   // zero above (Broadway crossing 7th / 6th Av is steeper)
 const ALONG_MAX = MAX_SEG * 0.75
-const SMOOTH_HALF = 150      // m: half-width of the triangular smoothing kernel
+const SMOOTH_HALF = 150      // m: radius of the triangular smoothing kernel
+const JOIN_DIST = 6          // m: a fragment end this close to its own route is a join, not a terminus
 const CAP_SEGS = 10          // triangles per round end cap
 
 export interface RibbonBuffers {
@@ -65,7 +66,7 @@ export interface RibbonBuffers {
   index: Uint32Array
   colors: string[]           // hex per rank
   ids: string[]              // route id per rank
-  stats: { fragments: number; vertices: number; triangles: number; conflicts: number; maxLanes: number; ms: number }
+  stats: { fragments: number; caps: number; vertices: number; triangles: number; conflicts: number; maxLanes: number; ms: number }
 }
 
 const clamp = (v: number, a: number, b: number) => (v < a ? a : v > b ? b : v)
@@ -179,7 +180,8 @@ function dedupeRoute(shapes: P2[][]): P2[][] {
     let tan = tangents(shape)
     let dist = new Float64Array(shape.length)
     let score = 0
-    for (let i = 0; i < shape.length; i++) {
+    const dots = new Float64Array(shape.length)
+    const probe = (i: number) => {
       const x = shape[i][0], z = shape[i][1], tx = tan[i][0], tz = tan[i][1]
       let best = Infinity, bestDot = 0
       const nc = grid.cellsNear(x, z, cells)
@@ -197,8 +199,19 @@ function dedupeRoute(shapes: P2[][]): P2[][] {
         }
       }
       dist[i] = best
-      if (best < DEDUPE_DIST) score += bestDot > 0 ? 1 : -1
+      dots[i] = bestDot
     }
+    // Probe every 3rd sample; fill the ones between only where coverage changes.
+    const last = shape.length - 1
+    for (let i = 0; i <= last; i += 3) probe(i)
+    if (last % 3 !== 0) probe(last)
+    for (let i = 0; i <= last; i++) {
+      if (i % 3 === 0 || i === last) continue
+      const a = i - (i % 3), b = Math.min(a + 3, last)
+      if (dist[a] < DEDUPE_DIST * 0.5 && dist[b] < DEDUPE_DIST * 0.5 && dots[a] * dots[b] > 0) { dist[i] = Math.max(dist[a], dist[b]); dots[i] = dots[a] }
+      else probe(i)
+    }
+    for (let i = 0; i <= last; i++) if (dist[i] < DEDUPE_DIST) score += dots[i] > 0 ? 1 : -1
     if (score < 0) { shape = shape.slice().reverse(); tan = tangents(shape); dist = dist.slice().reverse() }
     // Runs of uncovered samples, extended into the covered part until they touch
     // the kept track (so branches connect without a gap).
@@ -243,7 +256,10 @@ export function buildRibbons(routes: SubwayRoute[]): RibbonBuffers {
   // 2. Per-route fragments, densified for smooth lane offsets.
   let frags: { route: number; pts: P2[] }[] = []
   ids.forEach((id, rank) => {
-    for (const pts of dedupeRoute(byId.get(id)!.shapes)) frags.push({ route: rank, pts: densify(pts, MAX_SEG) })
+    for (const raw of dedupeRoute(byId.get(id)!.shapes)) {
+      const pts = densify(raw, MAX_SEG)
+      if (pts.length >= 2) frags.push({ route: rank, pts })
+    }
   })
 
   // Flat sample arrays + grid over all fragments.
@@ -308,7 +324,7 @@ export function buildRibbons(routes: SubwayRoute[]): RibbonBuffers {
   //    "opposite way" samples per route pair, then a max spanning forest.
   let S = index()
   const rel: number[][] = Array.from({ length: R }, () => new Array<number>(R).fill(0))
-  for (let i = 0; i < S.n; i += 2) {
+  for (let i = 0; i < S.n; i += 4) {
     alongside(S, i, true)
     for (const q of touched) rel[S.RT[i]][q] += hitDot[q] > 0 ? 1 : -1
   }
@@ -358,29 +374,54 @@ export function buildRibbons(routes: SubwayRoute[]): RibbonBuffers {
     shiftRaw[i] = lat / total
   }
 
-  // 5. Smooth lane + snap along each fragment (triangular kernel in arc length).
+  // 5. Smooth lane + snap in SPACE, per route (triangular kernel, radius
+  //    SMOOTH_HALF): every fragment of a route gets the same value at the same
+  //    place, so fragment joins line up and merges/splits become gentle S-curves.
+  //    Only same-direction samples count (a route crossing itself stays apart).
   const lane = new Float32Array(S.n), shift = new Float32Array(S.n)
-  frags.forEach((f, fi) => {
-    const s0 = S.start[fi], n = f.pts.length
-    const arc = new Float64Array(n)
-    for (let k = 1; k < n; k++) arc[k] = arc[k - 1] + Math.hypot(f.pts[k][0] - f.pts[k - 1][0], f.pts[k][1] - f.pts[k - 1][1])
-    let lo = 0, hi = 0
-    for (let k = 0; k < n; k++) {
-      while (arc[k] - arc[lo] > SMOOTH_HALF) lo++
-      while (hi + 1 < n && arc[hi + 1] - arc[k] <= SMOOTH_HALF) hi++
-      let ws = 0, la = 0, sh = 0
-      for (let j = lo; j <= hi; j++) {
-        const w = 1 - Math.abs(arc[j] - arc[k]) / (SMOOTH_HALF + 1e-6)
-        ws += w; la += w * laneRaw[s0 + j]; sh += w * shiftRaw[s0 + j]
+  const routeGrids = Array.from({ length: R }, () => new Grid(SMOOTH_HALF))
+  for (let i = 0; i < S.n; i++) routeGrids[S.RT[i]].add(S.X[i], S.Z[i], i)
+  const sameRouteCos = Math.cos(45 * DEG)
+  for (let i = 0; i < S.n; i++) {
+    const x = S.X[i], z = S.Z[i], tx = S.TX[i], tz = S.TZ[i]
+    let ws = 1, la = laneRaw[i], sh = shiftRaw[i]
+    const nc = routeGrids[S.RT[i]].cellsNear(x, z, cells)
+    for (let c = 0; c < nc; c++) {
+      const cell = cells[c]
+      for (let j = 0; j < cell.length; j++) {
+        const id = cell[j]
+        if (id === i || tx * S.TX[id] + tz * S.TZ[id] < sameRouteCos) continue
+        const dx = S.X[id] - x, dz = S.Z[id] - z, d2 = dx * dx + dz * dz
+        if (d2 >= SMOOTH_HALF * SMOOTH_HALF) continue
+        const d = Math.sqrt(d2)
+        const w = 1 - d / SMOOTH_HALF
+        ws += w; la += w * laneRaw[id]; sh += w * shiftRaw[id]
       }
-      lane[s0 + k] = la / ws
-      shift[s0 + k] = sh / ws
     }
-  })
+    lane[i] = la / ws
+    shift[i] = sh / ws
+  }
+
+  // Round caps only at real line ends: a fragment end that sits on another
+  // fragment of the same route is a join and is already covered by it.
+  const isJoin = (fi: number, k: number): boolean => {
+    const i = S.start[fi] + k, x = S.X[i], z = S.Z[i]
+    const s0 = S.start[fi], s1 = s0 + frags[fi].pts.length
+    const nc = routeGrids[S.RT[i]].cellsNear(x, z, cells)
+    for (let c = 0; c < nc; c++) for (const id of cells[c]) {
+      if (id >= s0 && id < s1) continue
+      if (Math.hypot(S.X[id] - x, S.Z[id] - z) <= JOIN_DIST) return true
+    }
+    return false
+  }
+  const capEnds = frags.map((f, fi) => [0, f.pts.length - 1].filter(k => !isJoin(fi, k)))
 
   // 6. Geometry: 3 vertices per sample (left, centre, right) + round end caps.
   let nv = 0, ni = 0
-  for (const f of frags) { nv += f.pts.length * 3 + 2 * (CAP_SEGS + 1); ni += (f.pts.length - 1) * 12 + 2 * CAP_SEGS * 3 }
+  frags.forEach((f, fi) => {
+    nv += f.pts.length * 3 + capEnds[fi].length * (CAP_SEGS + 1)
+    ni += (f.pts.length - 1) * 12 + capEnds[fi].length * CAP_SEGS * 3
+  })
   const position = new Float32Array(nv * 3), prev = new Float32Array(nv * 2), next = new Float32Array(nv * 2)
   const laneA = new Float32Array(nv), edge = new Float32Array(nv * 3), routeA = new Float32Array(nv)
   const idx = new Uint32Array(ni)
@@ -411,7 +452,7 @@ export function buildRibbons(routes: SubwayRoute[]): RibbonBuffers {
       idx.set([L0, C0, C1, L0, C1, L1, C0, R0, R1, C0, R1, C1], e)
       e += 12
     }
-    for (const k of [0, n - 1]) {
+    for (const k of capEnds[fi]) {
       const [px, pz] = prevOf(k), [qx, qz] = nextOf(k), ln = lane[s0 + k]
       const c = put(P[k][0], P[k][1], px, pz, qx, qz, ln, 0, 0, 0, f.route)
       for (let j = 0; j < CAP_SEGS; j++) {
@@ -425,13 +466,17 @@ export function buildRibbons(routes: SubwayRoute[]): RibbonBuffers {
   const t1 = typeof performance !== "undefined" ? performance.now() : Date.now()
   return {
     position, prev, next, lane: laneA, edge, route: routeA, index: idx, colors, ids,
-    stats: { fragments: frags.length, vertices: nv, triangles: ni / 3, conflicts, maxLanes, ms: Math.round(t1 - t0) },
+    stats: { fragments: frags.length, caps: capEnds.reduce((a, c) => a + c.length, 0), vertices: nv, triangles: ni / 3, conflicts, maxLanes, ms: Math.round(t1 - t0) },
   }
 }
 // ── end bundling ─────────────────────────────────────────────────────────────
 
-const CORE_PX = 3.5          // ribbon colour width at the default zoom
+const CORE_PX = 3.5          // ribbon colour width at the default zoom (desktop)
 const GAP_PX = 1             // dark gap between bundled lanes (and casing on a lone line)
+// Narrow canvases frame the city much smaller, so the colour core thins with
+// √(width / 1440), floored at 0.6 (390px phone → 2.1px core). The gap stays 1px.
+const REF_WIDTH_PX = 1440
+const MIN_VIEWPORT_FACTOR = 0.6
 const MAX_ROUTES = 32
 
 const vertexShader = /* glsl */ `
@@ -442,8 +487,9 @@ const vertexShader = /* glsl */ `
   attribute float aRoute;
   uniform vec2 uViewport;    // CSS px
   uniform float uScale;      // √(zoom / default zoom)
-  uniform float uCore;       // px
+  uniform float uCore;       // px (already × viewport factor)
   uniform float uGap;        // px
+  uniform float uLift;       // dev x-ray: extra NDC depth lift (0 in normal use)
   uniform vec3 uColors[${MAX_ROUTES}];
   varying vec3 vColor;
   varying float vDist;
@@ -476,7 +522,7 @@ const vertexShader = /* glsl */ `
     // ribbon is a ridge (centre nearest) so a route's colour always wins over its
     // own dark edge where fragments overlap.
     float rho = abs(aEdge.x) + length(aEdge.yz);
-    c.z -= (1.0e-4 + aRoute * 1.0e-5 + (1.0 - rho) * 5.0e-6) * c.w;
+    c.z -= (uLift + 1.0e-4 + aRoute * 1.0e-5 + (1.0 - rho) * 5.0e-6) * c.w;
     gl_Position = c;
 
     vColor = uColors[int(aRoute + 0.5)];
@@ -519,6 +565,13 @@ function useDefaultZoom() {
     if (recapture.current || base.current === null) { base.current = zoom; recapture.current = false }
     return base.current
   }
+}
+
+// Dev-only x-ray for the screenshot harness: `/?subwayXray=1` lifts the subway in
+// front of the buildings so bundling can be checked where L2 towers cover L1.
+function devXray(): boolean {
+  if (process.env.NODE_ENV === "production" || typeof window === "undefined") return false
+  return new URLSearchParams(window.location.search).get("subwayXray") === "1"
 }
 
 // Dev-only evidence probe for the screenshot harness: `/?subwayZoom=6` zooms the
@@ -579,6 +632,7 @@ export function SubwayLines({ routes }: { routes: SubwayRoute[] }) {
         uScale: { value: 1 },
         uCore: { value: CORE_PX },
         uGap: { value: GAP_PX },
+        uLift: { value: devXray() ? 0.5 : 0 },
         uCoreFrac: { value: (CORE_PX / 2) / (CORE_PX / 2 + GAP_PX) },
         uColors: { value: colors },
         uGapColor: { value: new THREE.Color(COLORS.lineGap) },
@@ -591,8 +645,12 @@ export function SubwayLines({ routes }: { routes: SubwayRoute[] }) {
   useDevZoomProbe()
   useFrame(({ camera, size }) => {
     const zoom = (camera as THREE.OrthographicCamera).zoom || 1
-    material.uniforms.uViewport.value.set(size.width, size.height)
-    material.uniforms.uScale.value = clamp(Math.sqrt(zoom / defaultZoom(camera)), 0.7, 3)
+    const u = material.uniforms
+    u.uViewport.value.set(size.width, size.height)
+    u.uScale.value = clamp(Math.sqrt(zoom / defaultZoom(camera)), 0.7, 3)
+    const core = CORE_PX * clamp(Math.sqrt(size.width / REF_WIDTH_PX), MIN_VIEWPORT_FACTOR, 1)
+    u.uCore.value = core
+    u.uCoreFrac.value = (core / 2) / (core / 2 + GAP_PX)
   })
 
   return <mesh geometry={geometry} material={material} frustumCulled={false} />
