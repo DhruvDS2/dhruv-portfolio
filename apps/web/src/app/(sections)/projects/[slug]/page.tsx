@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
-import { projects, getProject } from "@/content/projects";
+import { projects } from "@/content/projects";
+import { projectMetadata } from "@/lib/seo";
 import { CaseStudyBody } from "@/components/pages/projects/CaseStudyBody";
 import { caseStudy } from "@/content/pages";
 
@@ -12,8 +13,7 @@ export function generateStaticParams() {
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
   const { slug } = await params;
-  const p = getProject(slug);
-  return p ? { title: `${p.name} — Dhruv Sharma`, description: p.tagline } : {};
+  return projectMetadata(slug);
 }
 
 export default async function ProjectPage({ params }: { params: Promise<{ slug: string }> }) {

@@ -1,0 +1,40 @@
+/* No-WebGL poster (PosterFallback.tsx). The box mirrors <CityStage>: full width × 100svh, z 0.
+   Every rule that names an image sits behind html[data-webgl="off"] (or <noscript>), so a
+   browser with WebGL never matches it and never downloads the poster. */
+.poster {
+  display: none;
+}
+
+:global(html[data-webgl="off"]) .poster,
+.noscript {
+  display: block;
+  position: absolute;
+  inset: 0 0 auto 0;
+  z-index: 0;
+  height: 100svh;
+  pointer-events: none;
+  background-color: #050607;
+  background-repeat: no-repeat;
+  /* Desktop framing (FRAMING in @dhruv/city/constants): the island's centre sits at 66% of the
+     width, so anchoring the image at 66% keeps it there when "cover" crops the sides. */
+  background-size: cover;
+  background-position: 66% 50%;
+  background-image: url("/poster/desktop.webp");
+  background-image: image-set(url("/poster/desktop.webp") 1x, url("/poster/desktop@2x.webp") 2x);
+}
+
+/* Section routes: fixed behind the page, like the map; the band is the window onto it. */
+:global(html[data-webgl="off"]) .poster[data-poster="section"],
+.noscript[data-poster="section"] {
+  position: fixed;
+}
+
+/* Phones (TRANSITION.phoneBreakpointPx = Tailwind md): the city fits the bottom of the screen
+   under the copy, so the image is anchored to the bottom. Phones are 2× or more. */
+@media (max-width: 767.98px) {
+  :global(html[data-webgl="off"]) .poster,
+  .noscript {
+    background-position: 50% 100%;
+    background-image: url("/poster/phone.webp");
+  }
+}
