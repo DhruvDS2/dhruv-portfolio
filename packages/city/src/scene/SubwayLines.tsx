@@ -34,6 +34,10 @@ import { SUBWAY_BRIGHTNESS, SUBWAY_FADE_GLSL, srgbOf } from "./subwayStyle"
 // Shared with the train lights (Trains.tsx, v1 part 4): buildRoutePaths() returns
 // the exact centre lines + lane offsets the ribbon is drawn from (cached with the
 // bundling pass, so it runs once), and ribbonWidth() is the width rule above.
+//
+// Ride dimming (lane T2, RIDE.otherLines): `dim` holds one level per route rank (1 = full).
+// The fade toward the L1 background is multiplied by it, the same opaque mix as the distance
+// fade, so a dimmed bundle never darkens where lanes overlap. All 1 outside a ride.
 
 // ── bundling (pure) ──────────────────────────────────────────────────────────
 type P2 = [number, number]
@@ -592,6 +596,7 @@ const vertexShader = /* glsl */ `
   uniform float uGap;        // px
   uniform float uLift;       // dev x-ray: extra NDC depth lift (0 in normal use)
   uniform vec3 uColors[${MAX_ROUTES}];   // sRGB, already × SUBWAY_BRIGHTNESS
+  uniform float uDim[${MAX_ROUTES}];     // ride dimming per rank (1 = full strength)
   varying vec3 vColor;
   varying float vDist;
   varying float vFade;
@@ -630,7 +635,7 @@ const vertexShader = /* glsl */ `
 
     vColor = uColors[int(aRoute + 0.5)];
     vDist = aEdge.x + length(aEdge.yz);
-    vFade = subwayFade((modelMatrix * vec4(position, 1.0)).xz);
+    vFade = subwayFade((modelMatrix * vec4(position, 1.0)).xz) * uDim[int(aRoute + 0.5)];
   }
 `
 // sRGB in, sRGB out (no <colorspace_fragment>): the fade imitates the framebuffer's
@@ -715,7 +720,7 @@ function useDevZoomProbe() {
   })
 }
 
-export function SubwayLines({ routes }: { routes: SubwayRoute[] }) {
+export function SubwayLines({ routes, dim }: { routes: SubwayRoute[]; dim?: Float32Array }) {
   const ribbons = useMemo(() => buildRibbons(routes), [routes])
   const geometry = useMemo(() => {
     const g = new THREE.BufferGeometry()
@@ -730,7 +735,7 @@ export function SubwayLines({ routes }: { routes: SubwayRoute[] }) {
   }, [ribbons])
   const material = useMemo(() => {
     const colors = Array.from({ length: MAX_ROUTES }, (_, i) =>
-      new THREE.Vector3(...srgbOf(ribbons.colors[i] ?? "#808183", SUBWAY_BRIGHTNESS)))
+      new THREE.Vector3(...srgbOf(ribbons.colors[i] ?? "#7C858C", SUBWAY_BRIGHTNESS))) // GTFS L/S grey (decision 29)
     return new THREE.ShaderMaterial({
       vertexShader,
       fragmentShader,
@@ -743,10 +748,11 @@ export function SubwayLines({ routes }: { routes: SubwayRoute[] }) {
         uLift: { value: devXray() ? 0.5 : 0 },
         uCoreFrac: { value: (CORE_PX / 2) / (CORE_PX / 2 + GAP_PX) },
         uColors: { value: colors },
+        uDim: { value: dim ?? new Float32Array(MAX_ROUTES).fill(1) },
         uGapColor: { value: new THREE.Vector3(...srgbOf(COLORS.lineGap)) },
       },
     })
-  }, [ribbons])
+  }, [ribbons, dim])
   useEffect(() => () => { geometry.dispose(); material.dispose() }, [geometry, material])
 
   const defaultZoom = useDefaultZoom()
