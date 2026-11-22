@@ -95,7 +95,7 @@ export interface CityApi {
 // brief: data.city is "/data/city2.bin"; the shipped file is /data/city.bin (CTY2 format inside).
 export interface CityProps {
   ref?: Ref<CityApi>
-  data: { city: string; subway: string; boroughs: string; zones?: string; landmarks?: LandmarkDef[] }
+  data: { city: string; subway: string; boroughs: string; zones?: string; travel?: string; landmarks?: LandmarkDef[] } // travel: default = travel.json next to subway
   sections?: SectionDef[]
   focus?: SectionId | null
   onFocus?: (id: SectionId | null) => void

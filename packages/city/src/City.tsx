@@ -180,7 +180,7 @@ export function City({
   // ── Subway ride (lane T2) + the CityApi ref ──────────────────────────────
   // travel.json loads once the map's own data has settled (it never competes with city.bin).
   const travelRef = useRef<TravelIndex | null>(null)
-  const travelUrl = travelUrlFor(data.subway)
+  const travelUrl = data.travel ?? travelUrlFor(data.subway)
   useEffect(() => {
     if (!settled) return
     let live = true

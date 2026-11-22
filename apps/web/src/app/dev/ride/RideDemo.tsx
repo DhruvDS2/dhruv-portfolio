@@ -11,7 +11,7 @@ import { TRANSITION } from "@dhruv/city/constants"
 import { useCityApi } from "@/components/hero/CityStage"
 import { projects } from "@/content/projects"
 // The pure ride module isn't exported from @dhruv/city yet (docs/handoffs/t2-to-i.md #1).
-import { loadTravel, nextStop, rideCursor, rideSchedule, type RideSchedule, type TravelIndex } from "../../../../../../packages/city/src/travel"
+import { loadTravel, nextStop, rideCursor, rideSchedule, type RideSchedule, type TravelIndex } from "@dhruv/city/travel"
 
 interface Trip { id: string; label: string; from: SectionId; to: TravelTarget }
 const TRIPS: Trip[] = [
