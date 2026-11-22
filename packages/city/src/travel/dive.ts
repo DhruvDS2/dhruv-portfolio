@@ -135,7 +135,8 @@ export interface DiveState {
   mapValid: boolean
   width: number; height: number; gap: number
   /** The last ride frame ended at its arrival (descend 1, ride 1): its point is the dive's station. */
-  arrival: { x: number; z: number } | null
+  arrived: boolean
+  arrival: { x: number; z: number }
   canvas: HTMLElement | null
   invalidate: (() => void) | null
   /** City's listener: the region was set or cleared (frameloop "demand" + 30 fps clock, or back to "always"). */
@@ -149,7 +150,7 @@ export function createDiveState(sources: Partial<DiveSources> = {}): DiveState {
     id: null, dive: 0, band: 0, bandRect: null, bandAt: { width: 0, height: 0 }, latch: null, park: null, target: null,
     frame: { active: false, l2: 1 },
     region: null, regionScroll: 0, regionAt: { width: 0, height: 0 },
-    map: camParams(), applied: camParams(), mapValid: false, width: 0, height: 0, gap: 0, arrival: null,
+    map: camParams(), applied: camParams(), mapValid: false, width: 0, height: 0, gap: 0, arrived: false, arrival: { x: 0, z: 0 },
     canvas: null, invalidate: null, onRegion: null,
     sources: { subway: sources.subway ?? nullRef, travel: sources.travel ?? nullRef, projects: sources.projects ?? nullRef },
   }
@@ -304,7 +305,8 @@ export function stepDive(s: DiveState, base: Readonly<CamParams>, ride: Readonly
   const f = s.frame
   const riding = !!ride?.active
   if (!riding) s.park = null
-  s.arrival = rideArrived(ride) ? { x: ride!.cam.fx, z: ride!.cam.fz } : null
+  s.arrived = rideArrived(ride)
+  if (s.arrived) { s.arrival.x = ride!.cam.fx; s.arrival.z = ride!.cam.fz }
 
   // Page → page: a new ride is moving while the camera is fully dived. Park the dived pose (the ride
   // descends from it from the next frame on: CameraRig) and let the dive go; this frame shows the park.
@@ -387,7 +389,7 @@ export function labelRect(s: DiveState, id: SectionId): ScreenRect | null {
  */
 export function stationRect(s: DiveState, id: SectionId): ScreenRect | null {
   if (!s.mapValid) return null
-  const p = s.latch && s.latch.id === id ? s.latch : s.arrival ?? stationFor(s, id)
+  const p = s.latch && s.latch.id === id ? s.latch : s.arrived ? s.arrival : stationFor(s, id)
   if (!p) return null
   projectPoint(s.applied, s.width, s.height, p.x, 0, p.z, _pt)
   const o = canvasOffset(s), r = TRANSITION.phoneDiveRadiusPx
