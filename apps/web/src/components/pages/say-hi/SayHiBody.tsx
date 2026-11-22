@@ -59,16 +59,20 @@ export function SayHiBody({ page }: { page: SayHiPage }) {
                 {isEmail ? (
                   <div className="justify-self-start sm:justify-self-end">
                     <CopyEmail address={email.address} targetId={EMAIL_ID} copyLabel={email.copyLabel} copiedLabel={email.copiedLabel} />
-                    {/* No JS: the copy button stays hidden; the address is one-click-select text instead. */}
-                    <noscript>
-                      <span className="inline-flex min-h-11 flex-wrap items-center gap-x-3 gap-y-1 border border-dashed border-[rgba(255,255,255,0.28)] px-4">
-                        <span className={LABEL}>{pageLabels.sayHi.copyFallback}</span>
-                        <span className="select-all font-mono text-[13px] text-[var(--sg-ink)]">{email.address}</span>
-                      </span>
-                    </noscript>
                   </div>
                 ) : (
                   <span aria-hidden="true" className="hidden sm:block" />
+                )}
+                {/* No JS: the copy button stays hidden, so the address comes again as one-click-select
+                    text on its own line under the link (not in the button's column, which would
+                    squeeze the big address). */}
+                {isEmail && (
+                  <noscript className="sm:col-span-2 sm:col-start-2">
+                    <span className="inline-flex min-h-11 flex-wrap items-center gap-x-3 gap-y-1 border border-dashed border-[rgba(255,255,255,0.28)] px-4">
+                      <span className={LABEL}>{pageLabels.sayHi.copyFallback}</span>
+                      <span className="select-all font-mono text-[13px] text-[var(--sg-ink)]">{email.address}</span>
+                    </span>
+                  </noscript>
                 )}
               </li>
             )

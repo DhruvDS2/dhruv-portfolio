@@ -55,9 +55,11 @@ export function CaseStudyBody({ cs }: { cs: CaseStudy }) {
       <NumberedRow n={1} id="cs-problem" title={h.problem}><Prose paras={cs.problem} /></NumberedRow>
       <NumberedRow n={2} id="cs-approach" title={h.approach}><Prose paras={cs.approach} /></NumberedRow>
       <NumberedRow n={3} id="cs-results" title={h.results}>
+        {/* 1px hairlines between cards come from the gap over a light background; an odd last
+            card spans both columns so no empty grey cell shows. */}
         <ul className="m-0 grid list-none grid-cols-1 gap-px border border-white/[0.16] bg-white/[0.16] p-0 sm:grid-cols-2">
           {cs.metrics.map((s, i) => (
-            <li key={`${s.value}-${i}`} className="break-words bg-[var(--sg-bg)] p-5 md:p-6">
+            <li key={`${s.value}-${i}`} className="break-words bg-[var(--sg-bg)] p-5 sm:last:odd:col-span-2 md:p-6">
               <BigMetric stat={s} size="md" />
             </li>
           ))}
