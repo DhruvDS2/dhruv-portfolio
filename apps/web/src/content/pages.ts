@@ -397,6 +397,17 @@ export const pageLabels = {
     longTerm: "Long term",
     now: "now",
     transfer: "Transfer",
+    // About globe UI wording (lane G34, moved into content per RULES 13).
+    globe: {
+      list: "Cities I've lived in, in order",
+      views: "Globe view",
+      world: "World",
+      usa: "USA",
+      stop: "Stop",
+      of: "of",
+      hintPointer: "Drag to turn · pinch or ⌘/Ctrl + scroll to zoom",
+      hintTouch: "Swipe sideways to turn · pinch to zoom",
+    },
   },
   life: { photo: "Photo" },
   sayHi: { opensChat: "opens a new chat" },

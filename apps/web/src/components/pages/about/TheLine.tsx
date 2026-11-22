@@ -75,7 +75,7 @@ export function TheLine({ line, headingId }: { line: AboutPage["line"]; headingI
         <AboutGlobe
           stops={line.stops}
           activeId={nowId}
-          labels={{ now: pageLabels.about.now }}
+          labels={{ ...pageLabels.about.globe, now: pageLabels.about.now }}
           cards={line.stops.map((s) => {
             const c = line.chapters.find((ch) => ch.id === s.id)
             return c ? <GlobeCard key={c.id} c={c} total={line.stops.length} /> : null
