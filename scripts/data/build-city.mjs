@@ -53,9 +53,11 @@
  * Filter (metres):
  *   Manhattan: keep ALL buildings inside Midtown (≈40.748–40.768°N) and FiDi
  *     (south of ≈40.715°N); outside those areas keep only buildings ≥ 12 m.
- *   Bronx / Brooklyn / Queens (scenery, outer.mjs): keep ALL buildings whose ring centroid is
- *     inside their borough's full-detail box (Downtown Brooklyn, Long Island City);
- *     elsewhere keep only buildings ≥ OUTER_MIN_HEIGHT_M (30 m). Staten Island isn't fetched.
+ *   Bronx / Brooklyn / Queens (scenery, outer.mjs): inside their borough's full-detail box
+ *     (Downtown Brooklyn, Long Island City; ring centroid) keep buildings ≥
+ *     FULL_DETAIL_MIN_HEIGHT_M (20 m: the whole skyline, not the low-rise carpet; see the
+ *     noise-rule note in outer.mjs); elsewhere keep only buildings ≥ OUTER_MIN_HEIGHT_M (30 m).
+ *     Staten Island isn't fetched.
  *   A record whose base_bbl borough doesn't match its file (or is malformed) is dropped and
  *   counted (0 on 2026-11-21).
  *
@@ -68,7 +70,7 @@ import { readFile, writeFile, mkdir } from "fs/promises"
 import { gzipSync } from "zlib"
 import path from "path"
 import { project } from "./projection.mjs"
-import { BOROUGH, BOROUGH_NAME, OUTER_BOROUGHS, OUTER_MIN_HEIGHT_M, inFullDetailBox, boroughOf } from "./outer.mjs"
+import { BOROUGH, BOROUGH_NAME, OUTER_BOROUGHS, OUTER_MIN_HEIGHT_M, FULL_DETAIL_MIN_HEIGHT_M, inFullDetailBox, boroughOf } from "./outer.mjs"
 
 const ROOT = new URL("../../", import.meta.url).pathname
 const FT_TO_M = 0.3048
@@ -134,7 +136,7 @@ for (const [features, allowed] of SOURCES) for (const f of features) {
     if (hM < MIN_HEIGHT_OUTSIDE_M && !inKeepArea(clat)) { skippedShort++; perBorough[borough].short++; continue }
   } else {
     const box = inFullDetailBox(borough, clon, clat)
-    if (!box && hM < OUTER_MIN_HEIGHT_M) { skippedShort++; perBorough[borough].short++; continue }
+    if (hM < (box ? FULL_DETAIL_MIN_HEIGHT_M : OUTER_MIN_HEIGHT_M)) { skippedShort++; perBorough[borough].short++; continue }
     if (box) perBorough[borough].box++
   }
 
@@ -210,7 +212,7 @@ await writeFile(path.join(outDir, "city.bin"), buf)
 const gz = gzipSync(buf)
 console.log(`city.bin (CTY2, ${FIELDS} fields, heights in metres): ${records.length} buildings from ${totalFeatures} features`)
 console.log(`  dropped for height: ${dropped} (missing ${drop.missing}, non-numeric ${drop.nonNumeric}, zero ${drop.zero}, negative ${drop.negative}, > ${MAX_PLAUSIBLE_M} m ${drop.implausible})`)
-console.log(`  skipped: ${skippedShort} short (Manhattan < ${MIN_HEIGHT_OUTSIDE_M} m outside Midtown/FiDi; outer < ${OUTER_MIN_HEIGHT_M} m outside the full-detail boxes), ${skippedGeom} bad geometry, ${skippedBorough} wrong/malformed borough`)
+console.log(`  skipped: ${skippedShort} short (Manhattan < ${MIN_HEIGHT_OUTSIDE_M} m outside Midtown/FiDi; outer < ${FULL_DETAIL_MIN_HEIGHT_M} m in the full-detail boxes, < ${OUTER_MIN_HEIGHT_M} m elsewhere), ${skippedGeom} bad geometry, ${skippedBorough} wrong/malformed borough`)
 for (const [code, c] of Object.entries(perBorough)) {
   console.log(`  ${BOROUGH_NAME[code].padEnd(10)} ${String(c.kept).padStart(6)} kept` + (Number(code) === BOROUGH.manhattan ? "" : ` (${c.box} in a full-detail box)`) + `, ${c.short} short skipped`)
 }

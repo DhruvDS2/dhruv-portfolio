@@ -12,10 +12,11 @@
  *   5. Every building centre in city.bin sits inside ITS OWN borough's polygon (CTY2 field 8,
  *      the base_bbl borough code), within BUILDING_TOL (v1 part 5). Catches a mislabelled
  *      borough, a mirrored or shifted outer-borough build, and buildings in the water.
- *      Tolerance: 150 m. Real footprints on piers sit past the shoreline polygons: on the
- *      2026-11-21 data the worst is a Brooklyn Bridge Park pier building 99 m out (40.6996,
- *      −73.9988); Manhattan's worst is 28 m, the Bronx 41 m, Queens 11 m. A mirrored, shifted
- *      or mislabelled build misses by kilometres.
+ *      Tolerance: 150 m. Real footprints on piers sit past the shoreline polygons: with every
+ *      Downtown Brooklyn footprint kept (2026-11-21) the worst was a Brooklyn Bridge Park pier
+ *      building 99 m out (40.6996, −73.9988); in the shipped build Manhattan's worst is 28 m,
+ *      the Bronx 41 m, Queens 5 m, Brooklyn 0 m. A mirrored, shifted or mislabelled build
+ *      misses by kilometres.
  *
  * On (4): the brief asked for ~50 m, but real MTA shape data has ~164 vertices up
  * to 259 m outside the land polygons — tracks that hug the shoreline, cross bridges

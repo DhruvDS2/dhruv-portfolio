@@ -16,7 +16,16 @@ export const OUTER_BOROUGHS = [BOROUGH.bronx, BOROUGH.brooklyn, BOROUGH.queens]
 // Outside the full-detail boxes, outer-borough buildings are kept only from this roof height.
 export const OUTER_MIN_HEIGHT_M = 30
 
-// Full-detail boxes: every footprint of that borough whose ring centroid is inside is kept.
+// Inside the full-detail boxes the floor is lower, so the Downtown Brooklyn and LIC skylines
+// are whole (every mid- and high-rise), without the low-rise carpet around them.
+// Noise rule (v1 part 5): keeping EVERY footprint in the boxes (9,734 in Downtown Brooklyn,
+// median 12.5 m, mostly brownstones; 3,555 in LIC, median 8.4 m) made a solid wall that hid
+// the Brooklyn subway, its entrances and the Projects slab in the FiDi close-up. Set to 0 to
+// keep every footprint in the boxes again (fetch.mjs then downloads them all).
+export const FULL_DETAIL_MIN_HEIGHT_M = 20
+
+// Full-detail boxes: footprints of that borough whose ring centroid is inside are kept from
+// FULL_DETAIL_MIN_HEIGHT_M (instead of OUTER_MIN_HEIGHT_M).
 // Downtown Brooklyn: the brief's 40.680–40.705 N, −74.000…−73.970, widened west to −74.005
 //   so the Brooklyn Bridge Park piers are whole (borough-limited, so no Manhattan leaks in).
 // Long Island City: the brief's ~40.735–40.755 N, −73.960…−73.925, widened to −73.965 W and

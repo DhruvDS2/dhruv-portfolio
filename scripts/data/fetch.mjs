@@ -34,16 +34,17 @@
  *   buildings.geojson        Manhattan, all footprints: base_bbl like '1%'
  *                            (45,172 rows on 2026-11-21; 10,000 per page)
  *   buildings-outer.geojson  Bronx, Brooklyn, Queens scenery (v1 part 5, rules in outer.mjs):
- *                            borough 2/3/4 AND (height_roof ≥ 98 ft  OR  inside that borough's
- *                            full-detail box). The server filter is a SUPERSET (98 ft < 30 m,
- *                            within_box tests the polygon, not its centroid); build-city.mjs
- *                            applies the exact rule. Only the columns build/stats use.
+ *                            borough 2/3/4 AND (height_roof ≥ 98 ft  OR  (inside that borough's
+ *                            full-detail box AND height_roof ≥ 65 ft)). The server filter is a
+ *                            SUPERSET (98 ft < 30 m, 65 ft < 20 m, within_box tests the polygon,
+ *                            not its centroid); build-city.mjs applies the exact rule. Only the
+ *                            columns build/stats use. (3,269 rows on 2026-11-21; 1,000 per page.)
  *                            Staten Island is skipped (see outer.mjs).
  */
 import { mkdir, writeFile } from "fs/promises"
 import { execSync } from "child_process"
 import path from "path"
-import { OUTER_BOROUGHS, FULL_DETAIL_BOXES } from "./outer.mjs"
+import { OUTER_BOROUGHS, FULL_DETAIL_BOXES, OUTER_MIN_HEIGHT_M, FULL_DETAIL_MIN_HEIGHT_M } from "./outer.mjs"
 
 const ROOT = new URL("../../", import.meta.url).pathname
 const RAW = path.join(ROOT, "data-raw")
@@ -103,14 +104,18 @@ if (only.includes("buildings")) {
 }
 
 if (only.includes("outer")) {
+  // Feet thresholds rounded DOWN (a superset): build-city.mjs applies the exact metres rule.
+  const ft = (m) => Math.floor(m / 0.3048)
   const borough = OUTER_BOROUGHS.map(b => `starts_with(base_bbl,'${b}')`).join(" OR ")
   // within_box(col, top-left lat, top-left lon, bottom-right lat, bottom-right lon)
+  const inBox = (b) => `within_box(the_geom, ${b.north}, ${b.west}, ${b.south}, ${b.east})`
   const boxes = FULL_DETAIL_BOXES.map(b =>
-    `(starts_with(base_bbl,'${b.borough}') AND within_box(the_geom, ${b.north}, ${b.west}, ${b.south}, ${b.east}))`).join(" OR ")
+    `(starts_with(base_bbl,'${b.borough}') AND ${inBox(b)}` +
+    (FULL_DETAIL_MIN_HEIGHT_M > 0 ? ` AND height_roof >= ${ft(FULL_DETAIL_MIN_HEIGHT_M)})` : ")")).join(" OR ")
   await downloadPaged({
-    where: `(${borough}) AND (height_roof >= 98 OR ${boxes})`,
+    where: `(${borough}) AND (height_roof >= ${ft(OUTER_MIN_HEIGHT_M)} OR ${boxes})`,
     select: "the_geom, base_bbl, bin, name, height_roof, feature_code",
-    pageSize: 5000,
+    pageSize: 1000,
     dest: path.join(RAW, "buildings-outer.geojson"),
   })
 }
