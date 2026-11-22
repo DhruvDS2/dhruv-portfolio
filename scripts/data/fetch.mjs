@@ -4,7 +4,7 @@
  *
  *   node scripts/data/fetch.mjs                          # everything (what `npm run data` runs)
  *   node scripts/data/fetch.mjs --only buildings,boroughs # just these sources
- *     sources: buildings (Manhattan), outer (Bronx/Brooklyn/Queens), boroughs, gtfs
+ *     sources: buildings (Manhattan), outer (Bronx/Brooklyn/Queens/Staten Island), boroughs, gtfs
  *
  * Datasets verified 2026-11-20 (URLs re-verified live):
  *   NYC Building Footprints  ID: 5zhs-2jue (Socrata)  Height field: height_roof (feet)
@@ -28,18 +28,26 @@
  * base_bbl's first digit is the borough (1 MN, 2 BX, 3 BK, 4 QN, 5 SI), matching gthc-hcne's
  * borocode ("1".."5", checked against data-raw/boroughs.geojson).
  *
+ * 5zhs-2jue re-verified LIVE again 2026-11-22 (lane SI) from the same metadata URL: name
+ * "BUILDING", rows updated 2026-11-18T11:23:27Z (unchanged since the 11-21 check), and the
+ * same 16 fieldName → type pairs as listed above (base_bbl text, height_roof number, the_geom
+ * multipolygon, bin/feature_code number, name text). Staten Island counts on that day:
+ * 142,458 footprints with base_bbl starting '5'; 40 of them have height_roof ≥ 98 ft (all
+ * ≥ 30.2 m, so the exact ≥ 30 m rule keeps all 40).
+ *
  * Downloads (every building query is paginated: $order=base_bbl,:id + $limit/$offset until a
  * short page; base_bbl first because the old single 50k request came back in base_bbl order,
  * so Manhattan's record order in city.bin barely moves, and :id makes ties stable across pages):
  *   buildings.geojson        Manhattan, all footprints: base_bbl like '1%'
  *                            (45,172 rows on 2026-11-21; 10,000 per page)
- *   buildings-outer.geojson  Bronx, Brooklyn, Queens scenery (v1 part 5, rules in outer.mjs):
- *                            borough 2/3/4 AND (height_roof ≥ 98 ft  OR  (inside that borough's
- *                            full-detail box AND height_roof ≥ 65 ft)). The server filter is a
- *                            SUPERSET (98 ft < 30 m, 65 ft < 20 m, within_box tests the polygon,
- *                            not its centroid); build-city.mjs applies the exact rule. Only the
- *                            columns build/stats use. (3,269 rows on 2026-11-21; 1,000 per page.)
- *                            Staten Island is skipped (see outer.mjs).
+ *   buildings-outer.geojson  Bronx, Brooklyn, Queens, Staten Island scenery (v1 part 5 + lane SI,
+ *                            rules in outer.mjs): borough 2/3/4/5 AND (height_roof ≥ 98 ft  OR
+ *                            (inside that borough's full-detail box AND height_roof ≥ 65 ft)).
+ *                            Staten Island has no box, so it's only the ≥ 98 ft branch. The
+ *                            server filter is a SUPERSET (98 ft < 30 m, 65 ft < 20 m, within_box
+ *                            tests the polygon, not its centroid); build-city.mjs applies the
+ *                            exact rule. Only the columns build/stats use. (3,269 rows on
+ *                            2026-11-21 without Staten Island; 1,000 per page.)
  */
 import { mkdir, writeFile } from "fs/promises"
 import { execSync } from "child_process"

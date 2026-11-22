@@ -2,7 +2,8 @@
 /**
  * build-city.mjs — NYC buildings → CTY2 (one record per building)
  * Input:  data-raw/buildings.geojson        Manhattan (fetch.mjs, base_bbl like '1%')
- *         data-raw/buildings-outer.geojson  Bronx / Brooklyn / Queens scenery (fetch.mjs, v1 part 5)
+ *         data-raw/buildings-outer.geojson  Bronx / Brooklyn / Queens / Staten Island scenery
+ *                                           (fetch.mjs, v1 part 5 + lane SI)
  * Output: apps/web/public/data/city.bin
  * Dataset: NYC Open Data Building Footprints ID: 5zhs-2jue (Socrata)
  *
@@ -31,7 +32,8 @@
  *   per_record  uint8    8 (Float32 fields; was 7 before v1 part 5 — readers use this stride)
  *   padding     3 bytes  0x00
  *   data        count × 8 × Float32 LE: [cx, cz, w, d, angle, hM, delay, borough]
- *   Record order: Manhattan first (fetch order: base_bbl, :id), then the outer boroughs.
+ *   Record order: Manhattan first (fetch order: base_bbl, :id), then the outer boroughs in the
+ *   same order (2 Bronx, 3 Brooklyn, 4 Queens, 5 Staten Island last).
  *
  * Fields:
  *   cx, cz : projected centre of the oriented bounding box (scene units; 1 unit = 1 m)
@@ -53,15 +55,16 @@
  * Filter (metres):
  *   Manhattan: keep ALL buildings inside Midtown (≈40.748–40.768°N) and FiDi
  *     (south of ≈40.715°N); outside those areas keep only buildings ≥ 12 m.
- *   Bronx / Brooklyn / Queens (scenery, outer.mjs): inside their borough's full-detail box
- *     (Downtown Brooklyn, Long Island City; ring centroid) keep buildings ≥
+ *   Bronx / Brooklyn / Queens / Staten Island (scenery, outer.mjs): inside their borough's
+ *     full-detail box (Downtown Brooklyn, Long Island City; ring centroid) keep buildings ≥
  *     FULL_DETAIL_MIN_HEIGHT_M (20 m: the whole skyline, not the low-rise carpet; see the
  *     noise-rule note in outer.mjs); elsewhere keep only buildings ≥ OUTER_MIN_HEIGHT_M (30 m).
- *     Staten Island isn't fetched.
+ *     Staten Island has no box: only its towers ≥ 30 m (40 on 2026-11-22; lane SI).
  *   A record whose base_bbl borough doesn't match its file (or is malformed) is dropped and
  *   counted (0 on 2026-11-21).
  *
- * Outer-borough fields (data-raw/buildings-outer.geojson, fetched 2026-11-21): same schema
+ * Outer-borough fields (data-raw/buildings-outer.geojson, fetched 2026-11-21; re-fetched
+ * 2026-11-22 with Staten Island, the 3,269 Bronx/Brooklyn/Queens rows byte-identical): same schema
  * and parsing as Manhattan (height_roof a numeric string in feet, one polygon per
  * MultiPolygon); fetch.mjs selects only the_geom, base_bbl, bin, name, height_roof,
  * feature_code.
@@ -214,6 +217,6 @@ console.log(`city.bin (CTY2, ${FIELDS} fields, heights in metres): ${records.len
 console.log(`  dropped for height: ${dropped} (missing ${drop.missing}, non-numeric ${drop.nonNumeric}, zero ${drop.zero}, negative ${drop.negative}, > ${MAX_PLAUSIBLE_M} m ${drop.implausible})`)
 console.log(`  skipped: ${skippedShort} short (Manhattan < ${MIN_HEIGHT_OUTSIDE_M} m outside Midtown/FiDi; outer < ${FULL_DETAIL_MIN_HEIGHT_M} m in the full-detail boxes, < ${OUTER_MIN_HEIGHT_M} m elsewhere), ${skippedGeom} bad geometry, ${skippedBorough} wrong/malformed borough`)
 for (const [code, c] of Object.entries(perBorough)) {
-  console.log(`  ${BOROUGH_NAME[code].padEnd(10)} ${String(c.kept).padStart(6)} kept` + (Number(code) === BOROUGH.manhattan ? "" : ` (${c.box} in a full-detail box)`) + `, ${c.short} short skipped`)
+  console.log(`  ${BOROUGH_NAME[code].padEnd(13)} ${String(c.kept).padStart(6)} kept` + (Number(code) === BOROUGH.manhattan ? "" : ` (${c.box} in a full-detail box)`) + `, ${c.short} short skipped`)
 }
 console.log(`  raw ${(buf.length / 1e6).toFixed(2)} MB, gzip ${(gz.length / 1e6).toFixed(2)} MB`)

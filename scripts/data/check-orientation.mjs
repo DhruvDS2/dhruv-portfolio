@@ -261,3 +261,94 @@ if (failures.length) {
   process.exit(1)
 }
 console.log("orientation check passed.")
+
+// ── Lane SI: Staten Island (decision 21, Nov 22) ────────────────────────────────
+// A separate block so other lanes can append theirs; it runs after the checks above pass
+// and reuses their helpers (ringsByBorough, pointInRing, distToBorough, city, subway).
+//   SI-1. Staten Island exists as land: borough 5 is in the raw rings AND in boroughs.json
+//         (what the L1/L2 land tint draws).
+//   SI-2. Every Staten Island building (city.bin field 8 = 5) has its centre INSIDE the
+//         Staten Island polygon: strict, no shoreline tolerance (the sparse ≥ 30 m towers
+//         stand inland; 0 m on 2026-11-22). A mislabelled base_bbl or a shifted build fails.
+//   SI-3. The SIR: route "SI" is in subway.json with its GTFS colour (routes.txt
+//         route_color) and shapes, every shape vertex is on Staten Island (±TOL, like check
+//         4), and every SIR station (the parent stations of the stops its GTFS trips serve:
+//         trips.txt → stop_times.txt → stops.txt) is in subway.json and INSIDE the Staten
+//         Island polygon (strict; 21 stations, St George to Tottenville, on 2026-11-22).
+{
+  const SI = 5
+  const siFail = []
+  const siRings = ringsByBorough.get(SI) ?? []
+  const siJson = JSON.parse(await readFile(path.join(DATA, "boroughs.json"), "utf8")).boroughs.find(b => String(b.id) === String(SI))
+  const landOk = siRings.length > 0 && !!siJson && siJson.rings.length > 0
+  console.log(`  ${landOk ? "✓" : "✗"} Staten Island land: ${siRings.length} raw polygons, ${siJson?.rings.length ?? 0} rings in boroughs.json`)
+  if (!landOk) siFail.push("Staten Island (borocode 5) is missing from the borough rings or boroughs.json")
+
+  if (stride >= 8) {
+    let n = 0, inside = 0, worst = 0, at = ""
+    for (let i = 0; i < count; i++) {
+      const o = i * stride
+      if (city[o + 7] !== SI) continue
+      n++
+      const d = distToBorough(city[o], city[o + 1], siRings)
+      if (d === 0) inside++
+      else if (d > worst) { worst = d; at = `#${i} ${(LAT0 - city[o + 1] / K).toFixed(4)}, ${(city[o] / (cosLat * K) + LON0).toFixed(4)}` }
+    }
+    const ok = n > 0 && inside === n
+    console.log(`  ${ok ? "✓" : "✗"} Staten Island buildings inside the Staten Island polygon: ${inside}/${n} (strict${worst ? `; worst ${worst.toFixed(0)} m out at ${at}` : ""})`)
+    if (!ok) siFail.push(n === 0 ? "no Staten Island buildings in city.bin" : `${n - inside}/${n} Staten Island building centres outside the Staten Island polygon`)
+  }
+
+  // Plain comma split: trips/stop_times/stops.txt have no quoted fields (2026-11-22); a row
+  // with a different field count than its header fails instead of shifting columns.
+  // routes.txt has quoted descriptions with commas, so only its trailing columns are read.
+  const csv = async (f, plain = true) => {
+    const [head, ...rows] = (await readFile(path.join(ROOT, "data-raw/gtfs", f), "utf8")).trim().split(/\r?\n/)
+    const h = head.split(",")
+    if (plain) for (const r of rows) if (r.split(",").length !== h.length) { console.error(`  ✗ ${f}: unexpected quoting/field count in "${r.slice(0, 80)}"`); process.exit(1) }
+    return { col: (name) => h.indexOf(name), rows }
+  }
+  const routesTxt = await csv("routes.txt", false)
+  const siRouteRow = routesTxt.rows.find(r => r.startsWith("SI,"))
+  const gtfsColor = siRouteRow ? "#" + siRouteRow.split(",").at(-3) : null // route_color is 3rd from the end (route_text_color, route_sort_order follow)
+  const sir = subway.routes.find(r => r.id === "SI")
+  const colorOk = !!sir && !!gtfsColor && sir.color.toUpperCase() === gtfsColor.toUpperCase() && routesTxt.col("route_color") === routesTxt.col("route_sort_order") - 2
+  console.log(`  ${colorOk ? "✓" : "✗"} SIR in subway.json: ${sir ? `${sir.shapes.length} shapes, colour ${sir.color}` : "missing"} (GTFS route_color ${gtfsColor ?? "missing"})`)
+  if (!colorOk) siFail.push(`SIR route missing from subway.json or its colour isn't GTFS's (${sir?.color} vs ${gtfsColor})`)
+  if (sir) {
+    let nv = 0, off = 0
+    for (const sh of sir.shapes) for (const [x, z] of sh) { nv++; if (distToBorough(x, z, siRings) > TOL) off++ }
+    console.log(`  ${off === 0 ? "✓" : "✗"} SIR shape vertices on Staten Island: ${nv - off}/${nv} (±${TOL}u)`)
+    if (off > 0) siFail.push(`${off}/${nv} SIR shape vertices off Staten Island`)
+  }
+
+  const trips = await csv("trips.txt")
+  const [tRoute, tTrip] = [trips.col("route_id"), trips.col("trip_id")]
+  const siTrips = new Set(trips.rows.map(r => r.split(",")).filter(c => c[tRoute] === "SI").map(c => c[tTrip]))
+  const stopTimes = await csv("stop_times.txt")
+  const [stTrip, stStop] = [stopTimes.col("trip_id"), stopTimes.col("stop_id")]
+  const siStops = new Set()
+  for (const r of stopTimes.rows) { const c = r.split(","); if (siTrips.has(c[stTrip])) siStops.add(c[stStop]) }
+  const stopsTxt = await csv("stops.txt")
+  const [sId, sParent] = [stopsTxt.col("stop_id"), stopsTxt.col("parent_station")]
+  const parentOf = new Map(stopsTxt.rows.map(r => r.split(",")).map(c => [c[sId], c[sParent] || c[sId]]))
+  const siStations = [...new Set([...siStops].map(s => parentOf.get(s) ?? s))].sort()
+  const byId = new Map(subway.stations.map(s => [s.id, s]))
+  const bad = []
+  for (const id of siStations) {
+    const s = byId.get(id)
+    if (!s) { bad.push(`${id} not in subway.json`); continue }
+    const d = distToBorough(s.x, s.y, siRings)
+    if (d !== 0) bad.push(`${s.name} (${id}) ${d.toFixed(0)} m off Staten Island`)
+  }
+  const stOk = siStations.length > 0 && bad.length === 0
+  console.log(`  ${stOk ? "✓" : "✗"} SIR stations on Staten Island: ${siStations.length - bad.length}/${siStations.length} (${siTrips.size} SI trips; strict)`)
+  if (!stOk) siFail.push(siStations.length === 0 ? "no SIR stations found in GTFS" : `SIR stations: ${bad.slice(0, 5).join("; ")}`)
+
+  if (siFail.length) {
+    console.error("\nStaten Island check FAILED:")
+    for (const f of siFail) console.error("  ✗ " + f)
+    process.exit(1)
+  }
+  console.log("Staten Island checks passed.")
+}
