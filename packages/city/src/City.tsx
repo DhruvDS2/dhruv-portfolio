@@ -1,5 +1,5 @@
 "use client"
-import { Canvas, useFrame } from "@react-three/fiber"
+import { Canvas, useFrame, useThree } from "@react-three/fiber"
 import { Suspense, lazy, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState } from "react"
 import type * as THREE from "three"
 import type { BoroughData, CityProps, CityBounds, ProjectStation, SectionDef, SubwayData } from "./types"
@@ -26,6 +26,7 @@ import type { TuneValues } from "./controls/TunePanel"
 import { loadTravel, type TravelIndex } from "./travel/data"
 import { LayerRenderer, LeadLight, RideDriver, createRideState } from "./travel/RideLayer"
 import { createCityApi } from "./travel/cityApi"
+import { DIVE_REGION_FPS, createDiveState, regionMode, type DiveState, type RegionMode } from "./travel/dive"
 
 // The Leva panel (and leva itself) is a separate chunk, only in development and only
 // rendered with ?tune. `process.env.NODE_ENV` is inlined at build time, so the
@@ -145,6 +146,46 @@ function ReadyProbe({ ready, onReady }: { ready: boolean; onReady: () => void })
   return null
 }
 
+// Station dive (lane S1): while a page's header band is the render region (CityApi.setRenderRegion),
+// the loop runs on demand at DIVE_REGION_FPS, and stops while the band is scrolled off-screen.
+function useRegionMode(dive: DiveState): RegionMode {
+  const [mode, setMode] = useState<RegionMode>("off")
+  useEffect(() => {
+    const update = () => setMode(regionMode(dive, window.innerWidth, window.innerHeight, window.scrollY))
+    dive.onRegion = update
+    update()
+    return () => { if (dive.onRegion === update) dive.onRegion = null }
+  }, [dive])
+  const regionOn = mode !== "off"
+  useEffect(() => {
+    if (!regionOn) return
+    const update = () => setMode(regionMode(dive, window.innerWidth, window.innerHeight, window.scrollY))
+    window.addEventListener("scroll", update, { passive: true })
+    window.addEventListener("resize", update)
+    return () => { window.removeEventListener("scroll", update); window.removeEventListener("resize", update) }
+  }, [dive, regionOn])
+  return mode
+}
+
+// The 30 fps clock for frameloop "demand": one invalidate() per 1/fps (rAF-aligned; 4 ms jitter slack,
+// so 60 Hz renders every 2nd frame and 120 Hz every 4th).
+function RegionClock({ fps }: { fps: number }) {
+  const invalidate = useThree(s => s.invalidate)
+  useEffect(() => {
+    let raf = 0, last = -Infinity
+    const step = 1000 / fps
+    const tick = (now: number) => {
+      raf = requestAnimationFrame(tick)
+      if (now - last < step - 4) return
+      last = now
+      invalidate()
+    }
+    raf = requestAnimationFrame(tick)
+    return () => cancelAnimationFrame(raf)
+  }, [invalidate, fps])
+  return null
+}
+
 // travel.json (lane T2) sits next to subway.json; CityProps.data has no `travel` key yet
 // (docs/handoffs/t2-to-i.md #2).
 const travelUrlFor = (subwayUrl: string) => subwayUrl.replace(/[^/]*$/, "travel.json")
@@ -191,7 +232,10 @@ export function City({
   const projectsRef = useRef<readonly ProjectStation[] | undefined>(projects)
   useEffect(() => { subwayRef.current = subwayData; projectsRef.current = projects })
   const ride = useMemo(() => createRideState(), [])
-  useImperativeHandle(ref, () => createCityApi({ ride, travel: travelRef, subway: subwayRef, projects: projectsRef }), [ride])
+  // Station dive (lane S1): setDivePose / frameBand / setRenderRegion / getLabelRect state.
+  const dive = useMemo(() => createDiveState({ subway: subwayRef, travel: travelRef, projects: projectsRef }), [])
+  const region = useRegionMode(dive)
+  useImperativeHandle(ref, () => createCityApi({ ride, dive, travel: travelRef, subway: subwayRef, projects: projectsRef }), [ride, dive])
   const l1Ref = useRef<THREE.Group>(null)
   const l2Ref = useRef<THREE.Group>(null)
   const betweenRef = useRef<THREE.Group>(null)
@@ -246,7 +290,7 @@ export function City({
     <div ref={wrapRef} style={{ position: "relative", width: "100%", height: "100%" }}>
       <Canvas
         orthographic
-        frameloop={paused ? "never" : "always"}
+        frameloop={paused || region === "hidden" ? "never" : region === "on" ? "demand" : "always"}
         dpr={[1, 2]}
         gl={{ antialias: true, alpha: false }}
         style={{ background: COLORS.bg, width: "100%", height: "100%" }}
@@ -266,10 +310,12 @@ export function City({
             pivot={pivot}
             startView={startView}
             ride={ride}
+            dive={dive}
           />
           {/* The ride (lane T2): pose → frame before everything else; the render pass after. */}
           <RideDriver state={ride} subway={subwayData} travel={travelRef} gap={gap} />
-          <LayerRenderer state={ride} l1={l1Ref} l2={l2Ref} between={betweenRef} />
+          <LayerRenderer state={ride} l1={l1Ref} l2={l2Ref} between={betweenRef} dive={dive} />
+          {region === "on" && !paused && <RegionClock fps={DIVE_REGION_FPS} />}
           {/* L1 — underground. Plane and outlines sit just below the ribbons (y −2/−1). */}
           <group ref={l1Ref} position={[0, 0, 0]}>
             <GridPlane rect={plane} step={GRID_STEP} y={-2} order={-10}
