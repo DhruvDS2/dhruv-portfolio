@@ -1,7 +1,8 @@
 "use client"
 import { Canvas, useFrame } from "@react-three/fiber"
-import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from "react"
-import type { BoroughData, CityProps, CityBounds, SectionDef } from "./types"
+import { Suspense, lazy, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState } from "react"
+import type * as THREE from "three"
+import type { BoroughData, CityProps, CityBounds, ProjectStation, SectionDef, SubwayData } from "./types"
 import type { CityData } from "./loaders"
 import { CameraRig } from "./scene/CameraRig"
 import { project } from "./projection"
@@ -22,6 +23,9 @@ import { useCityData } from "./hooks/useCityData"
 import { useOnScreen } from "./hooks/useOnScreen"
 import { PerfOverlay, PerfProbe } from "./controls/Perf"
 import type { TuneValues } from "./controls/TunePanel"
+import { loadTravel, type TravelIndex } from "./travel/data"
+import { LayerRenderer, LeadLight, RideDriver, createRideState } from "./travel/RideLayer"
+import { createCityApi } from "./travel/cityApi"
 
 // The Leva panel (and leva itself) is a separate chunk, only in development and only
 // rendered with ?tune. `process.env.NODE_ENV` is inlined at build time, so the
@@ -141,7 +145,12 @@ function ReadyProbe({ ready, onReady }: { ready: boolean; onReady: () => void })
   return null
 }
 
+// travel.json (lane T2) sits next to subway.json; CityProps.data has no `travel` key yet
+// (docs/handoffs/t2-to-i.md #2).
+const travelUrlFor = (subwayUrl: string) => subwayUrl.replace(/[^/]*$/, "travel.json")
+
 export function City({
+  ref,
   data,
   sections,
   onFocus,
@@ -167,6 +176,25 @@ export function City({
     onProgress?.(p)
   }, [dev.perf, onProgress])
   const { city: cityData, subway: subwayData, boroughs: boroughData, settled } = useCityData(data, progress)
+
+  // ── Subway ride (lane T2) + the CityApi ref ──────────────────────────────
+  // travel.json loads once the map's own data has settled (it never competes with city.bin).
+  const travelRef = useRef<TravelIndex | null>(null)
+  const travelUrl = travelUrlFor(data.subway)
+  useEffect(() => {
+    if (!settled) return
+    let live = true
+    loadTravel(travelUrl).then(t => { if (live) travelRef.current = t })
+    return () => { live = false }
+  }, [settled, travelUrl])
+  const subwayRef = useRef<SubwayData | null>(null)
+  const projectsRef = useRef<readonly ProjectStation[] | undefined>(projects)
+  useEffect(() => { subwayRef.current = subwayData; projectsRef.current = projects })
+  const ride = useMemo(() => createRideState(), [])
+  useImperativeHandle(ref, () => createCityApi({ ride, travel: travelRef, subway: subwayRef, projects: projectsRef }), [ride])
+  const l1Ref = useRef<THREE.Group>(null)
+  const l2Ref = useRef<THREE.Group>(null)
+  const betweenRef = useRef<THREE.Group>(null)
 
   // Precedence: live ?tune panel > URL (?gap, ?vs) > props > defaults.
   const gap = tune?.layerGap ?? dev.gap ?? layerGap
@@ -237,19 +265,27 @@ export function City({
             islandPoints={islandPoints}
             pivot={pivot}
             startView={startView}
+            ride={ride}
           />
+          {/* The ride (lane T2): pose → frame before everything else; the render pass after. */}
+          <RideDriver state={ride} subway={subwayData} travel={travelRef} gap={gap} />
+          <LayerRenderer state={ride} l1={l1Ref} l2={l2Ref} between={betweenRef} />
           {/* L1 — underground. Plane and outlines sit just below the ribbons (y −2/−1). */}
-          <group position={[0, 0, 0]}>
+          <group ref={l1Ref} position={[0, 0, 0]}>
             <GridPlane rect={plane} step={GRID_STEP} y={-2} order={-10}
               fillColor={look.planeColor} fillOpacity={look.planeOpacity}
               gridColor={look.gridColor} gridOpacity={look.gridL1} edgeOpacity={PLANE_EDGE_L1} />
             {boroughData && <Boroughs data={boroughData} rect={plane} y={-1} order={-8} lineOpacity={look.boroughLineL1} />}
-            {subwayData && <SubwayLines routes={subwayData.routes} />}
-            {subwayData && <Trains subway={subwayData} reducedMotion={reducedMotion} />}
+            {subwayData && <SubwayLines routes={subwayData.routes} dim={ride.dim} />}
+            {subwayData && <Trains subway={subwayData} reducedMotion={reducedMotion} dim={ride.dim} />}
+            <LeadLight state={ride} />
           </group>
-          {subwayData && <Entrances stations={subwayData.stations} layerGap={gap} />}
+          {/* Between the layers; drawn with L2 while it fades (RideLayer LayerRenderer). */}
+          <group ref={betweenRef}>
+            {subwayData && <Entrances stations={subwayData.stations} layerGap={gap} />}
+          </group>
           {/* L2 — street level */}
-          <group position={[0, gap, 0]}>
+          <group ref={l2Ref} position={[0, gap, 0]}>
             <GridPlane rect={plane} step={GRID_STEP} y={-2} order={-6}
               fillColor={look.planeColor} fillOpacity={look.planeOpacity}
               gridColor={look.gridColor} gridOpacity={look.gridL2} edgeOpacity={PLANE_EDGE_L2} />

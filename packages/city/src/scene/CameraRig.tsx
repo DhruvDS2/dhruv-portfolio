@@ -5,6 +5,7 @@ import type { OrthographicCamera } from "three"
 import { CAMERA, FRAMING, ZOOM } from "../constants"
 import { project } from "../projection"
 import { fromTouch, useTouchGestures, type TouchGestureApi } from "../hooks/useTouchGestures"
+import { blendRideCamera, camParams, type RideFrame } from "../travel/pose"
 
 const DEG = Math.PI / 180
 // Correction 1: the mock's tilt=56° is measured from straight down, i.e. 34°
@@ -78,6 +79,9 @@ const _right = new THREE.Vector3()
 const _up = new THREE.Vector3()
 const _dir = new THREE.Vector3()
 const _look = new THREE.Vector3()
+// Ride (lane T2): this frame's map params, and what is applied (= map outside a ride).
+const _map = camParams()
+const _cam = camParams()
 
 function basis(pitch: number, yaw: number) {
   _euler.set(pitch, yaw, 0, "YXZ")
@@ -110,6 +114,7 @@ export function CameraRig({
   islandPoints,
   pivot,
   startView = null,
+  ride = null,
 }: {
   reducedMotion: boolean
   pitchDeg?: number
@@ -118,6 +123,9 @@ export function CameraRig({
   islandPoints: Float32Array | null  // zoom-out floor: the whole land (all 5 boroughs)
   pivot: [number, number, number]    // rotation centre for parallax (core centre, mid-gap)
   startView?: { x: number; y: number; z: number; zoom: number } | null // ?cam= review close-up
+  /** The subway ride (travel/RideLayer.tsx): its frame, evaluated earlier in the same frame. Inactive
+   *  (pose 0/0) → the map view, untouched; active → blendRideCamera(map, frame). */
+  ride?: { frame: RideFrame } | null
 }) {
   const { camera, gl, size } = useThree()
   // `focus` is the world point drawn at the framing rect's centre (`anchor`, px from the
@@ -283,23 +291,34 @@ export function CameraRig({
     return () => window.removeEventListener("mousemove", onMove)
   }, [reducedMotion, lastTouchMs])
 
+  // The ride's focus, published as camera.userData.focus while riding (window-light fade).
+  const rideFocus = useRef(new THREE.Vector3())
+
   // Apply zoom + placement (+ eased parallax) every frame. Refs only, no React state.
   useFrame(() => {
     const ortho = camera as OrthographicCamera
-    const z = Math.min(ZOOM.maxOverCore * fitZoom.current, Math.max(minFactor.current * fitZoom.current, effZoom()))
-    if (Math.abs(ortho.zoom - z) > 1e-4) { ortho.zoom = z; ortho.updateProjectionMatrix() }
-    camera.userData.zoomFactor = z / fitZoom.current
     const p = parallax.current
     if (!reducedMotion) {
       p.yaw += (p.tYaw - p.yaw) * CAMERA.lerp
       p.tilt += (p.tTilt - p.tilt) * CAMERA.lerp
     }
-    basis(pitch + p.tilt, yaw + p.yaw)
+    // The map view's params; during a ride (lane T2) blended toward the ride camera.
+    _map.zoom = Math.min(ZOOM.maxOverCore * fitZoom.current, Math.max(minFactor.current * fitZoom.current, effZoom()))
+    _map.fx = focus.current.x; _map.fy = focus.current.y; _map.fz = focus.current.z
+    _map.ax = anchor.current.x; _map.ay = anchor.current.y
+    _map.pitch = pitch + p.tilt; _map.yaw = yaw + p.yaw
+    const riding = !!ride?.frame.active
+    const c = riding ? blendRideCamera(_map, ride!.frame, _cam) : _map
+    const z = c.zoom
+    if (Math.abs(ortho.zoom - z) > 1e-4) { ortho.zoom = z; ortho.updateProjectionMatrix() }
+    camera.userData.zoomFactor = z / fitZoom.current
+    camera.userData.focus = riding ? rideFocus.current.set(c.fx, c.fy, c.fz) : focus.current
+    basis(c.pitch, c.yaw)
     camera.quaternion.copy(_q)
     // Look point: offset from focus so focus lands on the framing rect's centre.
-    _look.copy(focus.current)
-      .addScaledVector(_right, -anchor.current.x / z)
-      .addScaledVector(_up, anchor.current.y / z)
+    _look.set(c.fx, c.fy, c.fz)
+      .addScaledVector(_right, -c.ax / z)
+      .addScaledVector(_up, c.ay / z)
     camera.position.copy(_look).addScaledVector(_dir, DIST)
   })
 

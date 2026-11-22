@@ -1,7 +1,7 @@
 "use client"
 import { usePathname, useRouter } from "next/navigation"
-import { useCallback, useEffect, useRef, useState, type RefObject } from "react"
-import type { ProjectStation, SectionId } from "@dhruv/city"
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type RefObject } from "react"
+import type { CityApi, ProjectStation, SectionId } from "@dhruv/city"
 import { TRANSITION } from "@dhruv/city/constants"
 import { sectionForPath } from "@/lib/sections"
 import { CityHero } from "./CityHero"
@@ -21,12 +21,37 @@ import { ZoneKeys } from "./ZoneKeys"
  *
  * Same box (full width × 100svh) in every mode, so switching never resizes the canvas.
  * The page content sits above it in `.sg-page` (globals.css); `data-city-stage` exposes the mode.
+ *
+ * CityApi (lane T2): the stage owns <City>'s ref and publishes it through useCityApi() / getCityApi()
+ * below. A module store rather than a React context: the stage is a sibling of the pages in the
+ * root layout, not their ancestor, and a context would mean wrapping {children} in layout.tsx.
  */
-type StageMode = "home" | "section" | "off"
+type StageMode = "home" | "section" | "dev" | "off"
+
+// Dev-only proof routes that drive the persistent map through useCityApi() (e.g. /dev/ride, lane T2).
+const DEV_MAP_ROUTES = process.env.NODE_ENV !== "production" ? ["/dev/ride"] : []
 
 function modeFor(pathname: string | null): StageMode {
   if (pathname === "/") return "home"
+  if (pathname && DEV_MAP_ROUTES.includes(pathname)) return "dev"
   return sectionForPath(pathname) ? "section" : "off"
+}
+
+// ── CityApi store ────────────────────────────────────────────────────────────
+let cityApi: CityApi | null = null
+const apiListeners = new Set<() => void>()
+function publishCityApi(api: CityApi | null) {
+  if (api === cityApi) return
+  cityApi = api
+  for (const l of apiListeners) l()
+}
+const subscribeCityApi = (l: () => void) => { apiListeners.add(l); return () => { apiListeners.delete(l) } }
+
+/** The live map's CityApi, for code outside React (S4/T4's travelTo, lib/travel.ts). null until the scene has loaded. */
+export function getCityApi(): CityApi | null { return cityApi }
+/** The live map's CityApi; re-renders when the scene mounts or unmounts. null before the lazy scene has loaded. */
+export function useCityApi(): CityApi | null {
+  return useSyncExternalStore(subscribeCityApi, getCityApi, () => null)
 }
 
 // "/": the stage scrolls with the document, so an IntersectionObserver tells us when it's gone.
@@ -96,6 +121,9 @@ export function CityStage({ layerGap, verticalScale, projects }: CityStageProps)
   const [loaded, setLoaded] = useState(mode !== "off")
   useEffect(() => { if (mode !== "off") setLoaded(true) }, [mode])
 
+  // <City>'s imperative handle (React 19 callback ref, through CityHero and next/dynamic).
+  const setCityRef = useCallback((api: CityApi | null) => publishCityApi(api), [])
+
   const onScreen = useStageOnScreen(ref, mode === "home")
   const bandVisible = useBandVisible(mode === "section")
   const paused = mode === "off" || (mode === "home" && !onScreen) || (mode === "section" && !bandVisible)
@@ -108,7 +136,7 @@ export function CityStage({ layerGap, verticalScale, projects }: CityStageProps)
 
   useEffect(() => { if (mode !== "home") setZoneFocus(null) }, [mode])
 
-  const position = mode === "home" ? "absolute" : "fixed"
+  const position = mode === "home" || mode === "dev" ? "absolute" : "fixed"
   return (
     <>
       <div
@@ -127,6 +155,7 @@ export function CityStage({ layerGap, verticalScale, projects }: CityStageProps)
             showReset={mode === "home"}
             onSectionOpen={onSectionOpen}
             onProjectOpen={onProjectOpen}
+            cityRef={setCityRef}
           />
         )}
       </div>

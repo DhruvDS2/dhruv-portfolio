@@ -13,6 +13,10 @@ import { project } from "../projection"
 // that station's line and cap brighten by PULSE_BOOST for ~1 s, eased, through a
 // per-vertex aPulse attribute (still two draw calls; uploaded only while a pulse runs).
 //
+// Ride descend (lane T2): the trip's origin entrance is held bright (entranceHold: a station id
+// and a 0…1 level written by the ride every frame) while the camera drops through it. Same
+// attribute, same boost, no extra draw call.
+//
 // Which stations: the default-view core (CORE_BOUNDS_LATLON, the same box the
 // camera frames) grown by MARGIN_M on every side, through the shared projection.
 // The margin keeps entrances from stopping hard at the frame edge under parallax.
@@ -50,6 +54,15 @@ export function entrancePulses(scene: THREE.Object3D): Map<string, number> {
   let m = scene.userData[PULSES_KEY] as Map<string, number> | undefined
   if (!m) { m = new Map(); scene.userData[PULSES_KEY] = m }
   return m
+}
+
+// Ride descend → entrance link (lane T2): the ride writes { id, level } every frame; level 0 = off.
+const HOLD_KEY = "cityEntranceHold"
+export interface EntranceHold { id: string | null; level: number }
+export function entranceHold(scene: THREE.Object3D): EntranceHold {
+  let h = scene.userData[HOLD_KEY] as EntranceHold | undefined
+  if (!h) { h = { id: null, level: 0 }; scene.userData[HOLD_KEY] = h }
+  return h
 }
 
 // Pulse level (0…1) from its phase in seconds; phase ≥ RISE + FALL is rest.
@@ -203,7 +216,9 @@ export function Entrances({ stations, layerGap, progress = 1 }: EntrancesProps) 
 
     // Train link: advance running pulses, start new ones, upload only while any runs.
     const pulses = scene.userData[PULSES_KEY] as Map<string, number> | undefined
-    if (!pulses?.size && !pulse.active) return
+    const hold = scene.userData[HOLD_KEY] as EntranceHold | undefined
+    const holding = !!hold?.id && hold.level > 0
+    if (!pulses?.size && !pulse.active && !holding) return
     const rest = PULSE_RISE_S + PULSE_FALL_S, dt = Math.min(delta, 0.1)
     const lineA = lines.getAttribute("aPulse") as THREE.BufferAttribute
     const capA = caps.getAttribute("aPulse") as THREE.BufferAttribute
@@ -218,7 +233,8 @@ export function Entrances({ stations, layerGap, progress = 1 }: EntrancesProps) 
         if (clock.elapsedTime - t > rest) p = rest // stale (e.g. after a pause)
       } else if (p < rest) p += dt
       pulse.phase[i] = p
-      const g = p < rest ? pulseLevel(p) : 0
+      let g = p < rest ? pulseLevel(p) : 0
+      if (holding && shown[i].id === hold!.id) g = Math.max(g, Math.min(1, hold!.level))
       if (g > 0) any = true
       if (la[i * 2] !== g) {
         la[i * 2] = la[i * 2 + 1] = g

@@ -1,0 +1,303 @@
+{
+  "when": "2026-11-22T22:45:05.937Z",
+  "base": "http://localhost:3117",
+  "mode": "chromium new-headless (ANGLE/Metal GPU)",
+  "viewports": [
+    {
+      "viewport": "desktop",
+      "trips": [
+        {
+          "trip": "about>experience",
+          "legs": [
+            "2: Times Sq-42 St → Wall St (6107 m)"
+          ],
+          "schedule": {
+            "descend": 0.5,
+            "ride": 1.7522431259044864,
+            "moving": 1.7522431259044864,
+            "total": 2.2522431259044864,
+            "transfers": 0,
+            "phone": false
+          },
+          "frames": [
+            {
+              "t": 0,
+              "calls": 26,
+              "file": "frames/about-experience-desktop-0.jpg",
+              "readout": "t 0.00 / 2.25 s   map"
+            },
+            {
+              "t": 0.25,
+              "calls": 25,
+              "file": "frames/about-experience-desktop-1.jpg",
+              "readout": "t 0.25 / 2.25 s   descend 50%   next stop: 34 St-Penn Station"
+            },
+            {
+              "t": 0.5,
+              "calls": 26,
+              "file": "frames/about-experience-desktop-2.jpg",
+              "readout": "t 0.50 / 2.25 s   descend 100%   next stop: 34 St-Penn Station"
+            },
+            {
+              "t": 0.763,
+              "calls": 26,
+              "file": "frames/about-experience-desktop-3.jpg",
+              "readout": "t 0.76 / 2.25 s   leg 1/1 · 2 · 366 / 6107 m   next stop: 34 St-Penn Station"
+            },
+            {
+              "t": 1.113,
+              "calls": 27,
+              "file": "frames/about-experience-desktop-4.jpg",
+              "readout": "t 1.11 / 2.25 s   leg 1/1 · 2 · 1832 / 6107 m   next stop: 14 St"
+            },
+            {
+              "t": 1.464,
+              "calls": 26,
+              "file": "frames/about-experience-desktop-5.jpg",
+              "readout": "t 1.46 / 2.25 s   leg 1/1 · 2 · 3460 / 6107 m   next stop: Chambers St"
+            },
+            {
+              "t": 1.814,
+              "calls": 25,
+              "file": "frames/about-experience-desktop-6.jpg",
+              "readout": "t 1.81 / 2.25 s   leg 1/1 · 2 · 5089 / 6107 m   next stop: Park Place"
+            },
+            {
+              "t": 2.252,
+              "calls": 25,
+              "file": "frames/about-experience-desktop-7.jpg",
+              "readout": "t 2.25 / 2.25 s   leg 1/1 · 2 · 6107 / 6107 m"
+            }
+          ],
+          "play": {
+            "fps": 60,
+            "callsMax": 27,
+            "callsMin": 24
+          }
+        },
+        {
+          "trip": "interests>life",
+          "legs": [
+            "1: 79 St → Times Sq-42 St (3317 m)",
+            "Q: Times Sq-42 St → Lexington Av/63 St (2868 m)",
+            "6: 59 St → 77 St (1409 m)"
+          ],
+          "schedule": {
+            "descend": 0.5,
+            "ride": 2.258983502170767,
+            "moving": 1.958983502170767,
+            "total": 2.758983502170767,
+            "transfers": 2,
+            "phone": false
+          },
+          "frames": [
+            {
+              "t": 0,
+              "calls": 26,
+              "file": "frames/interests-life-desktop-0.jpg",
+              "readout": "t 0.00 / 2.76 s   map"
+            },
+            {
+              "t": 0.25,
+              "calls": 24,
+              "file": "frames/interests-life-desktop-1.jpg",
+              "readout": "t 0.25 / 2.76 s   descend 50%   next stop: 72 St"
+            },
+            {
+              "t": 0.5,
+              "calls": 25,
+              "file": "frames/interests-life-desktop-2.jpg",
+              "readout": "t 0.50 / 2.76 s   descend 100%   next stop: 72 St"
+            },
+            {
+              "t": 0.839,
+              "calls": 25,
+              "file": "frames/interests-life-desktop-3.jpg",
+              "readout": "t 0.84 / 2.76 s   leg 1/3 · 1 · 1199 / 3317 m   next stop: 59 St-Columbus Circle"
+            },
+            {
+              "t": 1.291,
+              "calls": 26,
+              "file": "frames/interests-life-desktop-4.jpg",
+              "readout": "t 1.29 / 2.76 s   leg 1/3 · 1 · 3266 / 3317 m   next stop: Times Sq-42 St"
+            },
+            {
+              "t": 1.742,
+              "calls": 26,
+              "file": "frames/interests-life-desktop-5.jpg",
+              "readout": "t 1.74 / 2.76 s   leg 2/3 · Q · 746 / 2868 m   next stop: 57 St-7 Av"
+            },
+            {
+              "t": 2.194,
+              "calls": 24,
+              "file": "frames/interests-life-desktop-6.jpg",
+              "readout": "t 2.19 / 2.76 s   leg 2/3 · Q · 2831 / 2868 m   next stop: Lexington Av/63 St"
+            },
+            {
+              "t": 2.759,
+              "calls": 26,
+              "file": "frames/interests-life-desktop-7.jpg",
+              "readout": "t 2.76 / 2.76 s   leg 3/3 · 6 · 1409 / 1409 m"
+            }
+          ],
+          "play": {
+            "fps": 60,
+            "callsMax": 26,
+            "callsMin": 23
+          }
+        }
+      ],
+      "errors": [
+        "warning: THREE.Clock: This module has been deprecated. Please use THREE.Timer instead."
+      ]
+    },
+    {
+      "viewport": "phone",
+      "trips": [
+        {
+          "trip": "about>experience",
+          "legs": [
+            "2: Times Sq-42 St → Wall St (6107 m)"
+          ],
+          "schedule": {
+            "descend": 0.5,
+            "ride": 1.2265701881331403,
+            "moving": 1.2265701881331403,
+            "total": 1.7265701881331403,
+            "transfers": 0,
+            "phone": true
+          },
+          "frames": [
+            {
+              "t": 0,
+              "calls": 26,
+              "file": "frames/about-experience-phone-0.jpg",
+              "readout": "t 0.00 / 1.73 s   map"
+            },
+            {
+              "t": 0.25,
+              "calls": 22,
+              "file": "frames/about-experience-phone-1.jpg",
+              "readout": "t 0.25 / 1.73 s   descend 50%   next stop: 34 St-Penn Station"
+            },
+            {
+              "t": 0.5,
+              "calls": 24,
+              "file": "frames/about-experience-phone-2.jpg",
+              "readout": "t 0.50 / 1.73 s   descend 100%   next stop: 34 St-Penn Station"
+            },
+            {
+              "t": 0.684,
+              "calls": 24,
+              "file": "frames/about-experience-phone-3.jpg",
+              "readout": "t 0.68 / 1.73 s   leg 1/1 · 2 · 366 / 6107 m   next stop: 34 St-Penn Station"
+            },
+            {
+              "t": 0.929,
+              "calls": 25,
+              "file": "frames/about-experience-phone-4.jpg",
+              "readout": "t 0.93 / 1.73 s   leg 1/1 · 2 · 1832 / 6107 m   next stop: 14 St"
+            },
+            {
+              "t": 1.175,
+              "calls": 24,
+              "file": "frames/about-experience-phone-5.jpg",
+              "readout": "t 1.17 / 1.73 s   leg 1/1 · 2 · 3460 / 6107 m   next stop: Chambers St"
+            },
+            {
+              "t": 1.42,
+              "calls": 24,
+              "file": "frames/about-experience-phone-6.jpg",
+              "readout": "t 1.42 / 1.73 s   leg 1/1 · 2 · 5089 / 6107 m   next stop: Park Place"
+            },
+            {
+              "t": 1.727,
+              "calls": 25,
+              "file": "frames/about-experience-phone-7.jpg",
+              "readout": "t 1.73 / 1.73 s   leg 1/1 · 2 · 6107 / 6107 m"
+            }
+          ],
+          "play": {
+            "fps": 60,
+            "callsMax": 27,
+            "callsMin": 22
+          }
+        },
+        {
+          "trip": "interests>life",
+          "legs": [
+            "1: 79 St → Times Sq-42 St (3317 m)",
+            "Q: Times Sq-42 St → Lexington Av/63 St (2868 m)",
+            "6: 59 St → 77 St (1409 m)"
+          ],
+          "schedule": {
+            "descend": 0.5,
+            "ride": 1.671288451519537,
+            "moving": 1.371288451519537,
+            "total": 2.171288451519537,
+            "transfers": 2,
+            "phone": true
+          },
+          "frames": [
+            {
+              "t": 0,
+              "calls": 26,
+              "file": "frames/interests-life-phone-0.jpg",
+              "readout": "t 0.00 / 2.17 s   map"
+            },
+            {
+              "t": 0.25,
+              "calls": 23,
+              "file": "frames/interests-life-phone-1.jpg",
+              "readout": "t 0.25 / 2.17 s   descend 50%   next stop: 72 St"
+            },
+            {
+              "t": 0.5,
+              "calls": 24,
+              "file": "frames/interests-life-phone-2.jpg",
+              "readout": "t 0.50 / 2.17 s   descend 100%   next stop: 72 St"
+            },
+            {
+              "t": 0.751,
+              "calls": 25,
+              "file": "frames/interests-life-phone-3.jpg",
+              "readout": "t 0.75 / 2.17 s   leg 1/3 · 1 · 1298 / 3317 m   next stop: 59 St-Columbus Circle"
+            },
+            {
+              "t": 1.085,
+              "calls": 23,
+              "file": "frames/interests-life-phone-4.jpg",
+              "readout": "t 1.08 / 2.17 s   leg 1/3 · 1 · 3313 / 3317 m   next stop: Times Sq-42 St"
+            },
+            {
+              "t": 1.419,
+              "calls": 24,
+              "file": "frames/interests-life-phone-5.jpg",
+              "readout": "t 1.42 / 2.17 s   leg 2/3 · Q · 779 / 2868 m   next stop: 57 St-7 Av"
+            },
+            {
+              "t": 1.753,
+              "calls": 24,
+              "file": "frames/interests-life-phone-6.jpg",
+              "readout": "t 1.75 / 2.17 s   leg 2/3 · Q · 2863 / 2868 m   next stop: Lexington Av/63 St"
+            },
+            {
+              "t": 2.171,
+              "calls": 24,
+              "file": "frames/interests-life-phone-7.jpg",
+              "readout": "t 2.17 / 2.17 s   leg 3/3 · 6 · 1409 / 1409 m"
+            }
+          ],
+          "play": {
+            "fps": 60,
+            "callsMax": 27,
+            "callsMin": 22
+          }
+        }
+      ],
+      "errors": [
+        "warning: THREE.Clock: This module has been deprecated. Please use THREE.Timer instead."
+      ]
+    }
+  ]
+}
