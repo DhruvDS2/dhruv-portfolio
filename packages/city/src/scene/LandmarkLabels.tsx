@@ -9,8 +9,9 @@
 //            drawn on top of the buildings (depthTest off)
 //   tiers    tier 1 at the default view; tier 2 when camera.userData.zoomFactor > 1.6
 //   overlap  every frame, in screen space, refs only: labels are placed in priority order
-//            (config.ts) and a label that would overlap a placed label or another visible
-//            marker fades out; it needs extra clearance to come back, so it doesn't flicker
+//            (config.ts) at the first free spot around their marker (up-right, up-left,
+//            down-right, down-left); one that would overlap a placed label or another
+//            visible marker everywhere fades out. Extra clearance to come back: no flicker
 //
 // Draw calls: 2 (markers + labels), whatever the number of labels.
 import { Suspense, useEffect, useMemo, useRef } from "react"
@@ -39,6 +40,9 @@ const INK = batchHex(L.color)
 type Box = [number, number, number, number]
 const hit = (a: Box, b: Box, grow: number) =>
   a[0] - grow < b[2] && a[2] + grow > b[0] && a[1] - grow < b[3] && a[3] + grow > b[1]
+
+// Candidate placements around the marker, in order of preference: [x dir, y dir] (y up).
+const PLACES = [[1, 1], [-1, 1], [1, -1], [-1, -1]] as const
 
 // Scratch (no per-frame allocation).
 const _v = new THREE.Vector3()
@@ -93,7 +97,7 @@ export function LandmarkLabels({
     tier: new Float32Array(0),   // tier fade 0..1
     label: new Float32Array(0),  // collision fade 0..1
     shown: new Uint8Array(0),    // placed last frame (hysteresis)
-    side: new Uint8Array(0),     // 0 = up-right of the marker (preferred), 1 = up-left
+    side: new Uint8Array(0),     // placement: index into PLACES (0 = up-right, preferred)
     start: -1,                   // clock time of the first frame (intro)
     boxes: [] as Box[],
     marks: [] as (Box | null)[],
@@ -150,11 +154,12 @@ export function LandmarkLabels({
       markers.material.uniforms.uRingAlpha.value = 0
     }
 
-    // 2. Place labels in priority order: up-right of the marker, else up-left; a label that
-    //    fits neither (it would overlap a placed label or another visible marker) fades out
-    //    where it is. Each keeps its last side first, and a hidden label needs extra room to
-    //    come back, so nothing flickers.
+    // 2. Place labels in priority order at the first free spot of PLACES (up-right, up-left,
+    //    down-right, down-left of the marker). A label with no free spot (every one overlaps
+    //    a placed label or another visible marker) fades out where it is. Each tries its last
+    //    spot first, and a hidden or moving label needs extra room, so nothing flickers.
     s.boxes.length = 0
+    const cap = L.capEm * L.fontPx, desc = L.descentEm * L.fontPx
     for (let i = 0; i < n; i++) {
       const m = members.current[i]
       if (!m) continue
@@ -162,29 +167,35 @@ export function LandmarkLabels({
       const sx = px[i * 2], sy = px[i * 2 + 1]
       const bb = m.textRenderInfo?.blockBounds
       const w = bb ? bb[2] - bb[0] : sp.text.length * L.advanceEm * L.fontPx
-      // Baseline-left, snapped to whole CSS px so the glyphs sit on the pixel grid.
-      const left = (side: number) => Math.round(side ? sx - L.offsetPx[0] - w : sx + L.offsetPx[0])
-      const base = Math.round(sy + L.offsetPx[1])
+      // Baseline-left of a placement, snapped to whole CSS px so glyphs sit on the pixel grid.
+      const at = (k: number): [number, number] => {
+        const [dx, dy] = PLACES[k]
+        return [
+          Math.round(dx > 0 ? sx + L.offsetPx[0] : sx - L.offsetPx[0] - w),
+          Math.round(dy > 0 ? sy + L.offsetPx[1] : sy - L.offsetPx[1] - cap),
+        ]
+      }
       let want = 0
       if (s.tier[i] > 0.5) {
-        for (const side of [s.side[i], 1 - s.side[i]]) {
-          const x0 = left(side)
-          const box: Box = [x0 - L.padPx, base - L.descentEm * L.fontPx - L.padPx, x0 + w + L.padPx, base + L.capEm * L.fontPx + L.padPx]
+        for (let c = 0; c < PLACES.length; c++) {
+          const k = c === 0 ? s.side[i] : c <= s.side[i] ? c - 1 : c
+          const [x0, base] = at(k)
+          const box: Box = [x0 - L.padPx, base - desc - L.padPx, x0 + w + L.padPx, base + cap + L.padPx]
           if (!(box[2] > 0 && box[0] < width && box[3] > 0 && box[1] < height)) continue
-          const grow = s.shown[i] && side === s.side[i] ? 0 : L.showPadPx - L.padPx
+          const grow = s.shown[i] && k === s.side[i] ? 0 : L.showPadPx - L.padPx
           let clear = true
           for (const b of s.boxes) if (hit(box, b, grow)) { clear = false; break }
           if (clear) for (let j = 0; j < n; j++) {
             const mk = s.marks[j]
             if (j !== i && mk && hit(box, mk, grow)) { clear = false; break }
           }
-          if (clear) { want = 1; s.side[i] = side; s.boxes.push(box); break }
+          if (clear) { want = 1; s.side[i] = k; s.boxes.push(box); break }
         }
       }
       s.shown[i] = want
       s.label[i] += (want - s.label[i]) * step
       if (Math.abs(want - s.label[i]) < 0.01) s.label[i] = want
-      const x0 = left(s.side[i])
+      const [x0, base] = at(s.side[i])
 
       // Billboard: upright, facing the camera, 1 local unit = 1 CSS px.
       // Offset from the anchor (whose screen point is the marker centre minus the lift).
