@@ -23,6 +23,7 @@ Newest first. One line per meaningful change; link PRs once the repo is on GitHu
   - 88 draw calls desktop / 106 mobile (unchanged; buildings are still 1 call).
 
 ## Lane C
+- **C1/C2/C4 polish (lane/c-c1c2-c4):** subway ribbons are extruded in screen space, with a 1px `COLORS.lineGap` between lanes, a stable route order (6X/7X/FX fold into 6/7/F) and lanes that never swap sides; joins and bends are rounded, and width is 3.5px × √(zoom/default). Lexington 4/5/6 reads as three green lines (x-ray + 6× shots). Entrances are screen-space 3/3px dashes with 6×4px caps, a `progress` drop hook and a `CORE_BOUNDS_LATLON` + 500 m station filter. 89 draw calls desktop / 107 mobile (+1 for the caps). Shots: `docs/screens/c-phase1/`.
 
 ## Lane F
 
