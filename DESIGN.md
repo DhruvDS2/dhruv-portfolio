@@ -38,31 +38,35 @@ The full spec for the hero city is [docs/HERO-NYC.md](docs/HERO-NYC.md). This fi
 | `--ink` | `#EDEDED` | primary text |
 | `--ink-2` | `#7C828C` | secondary text, mono labels |
 
-### MTA route colors (official)
-| Lines | Hex |
-|---|---|
-| 1 2 3 | `#EE352E` |
-| 4 5 6 | `#00933C` |
-| 7 | `#B933AD` |
-| A C E | `#0039A6` |
-| B D F M | `#FF6319` |
-| G | `#6CBE45` |
-| J Z | `#996633` |
-| L | `#A7A9AC` |
-| N Q R W | `#FCCC0A` |
-| S | `#808183` |
+### MTA route colors (GTFS)
+The map, the train lights and the ride HUD all draw the GTFS colours, so a bullet always matches its line (Dhruv, Nov 22: decision 29 in docs/gates/decisions.md). Source: `route_color` / `route_text_color` in MTA's `gtfs_subway.zip` `routes.txt`, checked Nov 22, 2026; `scripts/data/build-subway.mjs` copies them into `public/data/subway.json`. MTA's brand-guide hexes (e.g. `#EE352E` for the 1 2 3) are not used for lines.
+
+| Lines | Hex | Letter |
+|---|---|---|
+| 1 2 3 | `#D82233` | white |
+| 4 5 6 | `#009952` | white |
+| 7 | `#9A38A1` | white |
+| A C E | `#0062CF` | white |
+| B D F M | `#EB6800` | white |
+| G | `#799534` | white |
+| J Z | `#8E5C33` | white |
+| L, and the S shuttles (GS FS H) | `#7C858C` | white |
+| N Q R W | `#F6BC26` | black |
+| SIR (Staten Island Railway) | `#08179C` | white |
 
 ### Section accents
-Each section's accent is a route color. The nav bullets use the same color and letter.
+Each section's accent and nav bullet letter live in `ZONES` (`packages/city/src/constants.ts`); this table mirrors it. These accents still use MTA brand hexes, not the GTFS ones above (open question for Dhruv, Nov 22).
 
 | Section | Accent | Bullet |
 |---|---|---|
 | About | `#FCCC0A`, with black text | A |
 | Projects | `#00933C` | P |
 | Experience | `#0039A6` | E |
-| Travel | `#FF6319` | T |
 | Interests | `#EE352E` | I |
+| Life | `#A7A9AC` (the L train's grey; decision 3) | L |
 | Say hi | `#808183` | S |
+
+Travel has no section of its own in zones v2: it lives in About as the globe of the 10 cities.
 
 ### Light mode (optional, v1.1)
 A day palette exists in the Metro3D mock (paper `#F4F1EA`, water `#B9D4EA`), but dark is the identity. Ship dark first.
