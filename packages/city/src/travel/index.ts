@@ -10,3 +10,7 @@ export { rideSchedule, scheduleFor, rideCursor, nextStop, movingSeconds, legProf
 export type { RideSchedule, RideScheduleOptions, RideLegTiming, RideTransferTiming, RideCursor } from "./schedule"
 export { RIDE_VIEW } from "./pose"
 export type { CamParams, RideFrame } from "./pose"
+export {
+  deepLinkDive, defaultBandRect, hasDiveExtras, labelSlabCorners, projectPoint, slabRect, LABEL_SLAB, DIVE_REGION_FPS,
+} from "./dive"
+export type { CityDiveExtras } from "./dive"
