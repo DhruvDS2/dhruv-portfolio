@@ -4,7 +4,6 @@ import { profile } from "@/content/site"
 import { BAND_HEIGHT, ShellBand, ShellFooter, StationFocus } from "@/components/page-shell"
 import { RouteSign } from "@/components/station-sign"
 import { DEV_STATIONS, type NestedStationNames } from "@/lib/stations"
-import "@/components/page-shell/shell.css"
 
 // Section page shell (Lane S3; docs/TRANSITIONS-RUN.md §A FOLD end state, PAGES-RUN.md §C).
 // Server-rendered; a deep link renders exactly this with no animation:

@@ -19,7 +19,9 @@
     "shots": "node scripts/shots.mjs",
     "poster": "node scripts/poster.mjs",
     "poster:check": "node scripts/poster.mjs --check",
-    "og": "node scripts/og.mjs"
+    "og": "node scripts/og.mjs",
+    "test": "playwright test",
+    "test:travel": "playwright test tests/travel.spec.ts"
   },
   "engines": {
     "node": ">=20.9"
