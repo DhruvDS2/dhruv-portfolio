@@ -100,3 +100,15 @@ The sheet itself is the signage band (DESIGN.md §4, `.sg-band`) turned upside d
 | [TitanGate Equity](https://www.details.so/inspo/titangatequity-x9q7zg) | Preloader / status labels | Small uppercase mono labels tracked +0.08em, dim with one bright value; reduced motion = final state. Left out: scramble, blinking square, the violet colour | `LABEL` class, reduced-motion branch in `RideHud.tsx` |
 | [Ford M-Sport Raptor](https://www.details.so/inspo/msport-raptor-ahytcm) (saved, All saved) | Bottom bar | A flat, square bar on the bottom edge that rises out of its baseline (translateY 100% → 0), 1px dividers. Left out: the red block, the hamburger, Aeonik/Monda | reveal transform (`--reveal`) in `RideHud.tsx`, `PhoneStrip` |
 | [WES](https://www.details.so/inspo/directedbywes-adxfna) | Preloader / counter | A small mono readout with tabular figures that tracks progress ("03/07"), a mark that follows progress. Left out: corner-bracket sprites, the fake load timer, the video | `stopCounter()` in `state.ts`, `StripMap` mark in `RideHud.tsx` |
+
+### Globe v2 (Lane G v2, G1 + G2, 2026-11-22)
+| Site | Category | What we took | Where in the code |
+|---|---|---|---|
+| Cloudflare "Region: Earth" (details: cloudflare-20cde6) | 3D globe | One instanced dot cloud; facing hysteresis 0.12 in / 0.02 out for markers + labels; IntersectionObserver (160 px) to pause rendering; arcs lifted off the surface | `packages/globe/src/Globe.tsx` (visibility), `labels.ts` (hysteresis), `journey.ts` |
+| Heidelberg Materials (heidelbergmaterials-yh1qyp) | 3D, Cursor Interaction | Point-cloud land in a custom vertex shader that displaces along the normal; the cursor lift (kept to 2%, 8°, 600 ms ease back) | `packages/globe/src/materials.ts`, `cursor.ts` |
+| Dub (dub-95cc6f) | 3D globe | Globe cropped by its section; projected markers with an occlusion test | `framing` prop (`types.ts`), ribbon ray–sphere test (`journey.ts`) |
+| Flabbergast / World (flabbergast-unvlpn) | 3D globe | Square, flat, crisp markers; per-frame back-side hiding | `journey.ts` (stops), `materials.ts` (square points) |
+| Seasats (seasats-b51c6c) | 3D globe | Route lines with stop markers on the globe; drag inertia numbers for G3 | `journey.ts`; docs/GLOBE.md (G3 numbers) |
+| White Desert (white-desert-ebba29) | Map, Scroll Animations | A single route drawn over a dark grayscale map, base + drawn progress | `drawProgress` / `uProgress` in `journey.ts` |
+| Iceberg (icebergdoc-9rmhp1) | 3D, Portfolio | Grayscale markers with one active marker in colour; list ↔ globe sync (for G4) | `activeStop` (`journey.ts` dot size, `labels.ts`) |
+| Horizonte Village (horizonte-village-xlynia) | Map, Card Hover | Numbered places in a strip synced with the pins; small uppercase mono labels (for G4) | `labels.ts` numbers; G4 strip |
