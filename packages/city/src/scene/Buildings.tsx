@@ -5,6 +5,7 @@ import * as THREE from "three"
 import type { CityData } from "../loaders"
 import { CAMERA, COLORS, INTRO, UNITS_PER_METRE, VERTICAL } from "../constants"
 import { buildingsFragmentShader, buildingsVertexShader } from "./shaders/buildings"
+import { createWindowUniforms, updateWindowUniforms } from "./shaders/windows"
 
 // CTY2 field order: cx, cz, w, d, angle, h, delay (+ optional extra fields later).
 const F_CX = 0, F_CZ = 1, F_W = 2, F_D = 3, F_ANGLE = 4, F_H = 5, F_DELAY = 6
@@ -61,6 +62,10 @@ function sideLight(data: Float32Array, count: number, stride: number) {
 // Drawn height = stored height × verticalScale × UNITS_PER_METRE (contract §2.4: metres).
 // Note: the instance matrices carry no height (y scale 1), so a future raycast against
 // this mesh must scale by the same factor.
+//
+// Window lights (v1 part 2, shaders/windows.ts) are part of this shader: no extra draw
+// call. Hook for part 5: the instanced `aOuter` attribute (0 = Manhattan, 1 = outer
+// borough → WINDOWS.outerDensity). It is all zeros until city.bin carries a borough code.
 export function CityBuildings({
   city,
   reducedMotion = false,
@@ -72,6 +77,8 @@ export function CityBuildings({
 }) {
   const meshRef = useRef<THREE.InstancedMesh>(null)
   const riseStart = useRef<number | null>(null)
+  const time = useRef(0) // window flicker clock; held at 0 under reduced motion
+  const win = useMemo(() => createWindowUniforms(), [])
 
   const { geometry, p90, light } = useMemo(() => {
     const { count, data } = city
@@ -86,6 +93,9 @@ export function CityBuildings({
     }
     geo.setAttribute("aHeight", new THREE.InstancedBufferAttribute(height, 1))
     geo.setAttribute("aDelay", new THREE.InstancedBufferAttribute(delay, 1))
+    // Outer-borough flag (normalized u8 → 0..1 in the shader). Always bound, so the shader
+    // never reads a stale generic attribute value. Part 5 sets 255 for outer boroughs.
+    geo.setAttribute("aOuter", new THREE.InstancedBufferAttribute(new Uint8Array(count), 1, true))
     return {
       geometry: geo,
       p90: Math.max(percentile(height, 0.9), 1e-3),
@@ -106,6 +116,7 @@ export function CityBuildings({
       uTopTall: { value: srgb(COLORS.topTall) },
       uSideA: { value: srgb(COLORS.sideA) },
       uSideB: { value: srgb(COLORS.sideB) },
+      ...win,
     },
   }), []) // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -144,8 +155,20 @@ export function CityBuildings({
     mesh.count = count
   }, [city, geometry])
 
+  // Window uniforms right before the draw, so they match this frame's camera exactly
+  // (the pixel snapping depends on it). Street level = the mesh's world y.
+  useLayoutEffect(() => {
+    const mesh = meshRef.current
+    if (!mesh) return
+    mesh.onBeforeRender = (renderer, _scene, camera) => {
+      updateWindowUniforms(win, renderer, camera, mesh.matrixWorld.elements[13], time.current)
+    }
+    return () => { mesh.onBeforeRender = () => {} }
+  }, [win, city, geometry]) // new args → r3f rebuilds the mesh; re-attach
+
   // Rise intro: 0 → 1 over INTRO.riseMs, once on mount, then holds at 1.
   useFrame(({ clock }) => {
+    time.current = reducedMotion ? 0 : clock.elapsedTime // static lights under reduced motion
     const u = material.uniforms.uRise
     if (reducedMotion || u.value >= 1) return
     if (riseStart.current === null) riseStart.current = clock.elapsedTime

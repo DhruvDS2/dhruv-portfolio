@@ -9,15 +9,27 @@
 //
 // Colors are passed as sRGB components and written straight to gl_FragColor (no
 // <colorspace_fragment>, no tone mapping), so the hex tokens land on screen as-is.
+//
+// Window lights (v1 part 2): side faces add windowLight() from ./windows.ts. Per building
+// the vertex shader passes the origin, seed, face half-width and lit share (flat varyings).
+import { WINDOW_COMMON_GLSL, WINDOW_LIGHTS_GLSL } from "./windows"
 
 export const buildingsVertexShader = /* glsl */ `
   attribute float aDelay;   // 0-1 distance from Times Square (rise stagger)
   attribute float aHeight;  // height as stored in city.bin field 5 (metres per the contract)
+  attribute float aOuter;   // 0 = Manhattan, 1 = outer borough (half window density; part 5 fills it)
   uniform float uRise;      // intro progress 0 → 1; holds at 1
   uniform float uVScale;    // verticalScale × UNITS_PER_METRE
   varying vec3 vWorldNormal;
   varying float vHeight;
   varying float vY;         // 0 at the ground, 1 at the roof
+  varying vec3 vWorldPos;
+  flat varying vec2 vOrigin;      // building origin, world xz
+  flat varying float vStreetY;    // world y of the building's base
+  flat varying float vFaceHalfW;  // half this face's width (world units)
+  flat varying float vWinP;       // lit window share
+  flat varying uint vSeed;
+  ${WINDOW_COMMON_GLSL}
 
   void main() {
     vHeight = aHeight;
@@ -35,6 +47,16 @@ export const buildingsVertexShader = /* glsl */ `
     vec3 pos = position;
     pos.y *= aHeight * uVScale * eased;
 
+    // Window inputs. Box faces with a local ±x normal span the depth (matrix column 2),
+    // the others the width (column 0). Lights come up as each building finishes rising.
+    vec4 base = modelMatrix * vec4(instanceMatrix[3].xyz, 1.0);
+    vOrigin = base.xz;
+    vStreetY = base.y;
+    vSeed = windowSeed(vOrigin);
+    vFaceHalfW = 0.5 * length((abs(normal.x) > 0.5 ? instanceMatrix[2] : instanceMatrix[0]).xyz);
+    vWinP = windowDensity(aHeight, vOrigin, aOuter) * smoothstep(0.85, 1.0, eased);
+    vWorldPos = (modelMatrix * instanceMatrix * vec4(pos, 1.0)).xyz;
+
     gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(pos, 1.0);
   }
 `
@@ -46,9 +68,17 @@ export const buildingsFragmentShader = /* glsl */ `
   uniform vec3 uSideB;      // COLORS.sideB (shaded side: the camera-facing front)
   uniform float uP90;       // 90th-percentile height, same units as aHeight, computed from the data
   uniform vec2 uLightXZ;    // unit vector in world xz; sides facing it are lit
+  uniform float uVScale;
   varying vec3 vWorldNormal;
   varying float vHeight;
   varying float vY;
+  varying vec3 vWorldPos;
+  flat varying vec2 vOrigin;
+  flat varying float vStreetY;
+  flat varying float vFaceHalfW;
+  flat varying float vWinP;
+  flat varying uint vSeed;
+  ${WINDOW_LIGHTS_GLSL}
 
   // Base darkening (contact-shadow feel): -8% at the ground, fading to 0 at 15% of the height.
   const float BASE_FRAC = 0.15;
@@ -67,6 +97,9 @@ export const buildingsFragmentShader = /* glsl */ `
       float lit = smoothstep(-0.35, 0.35, dot(normalize(n.xz), uLightXZ));
       color = mix(uSideB, uSideA, lit);
       color *= 1.0 - BASE_DARK * clamp(1.0 - vY / BASE_FRAC, 0.0, 1.0);
+      vec4 win = windowLight(vWorldPos, n, vOrigin, vFaceHalfW, vSeed, vHeight, vStreetY,
+                             uVScale, vWinP, WINDOW_GRID, vec3(0.0, 0.0, 1.0));
+      color = mix(color, win.rgb, win.a);
     }
     gl_FragColor = vec4(color, 1.0);
   }

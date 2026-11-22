@@ -194,6 +194,8 @@ export function City({
         gl={{ antialias: true, alpha: false }}
         style={{ background: COLORS.bg, width: "100%", height: "100%" }}
       >
+        {/* Clear to the page background (r3f's default clear is pure black). */}
+        <color attach="background" args={[COLORS.bg]} />
         <Suspense fallback={null}>
           <ambientLight intensity={0.5} />
           <directionalLight position={[300, 500, 300]} intensity={0.9} />

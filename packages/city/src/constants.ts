@@ -49,3 +49,50 @@ export const FRAMING = {
 } as const
 
 export const INTRO = { planesMs: 600, linesMs: 1800, separateMs: 1600, entrancesMs: 800, riseMs: 1800, labelsMs: 700 } as const
+
+// Window lights (v1 part 2). DESIGN.md §1: small, dim, pixel-sharp points of light, no
+// glow. Drawn procedurally in the building shader (scene/shaders/windows.ts): zero draw calls.
+export const WINDOWS = {
+  // Grid on every side face: one window per cellM along the face, one floor per
+  // floorM × verticalScale up it. The ground floor and the last half floor stay dark.
+  cellM: 4,
+  floorM: 3.5,
+  paneFrac: [0.6, 0.3] as const,  // lit pane as a fraction of its cell (width, height); never under 1 CSS px
+
+  // Lit share of windows by roof height: pLow up to lowM, pTall from tallM, smooth between.
+  pLow: 0.04,
+  pTall: 0.12,
+  lowM: 20,
+  tallM: 150,
+  // Clustering (mean 1, so the lit share above holds): each building × building[0..1], and
+  // busyShare of floors × busyMul (the rest a little less), so lights gather in rows and towers.
+  cluster: { building: [0.35, 1.65] as const, busyShare: 0.12, busyMul: 4 },
+  outerDensity: 0.5,     // × for outer-borough buildings (instanced aOuter = 1; part 5 fills it)
+  mobileDensity: 0.5,    // × when the canvas is narrower than FRAMING.mobileBreakpointPx
+  // Distance fade from the camera's street-level focus (metres): full density inside
+  // fadeStartM, × fadeFar beyond fadeEndM. Follows the camera, so a zoomed-in borough is full.
+  fadeStartM: 4500,
+  fadeEndM: 10000,
+  fadeFar: 0.3,
+  // Quieter at the default view: × lowZoomDensity at zoomFactor ≤ 1, rising to × 1 at fullZoom.
+  lowZoomDensity: 0.5,
+  fullZoom: 2.5,
+
+  // Colours (sRGB, DESIGN.md --window-warm / --window-cool / --entrance); never pure white.
+  warm: "#E8C07A",
+  cool: "#BFD3E6",
+  amber: "#E8A33D",
+  coolShare: 0.2,
+  amberShare: 0.025,
+  brightness: [0.55, 0.75] as const, // per-window scale of the colour
+
+  // Level of detail: windows smaller than this on screen merge into power-of-two blocks
+  // (CSS px; one lit pane per lit block, so the lit share stays the same at every zoom).
+  minBlockPx: 2,
+
+  // Flicker: each window keeps its state for a random epochS, then may switch, fading
+  // over fadeS. ~0.13 of epoch ends switch (2p(1−p)), so ~40–60k windows on screen give
+  // a few changes per second. Frozen under reduced motion.
+  epochS: [400, 1200] as const,
+  fadeS: [2, 4] as const,
+} as const

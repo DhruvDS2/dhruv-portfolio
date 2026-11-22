@@ -1,0 +1,171 @@
+{
+  "task": "v1-p2",
+  "when": "2026-11-22T02:21:01.979Z",
+  "browser": "chromium new-headless (ANGLE/Metal GPU)",
+  "url": "http://localhost:3200/",
+  "app": {
+    "desktop": {
+      "files": [
+        {
+          "t": 2,
+          "file": "docs/screens/v1-p2/app-desktop-t2s.png"
+        },
+        {
+          "t": 5,
+          "file": "docs/screens/v1-p2/app-desktop-t5s.png"
+        }
+      ],
+      "perf": {
+        "drawCallsMedian": 17,
+        "drawCallsMax": 17,
+        "trianglesMedian": 652056,
+        "fps": 60,
+        "renderedFrames": 120,
+        "gpu": "ANGLE (Apple, ANGLE Metal Renderer: Apple M2, Unspecified Version)",
+        "cityPerf": null
+      },
+      "errors": []
+    },
+    "mobile": {
+      "files": [
+        {
+          "t": 2,
+          "file": "docs/screens/v1-p2/app-mobile-t2s.png"
+        },
+        {
+          "t": 5,
+          "file": "docs/screens/v1-p2/app-mobile-t5s.png"
+        }
+      ],
+      "perf": {
+        "drawCallsMedian": 18,
+        "drawCallsMax": 18,
+        "trianglesMedian": 652068,
+        "fps": 60,
+        "renderedFrames": 120,
+        "gpu": "ANGLE (Apple, ANGLE Metal Renderer: Apple M2, Unspecified Version)",
+        "cityPerf": null
+      },
+      "errors": []
+    }
+  },
+  "preview": {
+    "desktop": {
+      "files": [
+        {
+          "t": 2,
+          "file": "docs/screens/v1-p2/preview-desktop-t2s.png"
+        },
+        {
+          "t": 5,
+          "file": "docs/screens/v1-p2/preview-desktop-t5s.png"
+        }
+      ],
+      "perf": {
+        "drawCallsMedian": 0,
+        "drawCallsMax": 0,
+        "trianglesMedian": 0,
+        "fps": 60,
+        "renderedFrames": 0,
+        "gpu": "ANGLE (Apple, ANGLE Metal Renderer: Apple M2, Unspecified Version)",
+        "cityPerf": null
+      },
+      "errors": [
+        "Failed to load resource: the server responded with a status of 404 (Not Found)"
+      ]
+    },
+    "mobile": {
+      "files": [
+        {
+          "t": 2,
+          "file": "docs/screens/v1-p2/preview-mobile-t2s.png"
+        },
+        {
+          "t": 5,
+          "file": "docs/screens/v1-p2/preview-mobile-t5s.png"
+        }
+      ],
+      "perf": {
+        "drawCallsMedian": 0,
+        "drawCallsMax": 0,
+        "trianglesMedian": 0,
+        "fps": 60,
+        "renderedFrames": 0,
+        "gpu": "ANGLE (Apple, ANGLE Metal Renderer: Apple M2, Unspecified Version)",
+        "cityPerf": null
+      },
+      "errors": []
+    }
+  },
+  "variants": {
+    "cam=-73.9800,40.7540,3": {
+      "files": [
+        {
+          "t": 5,
+          "file": "docs/screens/v1-p2/variant-cam=-73.9800_40.7540_3-desktop-t5s.png"
+        }
+      ],
+      "perf": {
+        "drawCallsMedian": 14,
+        "drawCallsMax": 14,
+        "trianglesMedian": 652020,
+        "fps": 60,
+        "renderedFrames": 120,
+        "gpu": "ANGLE (Apple, ANGLE Metal Renderer: Apple M2, Unspecified Version)",
+        "cityPerf": null
+      },
+      "errors": []
+    },
+    "cam=-74.0000,40.7060,2.5": {
+      "files": [
+        {
+          "t": 5,
+          "file": "docs/screens/v1-p2/variant-cam=-74.0000_40.7060_2.5-desktop-t5s.png"
+        }
+      ],
+      "perf": {
+        "drawCallsMedian": 15,
+        "drawCallsMax": 15,
+        "trianglesMedian": 652032,
+        "fps": 60,
+        "renderedFrames": 119,
+        "gpu": "ANGLE (Apple, ANGLE Metal Renderer: Apple M2, Unspecified Version)",
+        "cityPerf": null
+      },
+      "errors": []
+    },
+    "cam=-73.9857,40.7484,6,150": {
+      "files": [
+        {
+          "t": 5,
+          "file": "docs/screens/v1-p2/variant-cam=-73.9857_40.7484_6_150-desktop-t5s.png"
+        }
+      ],
+      "perf": {
+        "drawCallsMedian": 14,
+        "drawCallsMax": 14,
+        "trianglesMedian": 652020,
+        "fps": 60,
+        "renderedFrames": 120,
+        "gpu": "ANGLE (Apple, ANGLE Metal Renderer: Apple M2, Unspecified Version)",
+        "cityPerf": null
+      },
+      "errors": []
+    }
+  },
+  "compare": {
+    "prev": "v1-p1",
+    "pairs": [
+      "app-desktop-t2s.png",
+      "app-desktop-t5s.png",
+      "app-mobile-t2s.png",
+      "app-mobile-t5s.png",
+      "variant-cam=-73.9800_40.7540_3-desktop-t5s.png",
+      "variant-cam=-74.0000_40.7060_2.5-desktop-t5s.png"
+    ]
+  },
+  "data": {
+    "cityBinRawBytes": 1124184,
+    "cityBinGzipBytes": 1031780
+  }
+}

@@ -27,6 +27,7 @@
  *   --compare <prevId>   also write compare.png: every frame present in both
  *                        docs/screens/<prevId>/ and this run, side by side (before | after)
  *   --no-preview         skip preview.html
+ *   --reduced-motion     emulate prefers-reduced-motion: reduce in every capture context
  *   --mobile-only / --desktop-only
  *
  * Rendering uses Chromium's new headless mode with ANGLE/Metal, so it runs on the real
@@ -58,6 +59,7 @@ const OUT = path.join(ROOT, "docs/screens", task)
 const TIMES = opt("times", "0.5,2,5").split(",").map(Number)
 const PARAMS = opt("params", "")
 const VARIANTS = opt("variants", "") ? opt("variants").split("|") : []
+const REDUCED_MOTION = flag("reduced-motion")
 const VIEWPORTS = [
   { name: "desktop", width: 1440, height: 900, dsf: 1 },
   { name: "mobile", width: 390, height: 844, dsf: 2 },
@@ -140,7 +142,10 @@ async function launch() {
 }
 
 async function capture(browser, url, vp, times, prefix) {
-  const ctx = await browser.newContext({ viewport: { width: vp.width, height: vp.height }, deviceScaleFactor: vp.dsf })
+  const ctx = await browser.newContext({
+    viewport: { width: vp.width, height: vp.height }, deviceScaleFactor: vp.dsf,
+    ...(REDUCED_MOTION ? { reducedMotion: "reduce" } : {}),
+  })
   await ctx.addInitScript(PERF_INIT)
   const page = await ctx.newPage()
   const errors = []
@@ -263,6 +268,7 @@ try {
   }
 
   const results = { task, when: new Date().toISOString(), browser: mode, url: appUrl, app: {}, preview: {}, variants: {} }
+  if (REDUCED_MOTION) results.reducedMotion = true
 
   for (const vp of VIEWPORTS) {
     log(`app ${vp.name} ${vp.width}x${vp.height}`)

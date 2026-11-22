@@ -1,0 +1,31 @@
+{
+  "method": "pixel diff of the t=4s and t=14s frames of the same load (no mouse, camera at rest); window px = changed by >30 (sum RGB) and brighter than 70 in either frame; panes = 8-connected groups",
+  "reducedMotion": {
+    "desktop": {
+      "changedWindowPanes": 0,
+      "maxChannelDiff": 0,
+      "diffBBoxPx": null
+    },
+    "mobile": {
+      "changedWindowPanes": 0,
+      "maxChannelDiff": 1,
+      "diffBBoxPx": [
+        0,
+        692,
+        780,
+        858
+      ]
+    },
+    "note": "desktop frames identical; mobile differs by at most 1 level in one horizontal band under the hero copy (not a window pixel)"
+  },
+  "motion": {
+    "desktop default view, t=6s\u219216s": {
+      "changedPanes": 18,
+      "perSecond": 1.8
+    },
+    "desktop ?cam=-73.9857,40.7484,6,150 (6\u00d7 ESB), t=6s\u219216s": {
+      "changedPanes": 102,
+      "perSecond": 10.2
+    }
+  }
+}

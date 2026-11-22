@@ -264,6 +264,13 @@ Lanes can run in parallel unless a "depends on" says otherwise.
 - Heights come from §2.5 × verticalScale. Each model is under about 300 triangles, merged into one geometry (1 draw call total).
 - Acceptance: close-up screenshots, side by side with reference photos, where each one is recognizable in silhouette.
 
+**Window lights** (v1 part 2) — ✅ `scene/shaders/windows.ts`, numbers in `WINDOWS` (constants.ts)
+- Side faces only, inside the building shader (0 extra draw calls). Grid 4 m × 3.5 m·vs, columns centred per face; ground floor and the last half floor dark. pcg4d hash per building (instance xz), face (normal heading) and window.
+- Pixel-sharp at any zoom: the ortho camera maps a face to the screen by one 2×2 matrix (`uWinScreenX/Y`, no derivatives). Windows under `minBlockPx` (2 CSS px) merge into power-of-two blocks, each lit with the window probability and drawn as one pane of whole pixels (≥ 1 CSS px) snapped to the pixel grid. Each block's representative window is also its chosen child's, so zooming in resolves a dot into its window.
+- Lit share by height 4% → 12% (20 → 150 m), clustered per building and per busy floor (mean 1); × distance fade from the camera's street-level focus (`camera.userData.focus`; 4.5 → 10 km, × 0.3); × 0.5 at the default view, full from 2.5× zoom; × 0.5 on mobile; × 0.5 for `aOuter = 1` (part 5 fills it from the borough code). Window-weighted share: 6.8% all Manhattan, 7.6% in the core.
+- Colours: warm #E8C07A, 20% cool #BFD3E6, 2.5% amber #E8A33D, each at 55–75%. Flicker: per-window epoch 400–1200 s, 2–4 s fades (~2 changes/s at the default view); `uWinTime` frozen under reduced motion.
+- Part 3 hooks: `windowLight(..., density, grid = (cellM, floorM, strict), boost = (fromM, toM, factor))`; share uniforms via `createWindowUniforms()` / `updateWindowUniforms()`.
+
 ### Lane C: subway
 **Owns:** `scene/SubwayLines.tsx`, `scene/Entrances.tsx`, `scene/Trains.tsx`, `scripts/data/build-subway.mjs`, `scripts/data/build-corridors.mjs`.
 

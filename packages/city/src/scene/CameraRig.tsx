@@ -131,8 +131,10 @@ export function CameraRig({
     anchor.current = { x: (r.x0 + r.x1) / 2 - size.width / 2, y: (r.y0 + r.y1) / 2 - size.height / 2 }
     focus.current.copy(baseFocus.current)
     userZoom.current = 1
-    // Published for other scene parts (subway √zoom width, label tiers, trains).
+    // Published for other scene parts (subway √zoom width, label tiers, trains). `focus`
+    // is the live world point framed at the view's centre (window-light distance fade).
     camera.userData.fitZoom = zoom
+    camera.userData.focus = focus.current
     if (startView) {
       focus.current.set(startView.x, startView.y, startView.z)
       userZoom.current = Math.min(ZOOM.maxOverCore, Math.max(minFactor.current, startView.zoom))
