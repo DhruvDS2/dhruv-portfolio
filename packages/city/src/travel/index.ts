@@ -11,6 +11,6 @@ export type { RideSchedule, RideScheduleOptions, RideLegTiming, RideTransferTimi
 export { RIDE_VIEW } from "./pose"
 export type { CamParams, RideFrame } from "./pose"
 export {
-  deepLinkDive, defaultBandRect, hasDiveExtras, labelSlabCorners, projectPoint, slabRect, LABEL_SLAB, DIVE_REGION_FPS,
+  deepLinkDive, defaultBandRect, hasDiveExtras, projectPoint, slabRect, DIVE_REGION_FPS,
 } from "./dive"
 export type { CityDiveExtras } from "./dive"

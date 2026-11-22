@@ -20,7 +20,7 @@
 //
 //   getLabelRect  the zone's label slab on screen in the MAP pose (the map params CameraRig computes
 //                 every frame before any ride or dive), so it is the undive target even while dived.
-//                 labelSlabCorners() is the ONE function Lane E updates when its label slabs land.
+//                 slabRect() reads Lane E's zones/labelAnchor.ts (the slab exactly as drawn).
 //   setRenderRegion  regionBox() turns the band rect into LayerRenderer's scissor (and the L1 copy
 //                 box of the 2-pass L2 crossfade); City caps the loop at DIVE_REGION_FPS and pauses it
 //                 while the band is scrolled off-screen (regionMode).
@@ -29,6 +29,7 @@ import { RIDE, RIDE_STATIONS, TRANSITION, ZONES } from "../constants"
 import { project } from "../projection"
 import { RIDE_VIEW, angleDelta, camParams, type CamParams, type RideFrame } from "./pose"
 import { getTravelPath, parseTarget, type TravelIndex } from "./data"
+import { zoneLabelAnchor, zoneLabelRect } from "../zones/labelAnchor"
 
 const DEG = Math.PI / 180
 const EPS = 1e-6
@@ -37,24 +38,10 @@ const EPS = 1e-6
 export const DIVE_REGION_FPS = 30
 
 // ── Lane E: the zone label slab ─────────────────────────────────────────────
-/**
- * The label slab as drawn today by scene/SectionSlabs.tsx: an axis-aligned 300 × 20 × 150 m box
- * standing on street level (y = layer gap) at the zone's ZONES anchor (CityHero passes the anchors as
- * SectionDef lat/lon; decision #6). Lane E replaces the teal slabs with zone label slabs at the same
- * anchors: update LABEL_SLAB / labelSlabCorners (and nothing else) to match them.
- */
-export const LABEL_SLAB = { widthM: 300, depthM: 150, topM: 20 } as const
-
-/** World corners (x, y, z flat) of the label slab's top face: the ZONES anchor + the slab's top height. */
-export function labelSlabCorners(id: SectionId, gap: number, out: number[] = []): number[] | null {
-  const zone = ZONES.find(z => z.id === id)
-  if (!zone) return null
-  const [x, z] = project(zone.anchorLatLon[1], zone.anchorLatLon[0])
-  const hw = LABEL_SLAB.widthM / 2, hd = LABEL_SLAB.depthM / 2, y = gap + LABEL_SLAB.topM
-  out.length = 0
-  out.push(x - hw, y, z - hd, x + hw, y, z - hd, x + hw, y, z + hd, x - hw, y, z + hd)
-  return out
-}
+// The zone label slab is Lane E's screen-space sign (zones/labelAnchor.ts): its anchor is the ZONES anchor
+// at street level (no verticalScale), its rect a fixed CSS px offset from that point's projection, exactly
+// what the scene draws (e-to-i.md #2). getLabelRect keeps the designed rect even when the scene nudges a
+// colliding slab.
 
 // ── Projection (CameraRig's orthographic camera, as pure maths) ─────────────
 // CameraRig: quaternion from Euler(pitch, yaw, 0, "YXZ"), look = focus − right·ax/zoom + up·ay/zoom,
@@ -350,25 +337,18 @@ export function publishCamera(s: DiveState, map: Readonly<CamParams>, applied: R
 
 // ── Screen rects ────────────────────────────────────────────────────────────
 const _pt = { x: 0, y: 0 }
-const _corners: number[] = []
 function canvasOffset(s: DiveState): { left: number; top: number } {
   const r = s.canvas?.getBoundingClientRect()
   return { left: r?.left ?? 0, top: r?.top ?? 0 }
 }
 
-/** The label slab's screen bbox (canvas px) under params p, or null. Pure (no DOM). */
+const _anchor: [number, number, number] = [0, 0, 0]
+/** The zone label slab's rect (canvas CSS px, y down) under params p, or null. Pure (no DOM). Lane E. */
 export function slabRect(id: SectionId, p: Readonly<CamParams>, width: number, height: number, gap: number): ScreenRect | null {
-  const c = labelSlabCorners(id, gap, _corners)
-  if (!c) return null
-  let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity
-  for (let i = 0; i < c.length; i += 3) {
-    projectPoint(p, width, height, c[i], c[i + 1], c[i + 2], _pt)
-    if (_pt.x < x0) x0 = _pt.x
-    if (_pt.x > x1) x1 = _pt.x
-    if (_pt.y < y0) y0 = _pt.y
-    if (_pt.y > y1) y1 = _pt.y
-  }
-  return { x: x0, y: y0, width: x1 - x0, height: y1 - y0 }
+  const a = zoneLabelAnchor(id, gap, _anchor)
+  if (!a) return null
+  projectPoint(p, width, height, a[0], a[1], a[2], _pt)
+  return zoneLabelRect(id, _pt.x, _pt.y, width < TRANSITION.phoneBreakpointPx)
 }
 
 /** CityApi.getLabelRect: the slab in the MAP pose (viewport px), dived or not. null before the first fitted frame. */
