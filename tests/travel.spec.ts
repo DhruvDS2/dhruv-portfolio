@@ -227,7 +227,9 @@ test.describe("travelTo end to end (phone 390×844)", () => {
     await open(page)
     const chip = page.getByRole("navigation", { name: "Stations" }).getByRole("link", { name: "Experience" })
     await chip.click()
-    await page.waitForFunction(() => !!document.querySelector("[data-ride-hud] [role=status]")?.textContent, null, { timeout: 30_000 })
+    // The phone HUD (S5's "Next stop" slot) announces stops during the ride.
+    await page.waitForFunction(() => [...document.querySelectorAll("[data-ride-hud] [role=status]")].some((e) => !!e.textContent),
+      null, { timeout: 30_000, polling: 50 })
     const t = await tripEnded(page, 1)
     expect(t.source).toBe("chip")
     expect(t.phone).toBe(true)

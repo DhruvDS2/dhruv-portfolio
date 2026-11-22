@@ -44,10 +44,7 @@ Branch `lane/t4-ride-wiring` (from `next` @8c6ff79). This is lane T4 of docs/RID
 - **descend:** `setRidePose(path, {descend: easeInOut, ride: 0})`.
 - **ride:** ease `"none"`, as t2-to-i says. The HUD gets `setRidePose({descend, ride})`, where its `ride` is metres along the legs, converted from T2's time-based `ride` through `rideCursor`. That conversion holds at `legRanges[i].ride1` during each 150 ms transfer.
 - **dive / fold / unfold / undive:** S2's `buildStationTimeline`, nested in the master as separate builds.
-- **leave (page → page):** one 0.5 s move:
-  - the dive comes back out (`setDivePose(from, {dive: 1→0})`);
-  - the camera descends;
-  - the dived overlay (25% teal plus the big name) fades out.
+- **leave (page → page):** one 0.5 s move: the camera descends from the dived pose (S1 parks it; since E2E there is no `setDivePose(from, 0)`), and the dived overlay (25% teal plus the big name) fades out.
 - **URL:**
   - `router.push(url, {scroll: false})` when FOLD starts.
   - If the route hasn't rendered yet, the master holds at FOLD start, for at most 2.5 s, so FOLD always folds the real page.
@@ -65,10 +62,7 @@ Branch `lane/t4-ride-wiring` (from `next` @8c6ff79). This is lane T4 of docs/RID
   - `popstate` is intercepted with a capture listener on window and `stopImmediatePropagation`, before Next's own listener.
   - It becomes the reverse or forward trip.
   - At the URL moment the popstate is re-dispatched, so Next traverses to its own history entry (state, cache, scroll).
-- **Deep link:**
-  - When the CityApi appears, `buildStationTimeline({deepLink: true, phase: ENTER})` applies the end state with no animation.
-  - S3's server HTML is already folded.
-  - Marked `TODO(S1)` in `syncRest()`, to swap for S1's helper.
+- **Deep link:** when the CityApi appears, S1's `deepLinkDive(api, target, {band})` sets the camera (since E2E) and the layer is put in its folded state, which is S3's server HTML. No animation.
 - **Reduced motion:** no ride, no dive, no HUD mounted. One 0.2 s crossfade (S2's `reducedMotion` build).
 - **Fallbacks:** a plain `router.push` when there's no WebGL, the map isn't loaded yet, or the current route has no map (/now, /dev/*). Without JS, the links are ordinary links.
 
@@ -156,4 +150,63 @@ One bug was found and fixed in this round: on phones, a late route render could 
 ### 9. PROGRESS.md line (paste under today's heading)
 ```
 - **T4 ride wiring (travelTo):** `apps/web/src/lib/travel.ts`: every navigation (nav, zone clicks, project stations, keyboard zone layer, page links, "Back to the map", Esc, phone chips/back, browser back/forward) is ONE gsap master timeline: [unfold] → descend → ride (ease none, HUD driven per frame) → dive → fold, URL at FOLD start (holds ≤ 2.5 s for the page), h1 focus at FOLD end; back = unfold → undive; interrupts finish the current phase then retarget; deep link = end state; reduced motion = 0.2 s crossfade, no HUD. `CityApi.travelTo` installed; T3's HUD mounted (desktop bottom-left, phone in S5's slot). Playwright `tests/travel.spec.ts` 3/3 (nav = zone keys = zone click: same path, 4.49 s, /experience). Strips `docs/screens/t4/` (About→Experience 4.49 s / 3.97 s phone; Interests→Life 5.65 s / 5.06 s).
+```
+
+## E2E (after S1's dive camera, 2026-11-22; queue-1122 item 1)
+`next` @c688602 merged in (fast-forward). The whole loop runs on the real camera: nav / zone click / keys → descend → ride → DIVE → FOLD → page → back (footer, Esc, browser, phone pill) → map. Verified on a **production build** (`next start`, port 3141, lock 17:33–17:38).
+
+### What changed for S1's camera (s1-to-i "For T4")
+1. **Ride reset** happens only when fully dived: at DIVE end, where dive = 1. (The interrupt and reduced-motion cuts reset only from rest states.)
+2. **Page → page:** `leave` no longer calls `setDivePose(from, 1→0)`. The descend starts while dive = 1, so S1 parks the dived pose and descends from it. The overlay still fades.
+3. **Where DIVE grows from:**
+   - After a ride: `api.getStationRect(id)`, the arrival platform in the ride camera.
+   - With no ride: the tapped phone chip, else `getLabelRect` (map pose), else S2's centred rect.
+   - UNDIVE keeps `getLabelRect`.
+   - On phones the dive starts from S5's chip only when no ride precedes it. After a ride, the platform is where the camera dives.
+4. **`setDiveStation`:** called at every DIVE start, `"project:<slug>"` for a project page and `null` for a section, because the setting is sticky. Reduced motion and deep links use the project's own station too.
+5. **Deep links:** `deepLinkDive` (see Flow above). The frame is the band at scroll 0; the region is the band where it is now.
+6. **Render region:** T4's scroll and resize updater is removed. S1's renderer follows the scroll and pauses off-screen.
+7. **Project clicks before the map's data is in:** a project trip waits (≤ 4 s) until `CityApi.getTravelPath` answers, so an early click still rides the project line. Found by the e2e test: the ride had been skipped.
+
+### S2 options applied (t4-to-i #3; only `packages/ui/src/transition/{timeline,types}.ts`)
+- **(a)** `fromRadiusPx?: number`: the clip's corner radius at the slab end of DIVE / UNDIVE (default `STATION_STYLE.radiusFrom`, 4px). Phones pass `TRANSITION.phoneDiveRadiusPx` (20). T4's clip-path rewrite is gone.
+- **(b)** Each FOLD and UNFOLD gets its own `rowSource` cache. The deep-link and reduced-motion paths keep the shared one. Callers that keep the old page mounted until FOLD (page → page) must still gate the resolver on the new route, as T4 does.
+
+### Tests: `BASE_URL=http://localhost:3141 npx playwright test` (prod build): **5/5 pass** in 58 s
+1. **Nav, keyboard zone layer, zone click:**
+   - Same path (`2: Times Sq-42 St → Wall St`), same 4.49 s, same `/experience`.
+   - DIVE grew from S1's platform rect (20 px, `diveFrom: "station"`).
+   - The page is on screen (h1 focused, `#content` at opacity 1, panel under the band).
+   - **The real camera holds the station at the band centre** (`getStationRect` within 48 px of the band's centre: 720,171 on 1440×900).
+2. **Browser back** = unfold → undive to "/".
+   - Rest state becomes `map:experience`.
+   - Forward = dive → fold (no ride, DIVE from the slab).
+   - Page → page = unfold → leave → ride → dive → fold, station in the band.
+   - Esc = back (`source: "esc"`).
+   - Interrupt mid-ride (Say hi → About): cut at descend or ride; the new trip starts with `ride` and ends at `/about`, station in the band.
+   - Footer "Back to the map" = unfold → undive.
+3. **Project station** (the same `openProject` CityStage hands `<City onProjectOpen>`):
+   - The ride ends with `project: 14 St-Union Sq → Faxtract`, reaches `/projects/faxtract`, and the project's station sits in the band.
+   - **Deep link** `/projects/faxtract`: no trip, rest state `page:project:faxtract`, station in the band.
+4. **Reduced motion:** one 0.2 s fade, no path, no HUD element, camera cut, station in the band.
+5. **Phone 390×844:**
+   - Chip tap → ride ×0.7 (3.97 s), the phone HUD announces stops, DIVE from the platform, page on screen, station in the 30vh band (195,127).
+   - The "Back to map" pill = history back → unfold → undive to "/".
+
+### Strips: `docs/screens/t4-e2e/` (prod build, GPU Chromium, 0 console errors)
+- **`strip-{about-experience,interests-life,experience-back,project-faxtract}-{desktop,phone}.png` + `trips.json`.** Each frame caption carries the phase, the URL, the HUD text and where the station sits on screen.
+- **About → Experience:** the camera dollies in at −60° from the arrival platform (952,558). The station ends at 720,450 at DIVE end, then 720,171 in the band.
+- **Interests → Life (page → page):** descends out of the parked dive and keeps both transfer states.
+- **Back:** unfold → undive onto the map with the hero.
+- **Project:** N to Union Sq, then the project leg to Faxtract, diving into the project's own station.
+- **Re-run:** `node docs/screens/t4/strips.mjs --url … --out docs/screens/t4-e2e --trips about-experience,interests-life,experience-back,project-faxtract`
+
+### Still open (not T4's files)
+- **"You are here" (#4 above):** `<html data-travel-at>` is published. The scene's pulse is still fixed at Times Sq.
+- **Nav over the band (s1-to-i FYI):** the 68 px nav covers the top of the 38vh band, but the station at the band centre stays visible. If it should count, the shell or S2 would pass `frameBand` the band minus the nav; T4 passes S2's `currentBand()` unchanged.
+- **Zone click in the test** goes through `openZone` / `openProject`, not a raycast. Aiming at `getLabelRect`'s rect on the canvas is now possible; Lane E's zone labels will move it, so it was left out.
+
+### PROGRESS.md line (E2E)
+```
+- **T4 E2E (travelTo on S1's dive):** the full loop on a prod build: nav / zone click / keys → descend → ride → DIVE (from S1's arrival-platform rect) → FOLD (station centred in the band) → page → back (footer, Esc, browser, phone pill) → map; page → page descends from the parked dive; project stations ride the project line into the project's station; deep links via `deepLinkDive`; reduced motion = 0.2 s cut-and-fade; S2 `fromRadiusPx` + per-FOLD row cache. `tests/travel.spec.ts` 5/5 (desktop + 390×844, camera asserted via `getStationRect`). Strips `docs/screens/t4-e2e/`.
 ```

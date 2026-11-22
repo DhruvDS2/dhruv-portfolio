@@ -328,6 +328,21 @@ function loadIndex(): Promise<TravelIndex | null> {
 }
 const ensureLoaded = () => Promise.all([loadGsap(), loadIndex()])
 
+/** The map's own trips are in (City loads travel.json + subway.json after its first settle). */
+const cityPathsReady = () => !!B?.getApi()?.getTravelPath("about", "experience")
+/**
+ * Project trips need the map's subway data and project line (CityApi.getTravelPath); section trips
+ * fall back to travel.json alone. A click that comes in before City has its data waits for it
+ * (≤ CITY_PATHS_WAIT_MS) rather than skipping the ride.
+ */
+const CITY_PATHS_WAIT_MS = 4000
+async function waitForCityPaths(): Promise<void> {
+  const t0 = performance.now()
+  while (!cityPathsReady() && performance.now() - t0 < CITY_PATHS_WAIT_MS) {
+    await new Promise((r) => window.setTimeout(r, 100))
+  }
+}
+
 // ── URL ──────────────────────────────────────────────────────────────────────
 /**
  * The URL moment of a trip. After an intercepted popstate the browser already shows the URL but
@@ -733,6 +748,7 @@ async function navigate(dest: Destination, opts: TravelOptions = {}): Promise<Tr
     return null
   }
   await ensureLoaded()
+  if (dest !== "map" && parseTarget(dest)?.slug && index && !cityPathsReady()) await waitForCityPaths()
   if (token !== navToken) return null // a later click won
   if (!canTravel()) { plainNavigate(dest); return null }
   if (trip) {
@@ -888,7 +904,7 @@ declare global {
 
 function debugHook(): TravelDebug {
   return {
-    ready: () => !!G && !!index && canTravel(),
+    ready: () => !!G && !!index && canTravel() && cityPathsReady(),
     busy: () => !!trip,
     rest: () => (rest.kind === "page" ? `page:${rest.target}` : `${rest.kind}:${stationOf(rest)}`),
     trips: () => records.slice(),
