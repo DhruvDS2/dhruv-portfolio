@@ -29,3 +29,24 @@
 - **Change:** when the harness starts `next dev` itself, open the app at `http://localhost:<port>` instead of `http://127.0.0.1:<port>` (line ~227, `base = …`). The alternative is adding `allowedDevOrigins: ["127.0.0.1"]` to `next.config.ts`.
 - **Why:** `npm run shots -- --task f1 --port 3150` captured **0 draw calls** and the console showed `WebSocket connection to 'ws://127.0.0.1:3150/_next/hmr…' failed`. Next 16 blocks dev resources from the 127.0.0.1 origin, and the client code appears not to run: no canvas, and no Next dev badge in the capture, so `<City>` never mounts. The baseline worked because it used `--url http://localhost:3000`. Every lane that relies on the harness starting its own server will get an empty scene.
 - **Blocking?** No. Lane F started its own `next dev -p 3151` and ran `npm run shots -- --task f1 --url http://localhost:3151`: 88 / 106 draw calls, 60 fps, no console errors.
+
+## 5. UI wording into content/ (zones v2 Lane F, for Lane H)
+- **File(s):** `apps/web/src/components/hero/uiCopy.ts` (Lane F) → `apps/web/src/content/site.ts` (Lane H)
+- **Change:** move the `UI_COPY` object (skip link, nav labels, zone-key hint and announcement, "Open the X page", 404 text, "Back to the map") into `content/site.ts` and re-point the four imports.
+- **Why:** RULES 13 wants all copy in `content/`; Lane F doesn't own that folder, so the strings sit in one file next to the components for now. None of them are personal facts.
+- **Blocking?** No.
+
+## 6. Worktrees nested inside the main repo: `tsc` and `next build` hang (env, 21:20)
+- **File(s):** `apps/web/tsconfig.json` (not in Lane F's list; changed in its own commit on `lane/f-f2` so it can be dropped)
+- **Change:** `"typeRoots": ["../../node_modules/@types"]` in `compilerOptions`.
+- **Why:** since the worktrees moved to `dhruv-portfolio/.worktrees/`, TypeScript's default type roots include every ancestor `node_modules/@types`, so it also reads `/Users/dhruvsharma/Desktop/dhruv-portfolio/node_modules/@types`, where 1,062 of 1,107 files are iCloud-evicted (dataless). `tsc` blocks at 0% CPU on `@types/offscreencanvas/package.json` there (seen in every lane's `tsc`, `lsof`). With the root pinned, `tsc --noEmit` takes 3 s. The worktree's own copies of the same `@types` packages are used either way.
+- **Also:** `git diff` against old blobs hangs too (dataless loose objects in `.git/objects`). The lane restored its own 151 evicted working-tree files by copying byte-identical (hash-checked) copies from sibling worktrees.
+- **Blocking?** Yes for `npm run check` in nested worktrees, until this lands in `next` or iCloud re-downloads the main repo's `node_modules`.
+
+## 7. Notes for S3 (page shell) and S1/S4 (dive) about the persistent map
+- `<CityStage>` is mounted once in `app/layout.tsx`, outside `{children}`; pages render above it inside `div#content.sg-page` (`position: relative; z-index: 1`). The wrapper is click-through and each page root takes pointer events again (`.sg-page > *`). **S3:** if the 38vh band should let the map receive hover/clicks, give the band `pointer-events-none` (Tailwind's utility wins over that rule). The page root needs no positioning of its own.
+- Route behaviour: `"/"` absolute (first viewport, scrolls away, paused off-screen); `/about` … `/say-hi` and `/projects/<slug>` fixed full-viewport behind the page, paused once `scrollY` passes the band (`TRANSITION.bandVh`, `bandVhPhone` under 768px); any other route hidden + paused. The stage element carries `data-city-stage="home|section|off"`.
+- Navigation must be client-side (`next/link`, `router.push`) or the canvas reloads. Map clicks currently call `router.push('/' + id)` and `router.push('/projects/' + slug)`; S4's `travelTo` replaces both in `CityStage.tsx`.
+- `<City>` doesn't accept a ref yet (`CityApi` is only a type). When S1 implements it, `CityStage` should own the ref and expose it (for example a `useCityApi()` context) for S2/S4; Lane F can add that in one small change.
+- Esc on a section route → `router.push("/")` (skipped in inputs, open dialogs, or if `defaultPrevented`). The dive's "back = unfold → undive" should call `preventDefault()` on that keydown when it takes over.
+- The legacy `<Nav />` export now renders nothing; the root layout owns the single `SiteNav`. Pages must not mount another nav.

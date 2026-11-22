@@ -1,0 +1,62 @@
+{
+  "task": "zf-about",
+  "when": "2026-11-22T03:49:51.942Z",
+  "browser": "chromium new-headless (ANGLE/Metal GPU)",
+  "url": "http://localhost:3604/about",
+  "app": {
+    "desktop": {
+      "files": [
+        {
+          "t": 5,
+          "file": "docs/screens/zf-about/app-desktop-t5s.png"
+        },
+        {
+          "t": 9,
+          "file": "docs/screens/zf-about/app-desktop-t9s.png"
+        }
+      ],
+      "perf": {
+        "drawCallsMedian": 22,
+        "drawCallsMax": 22,
+        "trianglesMedian": 691410,
+        "fps": 60,
+        "renderedFrames": 123,
+        "gpu": "ANGLE (Apple, ANGLE Metal Renderer: Apple M2, Unspecified Version)",
+        "cityPerf": null
+      },
+      "errors": [
+        "Failed to load resource: the server responded with a status of 404 (Not Found)"
+      ]
+    },
+    "mobile": {
+      "files": [
+        {
+          "t": 5,
+          "file": "docs/screens/zf-about/app-mobile-t5s.png"
+        },
+        {
+          "t": 9,
+          "file": "docs/screens/zf-about/app-mobile-t9s.png"
+        }
+      ],
+      "perf": {
+        "drawCallsMedian": 22,
+        "drawCallsMax": 22,
+        "trianglesMedian": 691074,
+        "fps": 60,
+        "renderedFrames": 120,
+        "gpu": "ANGLE (Apple, ANGLE Metal Renderer: Apple M2, Unspecified Version)",
+        "cityPerf": null
+      },
+      "errors": [
+        "Failed to load resource: the server responded with a status of 404 (Not Found)"
+      ]
+    }
+  },
+  "preview": {},
+  "variants": {},
+  "data": {
+    "cityBinRawBytes": 1387244,
+    "cityBinGzipBytes": 1119235
+  }
+}

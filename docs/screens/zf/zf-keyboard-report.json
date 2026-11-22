@@ -1,0 +1,23 @@
+{
+  "task": "zf",
+  "when": "2026-11-21 ~21:55 local, next dev :3604, Playwright chromium (ANGLE/Metal)",
+  "tabOrderDesktop": ["Skip to content", "Dhruv Sharma (/)", "About", "Projects", "Experience", "Interests", "Life", "Say hi", "zone key About", "zone key Projects", "..."],
+  "tabOrderPhone": ["Skip to content", "zone key About", "zone key Projects", "..."],
+  "liveAnnouncementOnProjectsKey": "Projects zone, Union Square. 2 of 6. Enter opens the page.",
+  "hintLineOnProjectsKey": "Union Square · 2/6 · Map zones · Tab next · Enter opens · Esc resets the view",
+  "persistence (temporary uncommitted app/(sections)/about stub, deleted after the run)": {
+    "Enter on About zone key -> /about": "stage=section, same window, same canvas",
+    "Esc on /about -> /": "stage=home, same window, same canvas",
+    "nav click -> /about": "stage=section, same window, same canvas",
+    "browser back -> /": "stage=home, same window, same canvas"
+  },
+  "without the stub": "/about, /projects … 404 on this branch; Next dev does a hard navigation to a not-found route, so the canvas reloads there (expected until the page lanes land)",
+  "drawCallsPerSecond (22 calls x 60 fps when rendering)": {
+    "/ top": 1320,
+    "/ scrolled to the index": 0,
+    "/about top (band visible)": 1320,
+    "/about scrolled past the band": 0,
+    "/about back at top": 1320,
+    "/now cold load (stage off, scene never loaded)": 0
+  }
+}
