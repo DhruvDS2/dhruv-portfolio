@@ -25,7 +25,7 @@ New labels only, no personal facts: `pageLabels.projects` {filter, units, demo, 
 - The generated CSS has the `:has(#line-…:checked)` rules.
 - Playwright against `next start`, with JS off and on: on /projects each line shows only its cards ("All lines" shows all 6); ArrowRight moves from "All lines" to Infra and filters; the focus ring is 2px solid on the label. On /say-hi with JS off, the copy button is `display:none` and the select-to-copy address shows; with JS on, the button shows and the Ask-AI prompt carries the real origin.
 - Every route returns 200 from `next start`.
-- Fixed after reviewing full-page captures: an odd last metric card on a case study now spans both columns (no empty grey cell); the no-JS copy fallback sits on its own line, so the big address no longer wraps.
+- Fixed after reviewing full-page captures: an odd last metric card on a case study now spans both columns (no empty grey cell); the no-JS copy fallback sits on its own line, so the big address no longer wraps. Both fixes are confirmed in the built CSS/HTML but not re-captured: the shared lock was busy (lane E), so the P1 lanes kept it.
 
 ## Defaults chosen (GO WIDE)
 1. Filter = radios + CSS rather than `?line=` links: links would make /projects dynamic (searchParams) or need JS; `:target` links jump the scroll. The filter is not shareable by URL.
