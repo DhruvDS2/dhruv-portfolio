@@ -236,8 +236,8 @@ const stopsVertex = /* glsl */ `
       ? (abs(aIndex - uActive) < 0.5 ? ${STOPS.activeRadius.toFixed(2)} : ${STOPS.radius.toFixed(2)})
       : (aKind < 1.5 ? ${STOPS.nowRing.toFixed(2)} : uPulseR);
     vR = r;
-    float half = r + 2.0;
-    vec2 off = position.xy * 2.0 * half;  // plane spans −0.5..0.5
+    float halfSize = r + 2.0;
+    vec2 off = position.xy * 2.0 * halfSize;  // plane spans −0.5..0.5
     vLocal = off;
     px += off * uDpr;
     clip.xy = (px / uViewport * 2.0 - 1.0) * clip.w;

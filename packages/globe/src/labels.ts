@@ -106,19 +106,23 @@ export function placeLabels(f: LabelFrame, s: LabelState): boolean {
       const tries: [number, number][] = named
         ? [[1, pref], [1, 1 - pref], [0, pref], [0, 1 - pref]]
         : [[0, pref], [0, 1 - pref]]
-      for (const [withName, side] of tries) {
+      // The active stop's label always shows: if every spot is taken, it takes its preferred one.
+      const force = i === active
+      for (let t = 0; t < tries.length + (force ? 1 : 0); t++) {
+        const last = t === tries.length
+        const [withName, side] = last ? [named ? 1 : 0, pref] : tries[t]!
         const W = numW + (withName ? L.gapPx + nameW : 0)
         const x0 = Math.round(side === 0 ? sx[i]! + r : sx[i]! - r - W)
         const base = Math.round(sy[i]! + cap / 2)
         const box: Box = [x0 - L.padPx, base - cap - L.padPx, x0 + W + L.padPx, base + desc + L.padPx]
-        if (box[0] < 0 || box[2] > f.width || box[1] < 0 || box[3] > f.height) continue
-        let clear = true
+        if (!last && (box[0] < 0 || box[2] > f.width || box[1] < 0 || box[3] > f.height)) continue
+        let clear = !last
         for (const b of s.boxes) if (hit(box, b)) { clear = false; break }
         if (clear) for (let j = 0; j < n; j++) {
           const d = s.dots[j]
           if (j !== i && d && hit(box, d)) { clear = false; break }
         }
-        if (!clear) continue
+        if (!clear && !last) continue
         s.boxes.push(box)
         s.side[i] = side
         s.x0[i] = x0

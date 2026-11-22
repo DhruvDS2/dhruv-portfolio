@@ -25,12 +25,13 @@ export const MAX_STOPS = 16
 //     angle to the sample)); the point moves out by CURSOR.lift · w and mixes toward landNear
 //   - facing = cos(angle between the point's normal and the view direction); back points are
 //     moved outside clip space (no depth buffer, no backing sphere needed)
-//   - size: 2 CSS px facing the camera → 1.5 at the limb, rounded to whole device px, and the
+//   - size: uSize CSS px facing the camera (setPointSize) → 0.75× at the limb, whole device px, the
 //     centre snapped to the pixel grid (odd sizes on pixel centres, even on corners): sharp
 //   - color: #3A3F47, → #5A616B within 2°–5° of a stop; opacity 0.45 at the limb → 1
 const landVertex = /* glsl */ `
   uniform vec2 uViewport;          // drawing buffer, device px
   uniform float uDpr;
+  uniform float uSize;             // CSS px facing the camera (setPointSize)
   uniform vec3 uStops[${MAX_STOPS}];
   uniform int uStopCount;
   uniform vec4 uCursor[${CURSOR.samples}];  // xyz = globe-local unit vector, w = strength
@@ -64,7 +65,7 @@ const landVertex = /* glsl */ `
     vec4 clip = projectionMatrix * mv;
 
     float k = smoothstep(0.0, ${f(POINTS.limbFadeFacing)}, facing);
-    float css = mix(${f(POINTS.sizeLimbCss)}, ${f(POINTS.sizeCss)}, k);
+    float css = mix(uSize * ${f(POINTS.limbScale)}, uSize, k);
     float size = max(1.0, floor(css * uDpr + 0.5));
     vec2 px = (clip.xy / clip.w * 0.5 + 0.5) * uViewport;
     px = mod(size, 2.0) > 0.5 ? floor(px) + 0.5 : floor(px + 0.5);
@@ -107,6 +108,7 @@ export function createLandMaterial(): THREE.ShaderMaterial {
     uniforms: {
       uViewport: { value: new THREE.Vector2(1, 1) },
       uDpr: { value: 1 },
+      uSize: { value: POINTS.sizeCss },
       uStops: { value: Array.from({ length: MAX_STOPS }, () => new THREE.Vector3(0, 0, 0)) },
       uStopCount: { value: 0 },
       uCursor: { value: Array.from({ length: CURSOR.samples }, () => new THREE.Vector4(0, 0, 1, 0)) },
@@ -117,6 +119,15 @@ export function createLandMaterial(): THREE.ShaderMaterial {
     depthTest: false,
     depthWrite: false,
   })
+}
+
+/**
+ * Point size from the lattice's on-screen pitch: radiusCss = the sphere's radius in CSS px,
+ * pitchRad = the lattice spacing in radians (√(4π / n) for an n-point lattice).
+ */
+export function setPointSize(material: THREE.ShaderMaterial, radiusCss: number, pitchRad: number): void {
+  const pitch = radiusCss * pitchRad
+  material.uniforms.uSize!.value = Math.min(POINTS.sizeCss, Math.max(POINTS.sizeMinCss, POINTS.pitchFill * pitch))
 }
 
 /** Writes the stops (globe-local unit vectors) the land lightens around. */

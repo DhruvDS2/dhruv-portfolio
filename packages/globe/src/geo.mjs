@@ -62,9 +62,10 @@ export function decodeLattice(bits, n, count) {
 
 // Journey arcs. Each leg is the great circle between two stops, lifted off the surface by
 //   h(t) = peak · sin(πt),   peak = ARC.liftPerRadian · θ   (θ = the leg's angle, radians)
-// so a leg's height is proportional to its length. Sampled every ARC.degPerSegment degrees.
+// so a leg's height is proportional to its length (0.08: the longest leg, Bangalore → San Jose,
+// 126.5°, peaks at 0.18 R, inside a 0.42-of-the-frame globe). Sampled every ARC.degPerSegment°.
 export const ARC = {
-  liftPerRadian: 0.12,
+  liftPerRadian: 0.08,
   degPerSegment: 1.5,
   minSegments: 12,
   maxSegments: 128,

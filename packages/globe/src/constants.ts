@@ -17,8 +17,13 @@ export const GLOBE_COLORS = {
 
 /** Land points (one THREE.Points). Sizes are CSS px, rounded to whole device px. */
 export const POINTS = {
-  sizeCss: 2,           // facing the camera
-  sizeLimbCss: 1.5,     // at the silhouette
+  // Facing size = pitchFill × the lattice's on-screen pitch, clamped to [sizeMinCss, sizeCss]:
+  // 2 px on desktop (pitch 3.6 px), 1 px on phones (25k lattice, pitch 2 px; at 1.5 px the dots
+  // merge into moiré), back to 2 px when zoomed in. The limb is limbScale of that.
+  sizeCss: 2,
+  sizeMinCss: 1,
+  pitchFill: 0.55,
+  limbScale: 0.75,
   limbAlpha: 0.45,      // opacity at the silhouette …
   limbFadeFacing: 0.5,  // … reaching 1 at this facing (cos of the angle to the view axis ≈ 30° in)
   nearInnerDeg: 2,      // fully #5A616B within this angle of a stop …

@@ -25,7 +25,8 @@ import {
 import { decodeLandmask, loadLandmask } from "./landmask"
 import { createLabelState, placeLabels } from "./labels"
 import {
-  createLandGeometry, createLandMaterial, createRimGeometry, createRimMaterial, setLandStops, setViewportUniforms,
+  createLandGeometry, createLandMaterial, createRimGeometry, createRimMaterial, setLandStops, setPointSize,
+  setViewportUniforms,
 } from "./materials"
 import { orthoZoomFor } from "./sphere"
 import { BatchedText, type TroikaText } from "./troika"
@@ -99,13 +100,14 @@ const _buf = new THREE.Vector2()
 interface SceneProps {
   store: GlobeStore
   land: Float32Array | null
+  pitchRad: number          // land point spacing, radians
   journey: Journey | null
   names: readonly string[]
   nowIndex: number
   accent: string
 }
 
-function GlobeScene({ store, land, journey, names, nowIndex, accent }: SceneProps) {
+function GlobeScene({ store, land, pitchRad, journey, names, nowIndex, accent }: SceneProps) {
   const camera = useThree((s) => s.camera)
   const gl = useThree((s) => s.gl)
   const invalidate = useThree((s) => s.invalidate)
@@ -259,6 +261,7 @@ function GlobeScene({ store, land, journey, names, nowIndex, accent }: SceneProp
     // Uniforms that follow the canvas.
     gl.getDrawingBufferSize(_buf)
     setViewportUniforms(landMaterial, _buf.x, _buf.y, dpr)
+    setPointSize(landMaterial, zoom, pitchRad)
     rimMaterial.uniforms.uDpr!.value = dpr
     const ru = ribbonMaterial.uniforms
     ;(ru.uViewport!.value as THREE.Vector2).set(width, height)
@@ -428,6 +431,8 @@ export function Globe({
     () => (quality === "low" ? mask : lattice ? latticePositions(lattice) : mask),
     [quality, mask, lattice],
   )
+  // Point spacing (radians): the lattice's √(4π/n); the 1.25° grid's cell size.
+  const pitchRad = quality !== "low" && lattice ? Math.sqrt((4 * Math.PI) / lattice.n) : 1.25 * D2R
 
   const key = stopsKey(stops)
   const stopsRef = useRef(stops)
@@ -545,7 +550,7 @@ export function Globe({
         onCreated={(s) => { store.invalidate = s.invalidate }}
         style={{ width: "100%", height: "100%" }}
       >
-        <GlobeScene store={store} land={land} journey={journey} names={names} nowIndex={nowIndex} accent={accent} />
+        <GlobeScene store={store} land={land} pitchRad={pitchRad} journey={journey} names={names} nowIndex={nowIndex} accent={accent} />
       </Canvas>
     </div>
   )

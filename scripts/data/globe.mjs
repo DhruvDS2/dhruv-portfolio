@@ -36,7 +36,7 @@
  *
  * STOPS AND ARCS
  *   Stops: site.ts lat/lon, in order. Legs i → i+1 are great circles lifted by
- *   h(t) = 0.12 · θ · sin(πt) (θ = the leg's angle in radians), sampled every 1.5°
+ *   h(t) = 0.08 · θ · sin(πt) (θ = the leg's angle in radians), sampled every 1.5°
  *   (12 to 128 segments): geo.mjs buildLeg(), the same code the browser uses as a fallback.
  *
  * FILE FORMAT: globe.bin, little-endian, every section 4-byte aligned (also in
