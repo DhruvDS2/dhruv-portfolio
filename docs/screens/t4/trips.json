@@ -1,0 +1,617 @@
+{
+  "when": "2026-11-22T23:19:55.998Z",
+  "base": "http://localhost:3141",
+  "mode": "chromium new-headless (ANGLE/Metal GPU)",
+  "trips": [
+    {
+      "trip": "about-experience",
+      "viewport": "desktop",
+      "record": {
+        "id": 1,
+        "source": "strip",
+        "from": "map:about",
+        "to": "/experience",
+        "reducedMotion": false,
+        "phone": false,
+        "path": {
+          "from": "about",
+          "to": "experience",
+          "lengthM": 6106.6,
+          "legs": [
+            "2: Times Sq-42 St → Wall St"
+          ]
+        },
+        "segments": [
+          {
+            "name": "descend",
+            "start": 0,
+            "end": 0.5
+          },
+          {
+            "name": "ride",
+            "start": 0.5,
+            "end": 2.252
+          },
+          {
+            "name": "dive",
+            "start": 2.252,
+            "end": 3.202
+          },
+          {
+            "name": "fold",
+            "start": 3.202,
+            "end": 4.492
+          }
+        ],
+        "duration": 4.492,
+        "startedAt": 3362,
+        "endedAt": 5861,
+        "interrupted": null,
+        "url": "/experience"
+      },
+      "frames": [
+        {
+          "t": 0,
+          "label": "start",
+          "phase": "—",
+          "url": "/",
+          "hud": "Next stop: 34 St-Penn Station"
+        },
+        {
+          "t": 0.25,
+          "label": "descend ½",
+          "phase": "ride",
+          "url": "/",
+          "hud": "Next stop: 34 St-Penn Station"
+        },
+        {
+          "t": 0.5,
+          "label": "descend end",
+          "phase": "ride",
+          "url": "/",
+          "hud": "Next stop: 34 St-Penn Station"
+        },
+        {
+          "t": 0.8504,
+          "label": "ride 20%",
+          "phase": "ride",
+          "url": "/",
+          "hud": "Next stop: 14 St"
+        },
+        {
+          "t": 1.2008,
+          "label": "ride 40%",
+          "phase": "ride",
+          "url": "/",
+          "hud": "Next stop: Chambers St"
+        },
+        {
+          "t": 1.5512,
+          "label": "ride 60%",
+          "phase": "ride",
+          "url": "/",
+          "hud": "Next stop: Chambers St"
+        },
+        {
+          "t": 1.9016,
+          "label": "ride 80%",
+          "phase": "ride",
+          "url": "/",
+          "hud": "Next stop: Fulton St"
+        },
+        {
+          "t": 2.252,
+          "label": "arrive",
+          "phase": "ride",
+          "url": "/",
+          "hud": "Next stop: Wall St"
+        },
+        {
+          "t": 2.727,
+          "label": "dive ½",
+          "phase": "dive",
+          "url": "/",
+          "hud": "Next stop: Wall St"
+        },
+        {
+          "t": 3.202,
+          "label": "dive end",
+          "phase": "dive",
+          "url": "/",
+          "hud": "Next stop: Wall St"
+        },
+        {
+          "t": 3.6534999999999997,
+          "label": "fold 35%",
+          "phase": "fold",
+          "url": "/experience",
+          "hud": "Next stop: Wall St"
+        },
+        {
+          "t": 3.976,
+          "label": "fold 60%",
+          "phase": "fold",
+          "url": "/experience",
+          "hud": "Next stop: Wall St"
+        },
+        {
+          "t": 4.492,
+          "label": "end (page)",
+          "phase": "fold",
+          "url": "/experience",
+          "hud": "Next stop: Wall St"
+        }
+      ]
+    },
+    {
+      "trip": "interests-life",
+      "viewport": "desktop",
+      "record": {
+        "id": 1,
+        "source": "strip",
+        "from": "/interests",
+        "to": "/life",
+        "reducedMotion": false,
+        "phone": false,
+        "path": {
+          "from": "interests",
+          "to": "life",
+          "lengthM": 7594.7,
+          "legs": [
+            "1: 79 St → Times Sq-42 St",
+            "Q: Times Sq-42 St → Lexington Av/63 St",
+            "6: 59 St → 77 St"
+          ]
+        },
+        "segments": [
+          {
+            "name": "unfold",
+            "start": 0,
+            "end": 0.65
+          },
+          {
+            "name": "leave",
+            "start": 0.65,
+            "end": 1.15
+          },
+          {
+            "name": "ride",
+            "start": 1.15,
+            "end": 3.409
+          },
+          {
+            "name": "dive",
+            "start": 3.409,
+            "end": 4.359
+          },
+          {
+            "name": "fold",
+            "start": 4.359,
+            "end": 5.649
+          }
+        ],
+        "duration": 5.649,
+        "startedAt": 3729,
+        "endedAt": 6304,
+        "interrupted": null,
+        "url": "/life"
+      },
+      "frames": [
+        {
+          "t": 0,
+          "label": "start",
+          "phase": "—",
+          "url": "/interests",
+          "hud": "Next stop: 72 St"
+        },
+        {
+          "t": 0.325,
+          "label": "unfold ½",
+          "phase": "unfold",
+          "url": "/interests",
+          "hud": "Next stop: 72 St"
+        },
+        {
+          "t": 0.65,
+          "label": "unfold end",
+          "phase": "ride",
+          "url": "/interests",
+          "hud": "Next stop: 72 St"
+        },
+        {
+          "t": 0.8999999999999999,
+          "label": "leave ½",
+          "phase": "ride",
+          "url": "/interests",
+          "hud": "Next stop: 72 St"
+        },
+        {
+          "t": 1.15,
+          "label": "leave end",
+          "phase": "ride",
+          "url": "/interests",
+          "hud": "Next stop: 72 St"
+        },
+        {
+          "t": 1.6018,
+          "label": "ride 20%",
+          "phase": "ride",
+          "url": "/interests",
+          "hud": "Next stop: 50 St"
+        },
+        {
+          "t": 2.0536,
+          "label": "ride 40%",
+          "phase": "ride",
+          "url": "/interests",
+          "hud": "Next stop: Times Sq-42 St. Transfer to the Q"
+        },
+        {
+          "t": 2.5054,
+          "label": "ride 60%",
+          "phase": "ride",
+          "url": "/interests",
+          "hud": "Next stop: Lexington Av/63 St. Transfer to the 6"
+        },
+        {
+          "t": 2.9572,
+          "label": "ride 80%",
+          "phase": "ride",
+          "url": "/interests",
+          "hud": "Next stop: Lexington Av/63 St. Transfer to the 6"
+        },
+        {
+          "t": 3.409,
+          "label": "arrive",
+          "phase": "dive",
+          "url": "/interests",
+          "hud": "Next stop: 77 St"
+        },
+        {
+          "t": 3.884,
+          "label": "dive ½",
+          "phase": "dive",
+          "url": "/interests",
+          "hud": "Next stop: 77 St"
+        },
+        {
+          "t": 4.359,
+          "label": "dive end",
+          "phase": "fold",
+          "url": "/life",
+          "hud": "Next stop: 77 St"
+        },
+        {
+          "t": 4.8105,
+          "label": "fold 35%",
+          "phase": "fold",
+          "url": "/life",
+          "hud": "Next stop: 77 St"
+        },
+        {
+          "t": 5.133,
+          "label": "fold 60%",
+          "phase": "fold",
+          "url": "/life",
+          "hud": "Next stop: 77 St"
+        },
+        {
+          "t": 5.649,
+          "label": "end (page)",
+          "phase": "—",
+          "url": "/life",
+          "hud": ""
+        }
+      ]
+    },
+    {
+      "viewport": "desktop",
+      "errors": []
+    },
+    {
+      "trip": "about-experience",
+      "viewport": "phone",
+      "record": {
+        "id": 1,
+        "source": "strip",
+        "from": "map:about",
+        "to": "/experience",
+        "reducedMotion": false,
+        "phone": true,
+        "path": {
+          "from": "about",
+          "to": "experience",
+          "lengthM": 6106.6,
+          "legs": [
+            "2: Times Sq-42 St → Wall St"
+          ]
+        },
+        "segments": [
+          {
+            "name": "descend",
+            "start": 0,
+            "end": 0.5
+          },
+          {
+            "name": "ride",
+            "start": 0.5,
+            "end": 1.727
+          },
+          {
+            "name": "dive",
+            "start": 1.727,
+            "end": 2.677
+          },
+          {
+            "name": "fold",
+            "start": 2.677,
+            "end": 3.967
+          }
+        ],
+        "duration": 3.967,
+        "startedAt": 3726,
+        "endedAt": 6039,
+        "interrupted": null,
+        "url": "/experience"
+      },
+      "frames": [
+        {
+          "t": 0,
+          "label": "start",
+          "phase": "—",
+          "url": "/",
+          "hud": ""
+        },
+        {
+          "t": 0.25,
+          "label": "descend ½",
+          "phase": "ride",
+          "url": "/",
+          "hud": ""
+        },
+        {
+          "t": 0.5,
+          "label": "descend end",
+          "phase": "ride",
+          "url": "/",
+          "hud": ""
+        },
+        {
+          "t": 0.7454000000000001,
+          "label": "ride 20%",
+          "phase": "ride",
+          "url": "/",
+          "hud": ""
+        },
+        {
+          "t": 0.9908000000000001,
+          "label": "ride 40%",
+          "phase": "ride",
+          "url": "/",
+          "hud": ""
+        },
+        {
+          "t": 1.2362000000000002,
+          "label": "ride 60%",
+          "phase": "ride",
+          "url": "/",
+          "hud": ""
+        },
+        {
+          "t": 1.4816000000000003,
+          "label": "ride 80%",
+          "phase": "ride",
+          "url": "/",
+          "hud": ""
+        },
+        {
+          "t": 1.727,
+          "label": "arrive",
+          "phase": "dive",
+          "url": "/",
+          "hud": ""
+        },
+        {
+          "t": 2.202,
+          "label": "dive ½",
+          "phase": "dive",
+          "url": "/",
+          "hud": ""
+        },
+        {
+          "t": 2.677,
+          "label": "dive end",
+          "phase": "fold",
+          "url": "/experience",
+          "hud": ""
+        },
+        {
+          "t": 3.1285,
+          "label": "fold 35%",
+          "phase": "fold",
+          "url": "/experience",
+          "hud": ""
+        },
+        {
+          "t": 3.451,
+          "label": "fold 60%",
+          "phase": "fold",
+          "url": "/experience",
+          "hud": ""
+        },
+        {
+          "t": 3.967,
+          "label": "end (page)",
+          "phase": "—",
+          "url": "/experience",
+          "hud": ""
+        }
+      ]
+    },
+    {
+      "trip": "interests-life",
+      "viewport": "phone",
+      "record": {
+        "id": 1,
+        "source": "strip",
+        "from": "/interests",
+        "to": "/life",
+        "reducedMotion": false,
+        "phone": true,
+        "path": {
+          "from": "interests",
+          "to": "life",
+          "lengthM": 7594.7,
+          "legs": [
+            "1: 79 St → Times Sq-42 St",
+            "Q: Times Sq-42 St → Lexington Av/63 St",
+            "6: 59 St → 77 St"
+          ]
+        },
+        "segments": [
+          {
+            "name": "unfold",
+            "start": 0,
+            "end": 0.65
+          },
+          {
+            "name": "leave",
+            "start": 0.65,
+            "end": 1.15
+          },
+          {
+            "name": "ride",
+            "start": 1.15,
+            "end": 2.821
+          },
+          {
+            "name": "dive",
+            "start": 2.821,
+            "end": 3.771
+          },
+          {
+            "name": "fold",
+            "start": 3.771,
+            "end": 5.061
+          }
+        ],
+        "duration": 5.061,
+        "startedAt": 3340,
+        "endedAt": 6344,
+        "interrupted": null,
+        "url": "/life"
+      },
+      "frames": [
+        {
+          "t": 0,
+          "label": "start",
+          "phase": "—",
+          "url": "/interests",
+          "hud": ""
+        },
+        {
+          "t": 0.325,
+          "label": "unfold ½",
+          "phase": "unfold",
+          "url": "/interests",
+          "hud": ""
+        },
+        {
+          "t": 0.65,
+          "label": "unfold end",
+          "phase": "ride",
+          "url": "/interests",
+          "hud": ""
+        },
+        {
+          "t": 0.8999999999999999,
+          "label": "leave ½",
+          "phase": "ride",
+          "url": "/interests",
+          "hud": ""
+        },
+        {
+          "t": 1.15,
+          "label": "leave end",
+          "phase": "ride",
+          "url": "/interests",
+          "hud": ""
+        },
+        {
+          "t": 1.4842,
+          "label": "ride 20%",
+          "phase": "ride",
+          "url": "/interests",
+          "hud": ""
+        },
+        {
+          "t": 1.8184,
+          "label": "ride 40%",
+          "phase": "ride",
+          "url": "/interests",
+          "hud": ""
+        },
+        {
+          "t": 2.1526,
+          "label": "ride 60%",
+          "phase": "ride",
+          "url": "/interests",
+          "hud": ""
+        },
+        {
+          "t": 2.4868,
+          "label": "ride 80%",
+          "phase": "ride",
+          "url": "/interests",
+          "hud": ""
+        },
+        {
+          "t": 2.821,
+          "label": "arrive",
+          "phase": "ride",
+          "url": "/interests",
+          "hud": ""
+        },
+        {
+          "t": 3.2960000000000003,
+          "label": "dive ½",
+          "phase": "dive",
+          "url": "/interests",
+          "hud": ""
+        },
+        {
+          "t": 3.771,
+          "label": "dive end",
+          "phase": "dive",
+          "url": "/interests",
+          "hud": ""
+        },
+        {
+          "t": 4.2225,
+          "label": "fold 35%",
+          "phase": "fold",
+          "url": "/life",
+          "hud": ""
+        },
+        {
+          "t": 4.545,
+          "label": "fold 60%",
+          "phase": "fold",
+          "url": "/life",
+          "hud": ""
+        },
+        {
+          "t": 5.061,
+          "label": "end (page)",
+          "phase": "fold",
+          "url": "/life",
+          "hud": ""
+        }
+      ]
+    },
+    {
+      "viewport": "phone",
+      "errors": []
+    }
+  ]
+}

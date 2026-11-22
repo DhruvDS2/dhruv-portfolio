@@ -1,13 +1,14 @@
 "use client"
-import Link from "next/link"
 import { useState, type FocusEvent } from "react"
 import { RouteBullet } from "@dhruv/ui"
 import type { SectionId } from "@dhruv/city"
 import { SECTIONS } from "@/lib/sections"
 import { UI_COPY } from "@/content/site"
+import { TravelLink } from "@/components/travel/TravelLink"
 
 // Keyboard layer for the map (zones v2 Lane F). One real link per zone, in nav order (About
-// first): Tab moves zone to zone (no focus trap, WCAG 2.1.2), Enter opens the zone's page, Esc
+// first): Tab moves zone to zone (no focus trap, WCAG 2.1.2), Enter rides to the zone's page (the
+// same trip as the nav and a zone click: TravelLink → lib/travel.ts travelTo, lane T4), Esc
 // resets the map view (CameraRig's existing handler). Hidden until a key inside it has focus;
 // the focused zone is announced politely and handed to the map as `focus` (Lane E highlights it).
 // Positions are a strip for now; once CityApi.getLabelRect lands, the keys can sit on the slabs.
@@ -31,14 +32,15 @@ export function ZoneKeys({ onZoneFocus }: { onZoneFocus: (id: SectionId | null) 
       <ol className="sg-zonekeys__list">
         {SECTIONS.map((s, i) => (
           <li key={s.id}>
-            <Link
+            <TravelLink
               href={s.href}
+              source="keys"
               className="sg-zonekey"
               onFocus={() => { setActive(i); onZoneFocus(s.id) }}
             >
               <RouteBullet letter={s.bullet} color={s.accent} size={20} />
               <span className="sg-zonekey__label">{s.label}</span>
-            </Link>
+            </TravelLink>
           </li>
         ))}
       </ol>

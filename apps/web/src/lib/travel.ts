@@ -1,0 +1,946 @@
+// travelTo: THE navigation function (lane T4; docs/RIDE-RUN.md, docs/TRANSITIONS-RUN.md §A–B,
+// decisions.md #19). Every navigation between "/" and the section pages is a real subway trip on
+// ONE gsap master timeline that drives the r3f camera (CityApi pose setters, no camera tweens), the
+// station page layer (@dhruv/ui/transition), the ride HUD (@dhruv/ui/travel) and the URL:
+//
+//   map → page    descend → ride → DIVE → FOLD
+//   page → page   UNFOLD → descend (out of the dive) → ride → DIVE → FOLD
+//   page → map    UNFOLD → UNDIVE ("You are here": the station you left stays the origin)
+//   same station  no ride: DIVE → FOLD straight away
+//
+//   descend   RIDE.descend (0.5 s), TRANSITION.easeInOut          setRidePose(path, { descend, 0 })
+//   ride      rideSchedule(path).ride (1.2–2.4 s moving by length, ×0.7 on phones, +0.15 s per
+//             transfer), ease "none": the speed profile lives in T2's mapping (t2-to-i "For T4")
+//   dive      TRANSITION.dive 0.95 s   } S2's buildStationTimeline(ENTER), nested in the master;
+//   fold      TRANSITION.fold 0.8 s    } + the row stagger tail (ENTER = 2.24 s)
+//   unfold    TRANSITION.unfold 0.65 s; undive TRANSITION.undive 0.85 s
+//
+// URL: router.push when FOLD starts (client-side: the persistent canvas never reloads); if the
+// route hasn't rendered yet the master holds at FOLD start (≤ HOLD_MS) so the fold always folds the
+// real page. Back to the map: "/" when UNDIVE starts. Focus: FOLD end fires the shell's
+// "station:fold-end" (page-shell/contract.ts), which focuses the h1. <html data-station-phase> is the
+// running phase for the whole trip.
+//
+// Interrupts (S4's rule): a new destination mid-trip jumps to the end of the current phase (its
+// end callbacks fire, the next phase's start ones don't), then plans the new trip from the resting
+// state there. Paths start at section stations, so a ride always finishes at its station first.
+// Back/forward: popstate is intercepted (capture, before Next's own listener) and becomes a trip;
+// Next's traversal is replayed when the trip reaches its URL moment.
+// Deep link: the end state with no animation (S2's deepLink build) once the map's CityApi exists.
+// Reduced motion: no ride, no dive: one TRANSITION.reducedMotionFade (0.2 s) crossfade, no HUD.
+// No WebGL, no map yet, or a non-map route: ordinary client navigation (router.push).
+//
+// gsap is loaded on idle / first intent (dynamic import), never in the eager bundle.
+import type { gsap } from "gsap"
+import type { useRouter } from "next/navigation"
+import type { CityApi, ScreenRect, SectionId, TransitionPhase, TravelPath, TravelTarget } from "@dhruv/city"
+import { TRANSITION } from "@dhruv/city/constants"
+import {
+  getTravelPath, isSectionId, loadTravel, parseTarget, rideCursor, rideSchedule, type RideSchedule, type TravelIndex,
+} from "@dhruv/city/travel"
+import {
+  BACK, ENTER, applyOverlayState, buildStationTimeline, easeInOut,
+  type Gsap, type StationCamera, type StationLayerElements, type StationOverlayElements,
+} from "@dhruv/ui/transition"
+import { legRanges, tripLengthM, type LegRange, type RideHudHandle } from "@dhruv/ui/travel"
+import { FOLD_END_EVENT, PHASE_ATTR, SHELL_SELECTORS, getBandRect } from "@/components/page-shell/contract"
+
+// ── Public types ─────────────────────────────────────────────────────────────
+/** Where a trip can end: a section page, a project page, or the map ("/"). */
+export type Destination = TravelTarget | "map"
+
+export interface TravelOptions {
+  /** Jump to the end state with no animation (CityApi contract). */
+  instant?: boolean
+  /** Which entry point asked (nav, zone, keys, chip, footer, link, popstate, esc, swipe, api). Recorded only. */
+  source?: string
+  /** QA: build the trip paused at 0; window.__travel.seek() scrubs it (no FOLD hold while scrubbing). */
+  paused?: boolean
+}
+
+type Router = Pick<ReturnType<typeof useRouter>, "push" | "prefetch">
+
+/** What the app hands the module once, from <TravelRoot> (components/travel). */
+export interface TravelBinding {
+  router: Router
+  getApi(): CityApi | null
+  overlay(): StationOverlayElements | null
+  huds(): readonly (RideHudHandle | null)[]
+  setHud(hud: { path: TravelPath; phone: boolean } | null): void
+  /** slug → project name (content/projects.ts): /projects/<slug> routes and the dive label. */
+  projects: ReadonlyMap<string, string>
+  /** Section → label (lib/sections.ts): the dive label. */
+  labels: ReadonlyMap<SectionId, string>
+}
+
+/** One trip, as recorded for QA (window.__travel.trips()). */
+export interface TripRecord {
+  id: number
+  source: string
+  from: string
+  to: string
+  reducedMotion: boolean
+  phone: boolean
+  path: { from: string; to: string; lengthM: number; legs: string[] } | null
+  segments: { name: string; start: number; end: number }[]
+  /** Seconds: the master timeline's planned duration (not wall time). */
+  duration: number
+  startedAt: number
+  endedAt: number | null
+  /** The segment the trip was cut at by an interrupt, else null. */
+  interrupted: string | null
+  /** location.pathname when the trip ended. */
+  url: string | null
+}
+
+// ── Internal state ───────────────────────────────────────────────────────────
+type Rest =
+  | { kind: "map"; station: SectionId }
+  | { kind: "under"; path: TravelPath; ride: 0 | 1; target: TravelTarget }
+  | { kind: "dived"; target: TravelTarget }
+  | { kind: "page"; target: TravelTarget }
+
+type SegName = "unfold" | "undive" | "leave" | "descend" | "ride" | "ascend" | "dive" | "fold" | "fade"
+interface Seg { name: SegName; start: number; end: number; after: Rest }
+
+interface RideCtx {
+  path: TravelPath
+  sched: RideSchedule
+  pose: { descend: number; ride: number }
+  ranges: LegRange[]
+  total: number
+}
+
+interface Trip {
+  id: number
+  dest: Destination
+  tl: gsap.core.Timeline
+  segs: Seg[]
+  ride: RideCtx | null
+  record: TripRecord
+  done: boolean
+  scrub: boolean
+  holding: string | null
+  holdTimer: number
+  promise: Promise<void>
+  resolve: () => void
+}
+
+/** The station every visit starts at (RIDE-RUN: Times Sq-42 St, "start position"). */
+const START: SectionId = "about"
+/** Longest the master waits at FOLD start for the new route to render. */
+const HOLD_MS = 2500
+const DIVE_ORIGIN_TTL_MS = 20000
+
+let B: TravelBinding | null = null
+let G: Gsap | null = null
+let gsapLoad: Promise<Gsap> | null = null
+let index: TravelIndex | null = null
+let indexLoad: Promise<TravelIndex | null> | null = null
+
+let rest: Rest = { kind: "map", station: START }
+let restSynced = false
+let committed: string | null = null
+let trip: Trip | null = null
+let lastRide: RideCtx | null = null
+let navToken = 0
+let tripSeq = 0
+let finishing = false
+let replaying = false
+let homeFade = 1
+let lastReported: string | null = null
+let diveOrigin: { id: SectionId; rect: ScreenRect; at: number } | null = null
+const labelRects = new Map<SectionId, ScreenRect>()
+const records: TripRecord[] = []
+
+// ── Small helpers ────────────────────────────────────────────────────────────
+const sectionOf = (t: TravelTarget): SectionId => parseTarget(t)?.section ?? START
+
+function stationOf(r: Rest): SectionId {
+  switch (r.kind) {
+    case "map": return r.station
+    case "under": return r.ride ? sectionOf(r.target) : r.path.from
+    default: return sectionOf(r.target)
+  }
+}
+
+/** "/" for the map, "/about", "/projects/<slug>". */
+export function urlFor(d: Destination): string {
+  if (d === "map") return "/"
+  const t = parseTarget(d)
+  if (!t) return "/"
+  return t.slug ? `/projects/${encodeURIComponent(t.slug)}` : `/${t.section}`
+}
+
+/** The trip destination a pathname stands for, or null for routes without the map (/now, /dev/…). */
+export function destForPath(pathname: string): Destination | null {
+  const parts = pathname.split("/").filter(Boolean)
+  if (parts.length === 0) return "map"
+  if (parts.length === 1 && isSectionId(parts[0])) return parts[0]
+  if (parts.length === 2 && parts[0] === "projects") {
+    let slug = parts[1]!
+    try { slug = decodeURIComponent(slug) } catch { return null }
+    return B?.projects.has(slug) ? `project:${slug}` : null
+  }
+  return null
+}
+
+function labelOf(t: TravelTarget): string {
+  const p = parseTarget(t)
+  if (!p) return ""
+  if (p.slug) return B?.projects.get(p.slug) ?? B?.labels.get("projects") ?? ""
+  return B?.labels.get(p.section) ?? ""
+}
+
+function prefersReducedMotion(): boolean {
+  return typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches
+}
+const isPhone = () => window.innerWidth < TRANSITION.phoneBreakpointPx
+
+function setPhaseAttr(phase: TransitionPhase) {
+  document.documentElement.setAttribute(PHASE_ATTR, phase)
+}
+function clearPhaseAttr() {
+  document.documentElement.removeAttribute(PHASE_ATTR)
+}
+
+/** "/"'s own content (hero copy, index) fades out while the camera goes underground. #content holds
+ *  every route, so the fade applies only while "/" is the rendered route (a re-render of an earlier
+ *  frame after the new page has rendered must not hide the page). 1 always restores. */
+function setHomeFade(v: number) {
+  if (v < 1 && committed !== "/") return
+  homeFade = v
+  const el = document.getElementById("content")
+  if (el) el.style.opacity = v >= 1 ? "" : String(Math.max(0, v))
+}
+
+function publishStation() {
+  // "You are here": the station the next trip leaves from (for the scene's marker, S1/E).
+  document.documentElement.dataset.travelAt = stationOf(rest)
+}
+
+// The camera half of the station dive, always through the LIVE CityApi (it can remount).
+const camera: StationCamera = {
+  getLabelRect: (id) => B?.getApi()?.getLabelRect(id) ?? null,
+  frameBand: (id, rect) => B?.getApi()?.frameBand(id, rect) ?? Promise.resolve(),
+  setRenderRegion: (rect) => { B?.getApi()?.setRenderRegion(rect) },
+  setDivePose: (id, pose) => { B?.getApi()?.setDivePose(id, pose) },
+}
+
+// The station layer: the overlay (<TravelRoot>) + the page shell's band and panel (S3's DOM).
+function layer(): StationLayerElements | null {
+  const o = B?.overlay()
+  if (!o) return null
+  const q = (s: string) => document.querySelector<HTMLElement>(s)
+  const page = q(SHELL_SELECTORS.root), win = q(SHELL_SELECTORS.band), panel = q(SHELL_SELECTORS.panel)
+  return page && win && panel ? { ...o, page, window: win, panel } : { ...o }
+}
+
+// FOLD rows (page-shell/contract.ts): the sign, every content row, the footer, in document order.
+const ROWS = `${SHELL_SELECTORS.sign}, ${SHELL_SELECTORS.rows}, ${SHELL_SELECTORS.footer}`
+const rowsNow = () => Array.from(document.querySelectorAll<HTMLElement>(ROWS))
+/** Rows of the page at `url` only: page → page keeps the shell, so the old rows must never be cached. */
+const rowsFor = (url: string) => () => (committed === url ? rowsNow() : [])
+
+function setOverlayLabel(text: string) {
+  const l = B?.overlay()?.label
+  if (l && l.textContent !== text) l.textContent = text
+}
+
+/** Where DIVE grows from: the tapped phone chip (S5), else the zone's label slab (S1), else S2's centred 20px rect. */
+function diveRect(id: SectionId, phone: boolean): ScreenRect | null {
+  const o = diveOrigin
+  if (phone && o && o.id === id && performance.now() - o.at < DIVE_ORIGIN_TTL_MS) {
+    diveOrigin = null
+    return o.rect
+  }
+  const r = camera.getLabelRect(id)
+  if (r) labelRects.set(id, r)
+  return r
+}
+/** Where UNDIVE shrinks to: the slab in the map pose (S1), else the rect cached at DIVE time. */
+const undiveRect = (id: SectionId): ScreenRect | null => camera.getLabelRect(id) ?? labelRects.get(id) ?? null
+
+/** On phones the dive starts from a 20px rounded rect (S5); S2's driver rounds 4px → 0. */
+function phoneRadius(e: number) {
+  const clip = B?.overlay()?.clip
+  if (!clip || !clip.style.clipPath) return
+  const r = TRANSITION.phoneDiveRadiusPx * (1 - e)
+  clip.style.clipPath = clip.style.clipPath.replace(/round\s+[\d.]+px\s*\)\s*$/, `round ${r.toFixed(2)}px)`)
+}
+
+function pathFor(from: SectionId, to: TravelTarget): TravelPath | null {
+  if (!index) return null
+  return B?.getApi()?.getTravelPath(from, to) ?? getTravelPath(index, from, to)
+}
+
+function rideCtx(path: TravelPath, phone: boolean): RideCtx | null {
+  if (!index) return null
+  const sched = rideSchedule(path, { phone, range: index.range }) // remembered: the camera maps `ride` with it
+  return { path, sched, pose: { descend: 0, ride: 0 }, ranges: legRanges(path), total: tripLengthM(path) }
+}
+
+/** One frame of the ride: camera, then the HUD with the same pose (HUD progress = metres along the legs). */
+function applyRide(r: RideCtx) {
+  lastRide = r
+  B?.getApi()?.setRidePose(r.path, r.pose)
+  const c = rideCursor(r.sched, r.pose.ride, r.path)
+  const start = r.ranges[c.leg]?.start ?? 0
+  const hudRide = r.total > 0 ? (start + c.legM) / r.total : 0
+  for (const h of B?.huds() ?? []) h?.setRidePose({ descend: r.pose.descend, ride: hudRide })
+}
+
+/** Back to the live map view exactly (T2: pose 0/0). */
+function resetRide(r: RideCtx | null) {
+  const x = r ?? lastRide
+  if (!x) return
+  x.pose.descend = 0
+  x.pose.ride = 0
+  B?.getApi()?.setRidePose(x.path, x.pose)
+  if (lastRide === x) lastRide = null
+}
+
+// ── Loading ──────────────────────────────────────────────────────────────────
+function loadGsap(): Promise<Gsap> {
+  gsapLoad ??= import("gsap").then((m) => { G = m.gsap; return m.gsap })
+  return gsapLoad
+}
+function loadIndex(): Promise<TravelIndex | null> {
+  if (index) return Promise.resolve(index)
+  indexLoad ??= loadTravel().then((i) => { index = i; if (!i) indexLoad = null; return i })
+  return indexLoad
+}
+const ensureLoaded = () => Promise.all([loadGsap(), loadIndex()])
+
+// ── URL ──────────────────────────────────────────────────────────────────────
+/**
+ * The URL moment of a trip. After an intercepted popstate the browser already shows the URL but
+ * Next hasn't rendered it: replay the popstate so Next traverses to that entry (its own history
+ * state, scroll and cache). Otherwise a client-side router.push.
+ */
+function updateUrl(d: Destination) {
+  const url = urlFor(d)
+  if (window.location.pathname === url) {
+    if (committed !== url) replayPopstate()
+    return
+  }
+  if (B) B.router.push(url, { scroll: false })
+  else window.location.assign(url)
+}
+
+function replayPopstate() {
+  replaying = true
+  try { window.dispatchEvent(new PopStateEvent("popstate", { state: window.history.state })) } finally { replaying = false }
+}
+
+function plainNavigate(d: Destination) {
+  const url = urlFor(d)
+  if (B) B.router.push(url)
+  else window.location.assign(url)
+}
+
+// ── Building a trip ──────────────────────────────────────────────────────────
+interface Built { tl: gsap.core.Timeline; segs: Seg[]; ride: RideCtx | null }
+
+function newTimeline(g: Gsap) {
+  const tl = g.timeline({ paused: true })
+  const segs: Seg[] = []
+  let at = 0
+  const seg = (name: SegName, phase: TransitionPhase, dur: number, after: Rest) => {
+    const s: Seg = { name, start: at, end: at + dur, after }
+    tl.call(() => { if (!finishing) setPhaseAttr(phase) }, [], s.start)
+    tl.call(() => { rest = after }, [], s.end)
+    segs.push(s)
+    at += dur
+    return s
+  }
+  return { tl, segs, seg, now: () => at }
+}
+
+/** A seek-safe proxy tween: the work happens in the setter, so seek / interrupts render it too (as S2 does). */
+function drive(tl: gsap.core.Timeline, at: number, duration: number, set: (x: number) => void) {
+  let v = 0
+  const proxy = { get v() { return v }, set v(x: number) { v = x; set(x) } }
+  tl.fromTo(proxy, { v: 0 }, { v: 1, duration, ease: "none", immediateRender: false, lazy: false }, at)
+}
+
+/** onPhase for the phases that end on a page: URL at FOLD start (+ hold), focus signal at FOLD end. */
+function enterPhases(target: TravelTarget, r: RideCtx | null) {
+  const url = urlFor(target)
+  return (ph: TransitionPhase, edge: "start" | "end") => {
+    if (finishing && edge === "start") return
+    if (edge === "start") setPhaseAttr(ph)
+    if (ph === "dive" && edge === "end") resetRide(r) // t2-to-i: after the dive, pose 0/0
+    if (ph === "fold" && edge === "start") { updateUrl(target); holdFor(url) }
+    if (ph === "fold" && edge === "end") window.dispatchEvent(new Event(FOLD_END_EVENT))
+  }
+}
+
+function buildMotion(from: Rest, dest: Destination, o: { phone: boolean; fadeHome: boolean }): Built {
+  const g = G!
+  const { tl, segs, seg, now } = newTimeline(g)
+  let tripRide: RideCtx | null = null
+
+  const addUnfold = (target: TravelTarget) => {
+    setOverlayLabel(labelOf(target)) // a deep-linked page never dived: give the overlay its name
+    const child = buildStationTimeline({ gsap: g, phase: "unfold", id: sectionOf(target), camera, layer, rows: rowsNow })
+    tl.add(child, now())
+    seg("unfold", "unfold", child.duration(), { kind: "dived", target })
+  }
+  const addUndive = (target: TravelTarget, url: boolean) => {
+    const id = sectionOf(target)
+    const child = buildStationTimeline({ gsap: g, phase: "undive", id, camera, layer, fromRect: () => undiveRect(id) })
+    if (url) tl.call(() => { if (!finishing) updateUrl("map") }, [], now())
+    tl.add(child, now())
+    seg("undive", "undive", child.duration(), { kind: "map", station: id })
+  }
+  const addLeave = (fromTarget: TravelTarget, r: RideCtx) => {
+    // Out of the dive and down through the entrance in one move: dive 1 → 0 while descend 0 → 1,
+    // and the dived overlay (25% teal + big name) fades so the ride is seen clear.
+    const id = sectionOf(fromTarget)
+    drive(tl, now(), r.sched.descend, (x) => {
+      const e = easeInOut(x)
+      r.pose.descend = e
+      r.pose.ride = 0
+      applyRide(r)
+      camera.setDivePose(id, { dive: 1 - e, band: 0 })
+      const els = B?.overlay()
+      if (!els) return
+      if (x >= 1) applyOverlayState(els, "map")
+      else { els.overlay.style.visibility = "visible"; els.overlay.style.opacity = String(1 - e) }
+    })
+    seg("leave", "ride", r.sched.descend, { kind: "under", path: r.path, ride: 0, target: dest as TravelTarget })
+  }
+  const addDescend = (r: RideCtx) => {
+    drive(tl, now(), r.sched.descend, (x) => {
+      const e = easeInOut(x)
+      r.pose.descend = e
+      r.pose.ride = 0
+      applyRide(r)
+      if (o.fadeHome) setHomeFade(1 - e)
+    })
+    seg("descend", "ride", r.sched.descend, { kind: "under", path: r.path, ride: 0, target: dest as TravelTarget })
+  }
+  const addRide = (r: RideCtx) => {
+    tripRide = r
+    drive(tl, now(), r.sched.ride, (x) => { // ease "none" (t2-to-i): the speed profile is in the mapping
+      r.pose.descend = 1
+      r.pose.ride = x
+      applyRide(r)
+    })
+    seg("ride", "ride", r.sched.ride, { kind: "under", path: r.path, ride: 1, target: dest as TravelTarget })
+  }
+  const addAscend = (r: RideCtx, at: 0 | 1, station: SectionId) => {
+    drive(tl, now(), r.sched.descend, (x) => {
+      const e = easeInOut(x)
+      r.pose.descend = 1 - e
+      r.pose.ride = at
+      applyRide(r)
+      if (o.fadeHome) setHomeFade(e)
+    })
+    seg("ascend", "ride", r.sched.descend, { kind: "map", station })
+  }
+  const addEnter = (target: TravelTarget, r: RideCtx | null) => {
+    const id = sectionOf(target)
+    const child = buildStationTimeline({
+      gsap: g, phase: ENTER, id, camera, layer, rows: rowsFor(urlFor(target)), label: labelOf(target),
+      fromRect: () => diveRect(id, o.phone), onPhase: enterPhases(target, r),
+    })
+    const start = now()
+    tl.add(child, start)
+    // Alongside DIVE, after S2's own setters: the HUD sinks away, phones round the clip from 20px,
+    // and "/"'s content (if still showing) gives way to the layer.
+    drive(tl, start, TRANSITION.dive, (x) => {
+      const e = easeInOut(x)
+      if (r) for (const h of B?.huds() ?? []) h?.setReveal(1 - e)
+      if (o.phone) phoneRadius(e)
+      if (o.fadeHome && homeFade > 1 - e) setHomeFade(1 - e)
+    })
+    seg("dive", "dive", TRANSITION.dive, { kind: "dived", target })
+    seg("fold", "fold", child.duration() - TRANSITION.dive, { kind: "page", target })
+  }
+  const addFold = (target: TravelTarget) => {
+    const child = buildStationTimeline({
+      gsap: g, phase: "fold", id: sectionOf(target), camera, layer, rows: rowsFor(urlFor(target)), onPhase: enterPhases(target, null),
+    })
+    tl.add(child, now())
+    seg("fold", "fold", child.duration(), { kind: "page", target })
+  }
+
+  let cur: Rest = from
+  if (cur.kind === "page") {
+    if (dest === cur.target) return { tl, segs, ride: null }
+    addUnfold(cur.target)
+    cur = { kind: "dived", target: cur.target }
+  }
+  switch (cur.kind) {
+    case "dived": {
+      if (dest === "map") addUndive(cur.target, true)
+      else if (dest === cur.target) addFold(dest)
+      else {
+        const p = pathFor(sectionOf(cur.target), dest)
+        const r = p ? rideCtx(p, o.phone) : null
+        if (r) { addLeave(cur.target, r); addRide(r); addEnter(dest, r) }
+        else { addUndive(cur.target, false); addEnter(dest, null) }
+      }
+      break
+    }
+    case "under": {
+      const here = stationOf(cur)
+      const r0 = rideCtx(cur.path, o.phone)
+      if (r0) { r0.pose.descend = 1; r0.pose.ride = cur.ride }
+      if (dest === "map") {
+        if (r0) addAscend(r0, cur.ride, here)
+      } else if (cur.ride === 1 && dest === cur.target) {
+        addEnter(dest, r0)
+      } else {
+        const p = cur.ride === 0 && dest === cur.target ? cur.path : pathFor(here, dest)
+        const r = p ? rideCtx(p, o.phone) : null
+        if (r) { r.pose.descend = 1; addRide(r); addEnter(dest, r) }
+        else addEnter(dest, r0)
+      }
+      break
+    }
+    case "map": {
+      if (dest === "map") break
+      const p = pathFor(cur.station, dest)
+      const r = p ? rideCtx(p, o.phone) : null
+      if (r) { addDescend(r); addRide(r) }
+      addEnter(dest, r)
+      break
+    }
+  }
+  return { tl, segs, ride: tripRide }
+}
+
+/** Reduced motion: no ride, no dive. One TRANSITION.reducedMotionFade crossfade (S2's builder). */
+function buildReduced(from: Rest, dest: Destination): Built {
+  const g = G!
+  const { tl, segs, seg } = newTimeline(g)
+  const here = stationOf(from)
+  if (from.kind === "under") tl.call(() => resetRide(null), [], 0)
+  if (dest === "map") {
+    if (from.kind !== "page" && from.kind !== "dived") {
+      if (from.kind === "under") seg("fade", "undive", 0, { kind: "map", station: here })
+      return { tl, segs, ride: null }
+    }
+    const child = buildStationTimeline({
+      gsap: g, phase: from.kind === "page" ? BACK : "undive", id: here, camera, layer, rows: rowsNow, reducedMotion: true,
+      onPhase: (ph, edge) => {
+        if (finishing && edge === "start") return
+        if (edge === "start") setPhaseAttr(ph)
+        if (ph === "undive" && edge === "end") updateUrl("map") // after the fade: the page must not vanish first
+      },
+    })
+    tl.add(child, 0)
+    seg("fade", "undive", child.duration(), { kind: "map", station: here })
+    return { tl, segs, ride: null }
+  }
+  if (from.kind === "page" && from.target === dest) return { tl, segs, ride: null }
+  const phases: TransitionPhase[] =
+    from.kind === "page" ? ["unfold", "dive", "fold"]
+    : from.kind === "dived" ? (from.target === dest ? ["fold"] : ["undive", "dive", "fold"])
+    : ["dive", "fold"]
+  const child = buildStationTimeline({
+    gsap: g, phase: phases, id: sectionOf(dest), fromId: here, camera, layer, rows: rowsFor(urlFor(dest)),
+    label: labelOf(dest), reducedMotion: true, onPhase: enterPhases(dest, null),
+  })
+  tl.add(child, 0)
+  seg("fade", "fold", child.duration(), { kind: "page", target: dest })
+  return { tl, segs, ride: null }
+}
+
+// ── Running, holding, interrupting ───────────────────────────────────────────
+/** FOLD start: wait (≤ HOLD_MS) for the new route to render, so FOLD folds the real page. */
+function holdFor(url: string) {
+  const t = trip
+  if (!t || t.scrub || finishing || committed === url) return
+  t.tl.pause()
+  t.holding = url
+  t.holdTimer = window.setTimeout(() => release(t), HOLD_MS)
+}
+function release(t: Trip) {
+  if (!t.holding) return
+  t.holding = null
+  window.clearTimeout(t.holdTimer)
+  if (trip === t && !t.done && !t.scrub) t.tl.play()
+}
+
+/** Re-render the master at its current time (a page that mounted mid-trip gets its state before it paints). */
+function rerender(t: Trip) {
+  const time = t.tl.time()
+  if (time <= 0) return
+  t.tl.seek(Math.max(0, time - 0.001), true)
+  t.tl.seek(time, true)
+}
+
+/** The layer and camera exactly at a resting state (after an interrupt's jump). */
+function normalize(r: Rest) {
+  const els = B?.overlay()
+  const id = stationOf(r)
+  switch (r.kind) {
+    case "map":
+    case "under":
+      if (els) applyOverlayState(els, "map")
+      camera.setDivePose(id, { dive: 0, band: 0 })
+      if (r.kind === "map") camera.setRenderRegion(null)
+      break
+    case "dived":
+      if (els) applyOverlayState(els, "dived", labelOf(r.target))
+      camera.setDivePose(id, { dive: 1, band: 0 })
+      break
+    case "page":
+      if (els) applyOverlayState(els, "folded")
+      camera.setDivePose(id, { dive: 1, band: 1 })
+      break
+  }
+}
+
+function endRecord(t: Trip, interruptedAt: string | null) {
+  t.record.endedAt = Math.round(performance.now())
+  t.record.interrupted = interruptedAt
+  t.record.url = window.location.pathname
+}
+
+function complete(t: Trip) {
+  if (t.done) return
+  t.done = true
+  if (trip === t) trip = null
+  window.clearTimeout(t.holdTimer)
+  rest = t.segs[t.segs.length - 1]!.after
+  restSynced = true
+  clearPhaseAttr()
+  B?.setHud(null)
+  setHomeFade(1)
+  publishStation()
+  endRecord(t, null)
+  if (rest.kind === "map") {
+    // Back on the map: the link that started it is gone; give focus a home that doesn't scroll.
+    const a = document.activeElement
+    if (!a || a === document.body) document.getElementById("content")?.focus({ preventScroll: true })
+  }
+  t.resolve()
+}
+
+/** S4's interrupt rule: finish the current phase now, stop, rest there. */
+function interrupt(t: Trip) {
+  t.tl.eventCallback("onComplete", null)
+  window.clearTimeout(t.holdTimer)
+  t.holding = null
+  const time = t.tl.time()
+  const s = t.segs.find((x) => time < x.end) ?? t.segs[t.segs.length - 1]!
+  finishing = true
+  try { t.tl.seek(s.end, false) } finally { finishing = false }
+  t.tl.kill()
+  t.done = true
+  if (trip === t) trip = null
+  rest = s.after
+  restSynced = true
+  normalize(rest)
+  if (rest.kind !== "under") B?.setHud(null)
+  clearPhaseAttr()
+  endRecord(t, s.name)
+  t.resolve()
+}
+
+function atRest(d: Destination): boolean {
+  return d === "map" ? rest.kind === "map" : rest.kind === "page" && rest.target === d
+}
+
+/** Plans and starts a trip from the current resting state. */
+function begin(dest: Destination, opts: TravelOptions): Trip | null {
+  if (!G || !B) return null
+  const rm = prefersReducedMotion()
+  const phone = isPhone()
+  if (window.scrollY > 0) window.scrollTo({ top: 0, left: 0, behavior: "instant" }) // FOLD/UNFOLD assume scrollY 0
+  const from = rest
+  const built = rm ? buildReduced(from, dest) : buildMotion(from, dest, { phone, fadeHome: committed === "/" })
+  if (!built.segs.length) {
+    built.tl.kill()
+    if (dest !== "map") updateUrl(dest)
+    return null
+  }
+  let resolve: () => void = () => {}
+  const promise = new Promise<void>((r) => { resolve = r })
+  const p = built.ride?.path ?? null
+  const record: TripRecord = {
+    id: ++tripSeq,
+    source: opts.source ?? "api",
+    from: from.kind === "page" ? urlFor(from.target) : `${from.kind}:${stationOf(from)}`,
+    to: urlFor(dest),
+    reducedMotion: rm,
+    phone,
+    path: p && {
+      from: p.from, to: p.to, lengthM: p.lengthM,
+      legs: p.legs.map((l) => `${l.routeId}: ${l.stationNames[0]} → ${l.stationNames[l.stationNames.length - 1]}`),
+    },
+    segments: built.segs.map((s) => ({ name: s.name, start: round3(s.start), end: round3(s.end) })),
+    duration: round3(built.tl.duration()),
+    startedAt: Math.round(performance.now()),
+    endedAt: null,
+    interrupted: null,
+    url: null,
+  }
+  records.push(record)
+  if (records.length > 30) records.shift()
+  const t: Trip = {
+    id: record.id, dest, tl: built.tl, segs: built.segs, ride: built.ride, record,
+    done: false, scrub: !!opts.paused, holding: null, holdTimer: 0, promise, resolve,
+  }
+  trip = t
+  B.setHud(built.ride && !rm ? { path: built.ride.path, phone } : null)
+  if (dest !== "map") B.router.prefetch(urlFor(dest))
+  t.tl.eventCallback("onComplete", () => complete(t))
+  if (!opts.paused) t.tl.play()
+  return t
+}
+const round3 = (n: number) => Math.round(n * 1000) / 1000
+
+function instant(dest: Destination) {
+  if (dest === "map") rest = { kind: "map", station: stationOf(rest) }
+  else rest = { kind: "page", target: dest }
+  restSynced = false
+  updateUrl(dest)
+  if (committed === urlFor(dest)) syncRest()
+}
+
+async function navigate(dest: Destination, opts: TravelOptions = {}): Promise<Trip | null> {
+  if (!canTravel()) { plainNavigate(dest); return null }
+  const token = ++navToken
+  if (trip && trip.dest === dest && !opts.paused) return trip
+  if (!trip && atRest(dest)) {
+    // Already there (e.g. the name link on "/"): what next/link would do, back to the top.
+    if (window.scrollY > 0) window.scrollTo({ top: 0, left: 0 })
+    return null
+  }
+  await ensureLoaded()
+  if (token !== navToken) return null // a later click won
+  if (!canTravel()) { plainNavigate(dest); return null }
+  if (trip) {
+    if (trip.dest === dest && !opts.paused) return trip
+    interrupt(trip)
+  }
+  if (opts.instant) { instant(dest); return null }
+  if (atRest(dest)) { updateUrl(dest); return null }
+  return begin(dest, opts)
+}
+
+// ── Public API ───────────────────────────────────────────────────────────────
+/**
+ * THE navigation function (CityApi.travelTo). Resolves when the trip ends (or is cut short by a
+ * newer one). Falls back to a plain client navigation when no trip can run.
+ */
+export async function travelTo(target: TravelTarget, opts: TravelOptions = {}): Promise<void> {
+  if (!parseTarget(target)) return
+  const t = await navigate(target, { source: "api", ...opts })
+  return t?.promise
+}
+
+/** Back to the map: UNFOLD → UNDIVE (the reverse of the way in). */
+export async function travelToMap(opts: TravelOptions = {}): Promise<void> {
+  const t = await navigate("map", { source: "api", ...opts })
+  return t?.promise
+}
+
+/** The map's zone click (CityStage → <City onSectionOpen>). */
+export const openSection = (id: SectionId) => { void travelTo(id, { source: "zone" }) }
+/** A project station on the project line (CityStage → <City onProjectOpen>). */
+export const openProject = (slug: string) => { void travelTo(`project:${slug}`, { source: "zone" }) }
+
+/** True when a click can become a trip: JS, WebGL, the map's CityApi, and a map route on screen. */
+export function canTravel(): boolean {
+  if (!B || typeof document === "undefined") return false
+  if (document.documentElement.dataset.webgl === "off") return false
+  if (!B.getApi()) return false
+  return committed !== null && destForPath(committed) !== null
+}
+
+interface ClickLike {
+  defaultPrevented: boolean; button: number; metaKey: boolean; ctrlKey: boolean; shiftKey: boolean; altKey: boolean
+  preventDefault(): void
+}
+/**
+ * A click on a same-origin link to "/", a section page or a project page → a trip. Returns true
+ * (and prevents the default, so next/link stands down) when it took the click.
+ */
+export function travelClick(e: ClickLike, href: string, source: string): boolean {
+  if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return false
+  let url: URL
+  try { url = new URL(href, window.location.href) } catch { return false }
+  if (url.origin !== window.location.origin || url.hash || url.search) return false
+  const dest = destForPath(url.pathname)
+  if (!dest || !canTravel()) return false
+  e.preventDefault()
+  void navigate(dest, { source })
+  return true
+}
+
+/** S5's chip tap (`city:dive-origin`): the next phone DIVE grows from it. */
+export function setDiveOrigin(o: { id: SectionId; rect: ScreenRect } | null) {
+  diveOrigin = o ? { id: o.id, rect: o.rect, at: performance.now() } : null
+}
+
+/**
+ * The app rendered `pathname` (TravelRoot and the page shell call this in a layout effect, before
+ * paint). Releases a FOLD hold, places a late page, or (no trip) syncs the map to a route that was
+ * reached without one (deep link, plain link, /now → /about).
+ */
+export function routeCommitted(pathname: string) {
+  committed = pathname
+  if (!B) return // the page shell can report before <TravelRoot> binds; bindTravel replays it
+  if (lastReported === pathname) return
+  lastReported = pathname
+  if (pathname !== "/") setHomeFade(1)
+  const t = trip
+  if (t && !t.done) {
+    if (t.holding === pathname) release(t)
+    rerender(t)
+    return
+  }
+  const d = destForPath(pathname)
+  const want: Rest = d && d !== "map" ? { kind: "page", target: d } : { kind: "map", station: stationOf(rest) }
+  if (want.kind !== rest.kind || (want.kind === "page" && rest.kind === "page" && want.target !== rest.target)) {
+    rest = want
+    restSynced = false
+  }
+  syncRest()
+}
+
+/** Puts the camera and the layer at `rest` with no animation (the deep link: S2's deepLink build). */
+function syncRest() {
+  if (restSynced || trip) return
+  const api = B?.getApi()
+  if (!api || !B?.overlay()) return
+  if (rest.kind === "page") {
+    if (!G) { void loadGsap().then(() => syncRest()); return }
+    const target = rest.target
+    // TODO(S1): swap for S1's deep-link helper when it lands; today the dive stub + S3's server HTML.
+    buildStationTimeline({
+      gsap: G, phase: ENTER, id: sectionOf(target), camera, layer, rows: rowsNow, label: labelOf(target), deepLink: true,
+    })
+  } else {
+    resetRide(null)
+    normalize(rest)
+  }
+  restSynced = true
+  publishStation()
+}
+
+/** The map's CityApi appeared (or remounted): install travelTo on it and sync it to the route. */
+const installed = new WeakSet<CityApi>()
+export function cityApiChanged(api: CityApi | null) {
+  if (!api) { restSynced = false; return }
+  if (!installed.has(api)) installOn(api)
+  restSynced = false
+  if (!trip) syncRest()
+}
+function installOn(api: CityApi) {
+  installed.add(api)
+  const home = api.flyTo.bind(api)
+  api.travelTo = (target, opts) => travelTo(target, { source: "api", ...opts })
+  api.flyTo = (id, opts) => (id === "home" ? home("home", opts) : travelTo(id, { source: "api", ...opts }))
+}
+
+// ── Debug / QA hook ──────────────────────────────────────────────────────────
+interface TravelDebug {
+  ready(): boolean
+  busy(): boolean
+  rest(): string
+  trips(): TripRecord[]
+  last(): TripRecord | null
+  start(path: string, o?: { paused?: boolean; source?: string }): Promise<TripRecord | null>
+  seek(seconds: number): void
+  play(): void
+  duration(): number
+  openZone(id: SectionId): void
+  openProject(slug: string): void
+}
+declare global {
+  interface Window { __travel?: TravelDebug }
+}
+
+function debugHook(): TravelDebug {
+  return {
+    ready: () => !!G && !!index && canTravel(),
+    busy: () => !!trip,
+    rest: () => (rest.kind === "page" ? `page:${rest.target}` : `${rest.kind}:${stationOf(rest)}`),
+    trips: () => records.slice(),
+    last: () => records[records.length - 1] ?? null,
+    start: async (path, o = {}) => {
+      const d = destForPath(path)
+      if (!d) return null
+      const t = await navigate(d, { source: o.source ?? "debug", paused: o.paused })
+      return t?.record ?? null
+    },
+    seek: (s) => { const t = trip; if (t) { t.scrub = true; t.tl.pause(); t.tl.seek(s, false) } },
+    play: () => { const t = trip; if (t) { t.scrub = false; t.tl.play() } },
+    duration: () => trip?.tl.duration() ?? 0,
+    openZone: openSection,
+    openProject,
+  }
+}
+
+// ── Binding (TravelRoot) ─────────────────────────────────────────────────────
+/**
+ * Installs the module: router + layer handles, the delegated link handler (any same-origin <a> to a
+ * map route, e.g. links inside page content), popstate as trips, the band's render region on scroll,
+ * and an idle preload of gsap + travel.json. Returns the cleanup (StrictMode runs it twice in dev).
+ */
+export function bindTravel(binding: TravelBinding): () => void {
+  B = binding
+
+  // Links not rendered through <TravelLink> (page content, the home index, plain <a>).
+  const onClick = (e: MouseEvent) => {
+    const a = (e.target as Element | null)?.closest?.("a[href]") as HTMLAnchorElement | null
+    if (!a || a.hasAttribute("data-travel-link") || a.dataset.travel === "off") return
+    if ((a.target && a.target !== "_self") || a.hasAttribute("download")) return
+    travelClick(e, a.href, "link")
+  }
+  // Back / forward: before Next's own popstate listener (capture at the window), so the old page can
+  // unfold first; replayPopstate() hands the traversal back to Next at the URL moment.
+  const onPop = (e: PopStateEvent) => {
+    if (replaying) return
+    const path = window.location.pathname
+    if (path === committed && !trip) return // hash-only: Next's business
+    const d = destForPath(path)
+    if (!d || !canTravel()) return
+    e.stopImmediatePropagation()
+    void navigate(d, { source: "popstate" })
+  }
+  // PERF (TRANSITIONS-RUN): while a page is open the canvas renders only the band; keep the
+  // region on the band as it scrolls (CityStage pauses the canvas once the band is gone).
+  let raf = 0
+  const onScroll = () => {
+    if (raf) return
+    raf = requestAnimationFrame(() => {
+      raf = 0
+      if (trip || rest.kind !== "page") return
+      const r = getBandRect()
+      if (!r) return
+      const top = Math.max(0, r.y), bottom = Math.min(window.innerHeight, r.y + r.height)
+      if (bottom > top) camera.setRenderRegion({ x: r.x, y: top, width: r.width, height: bottom - top })
+    })
+  }
+
+  window.addEventListener("click", onClick, true)
+  window.addEventListener("popstate", onPop, true)
+  window.addEventListener("scroll", onScroll, { passive: true })
+  window.addEventListener("resize", onScroll)
+  window.__travel = debugHook()
+  if (committed) { lastReported = null; routeCommitted(committed) }
+
+  // Preload on idle, so the first click starts at once.
+  const preload = () => { void ensureLoaded() }
+  if (typeof window.requestIdleCallback === "function") window.requestIdleCallback(preload, { timeout: 3000 })
+  else window.setTimeout(preload, 1500)
+
+  return () => {
+    window.removeEventListener("click", onClick, true)
+    window.removeEventListener("popstate", onPop, true)
+    window.removeEventListener("scroll", onScroll)
+    window.removeEventListener("resize", onScroll)
+    if (raf) cancelAnimationFrame(raf)
+    if (B === binding) B = null
+  }
+}
+
