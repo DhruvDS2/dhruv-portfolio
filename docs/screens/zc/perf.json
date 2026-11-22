@@ -1,0 +1,160 @@
+{
+  "task": "zc",
+  "when": "2026-11-22T03:50:48.089Z",
+  "browser": "chromium new-headless (ANGLE/Metal GPU)",
+  "url": "http://localhost:3602/",
+  "app": {
+    "desktop": {
+      "files": [
+        {
+          "t": 2,
+          "file": "docs/screens/zc/app-desktop-t2s.png"
+        },
+        {
+          "t": 5,
+          "file": "docs/screens/zc/app-desktop-t5s.png"
+        }
+      ],
+      "perf": {
+        "drawCallsMedian": 25,
+        "drawCallsMax": 25,
+        "trianglesMedian": 691732,
+        "fps": 60,
+        "renderedFrames": 120,
+        "gpu": "ANGLE (Apple, ANGLE Metal Renderer: Apple M2, Unspecified Version)",
+        "cityPerf": null
+      },
+      "errors": []
+    },
+    "mobile": {
+      "files": [
+        {
+          "t": 2,
+          "file": "docs/screens/zc/app-mobile-t2s.png"
+        },
+        {
+          "t": 5,
+          "file": "docs/screens/zc/app-mobile-t5s.png"
+        }
+      ],
+      "perf": {
+        "drawCallsMedian": 25,
+        "drawCallsMax": 25,
+        "trianglesMedian": 691396,
+        "fps": 60,
+        "renderedFrames": 120,
+        "gpu": "ANGLE (Apple, ANGLE Metal Renderer: Apple M2, Unspecified Version)",
+        "cityPerf": null
+      },
+      "errors": []
+    }
+  },
+  "preview": {
+    "desktop": {
+      "files": [
+        {
+          "t": 2,
+          "file": "docs/screens/zc/preview-desktop-t2s.png"
+        },
+        {
+          "t": 5,
+          "file": "docs/screens/zc/preview-desktop-t5s.png"
+        }
+      ],
+      "perf": {
+        "drawCallsMedian": 0,
+        "drawCallsMax": 0,
+        "trianglesMedian": 0,
+        "fps": 60,
+        "renderedFrames": 0,
+        "gpu": "ANGLE (Apple, ANGLE Metal Renderer: Apple M2, Unspecified Version)",
+        "cityPerf": null
+      },
+      "errors": [
+        "Failed to load resource: the server responded with a status of 404 (Not Found)"
+      ]
+    },
+    "mobile": {
+      "files": [
+        {
+          "t": 2,
+          "file": "docs/screens/zc/preview-mobile-t2s.png"
+        },
+        {
+          "t": 5,
+          "file": "docs/screens/zc/preview-mobile-t5s.png"
+        }
+      ],
+      "perf": {
+        "drawCallsMedian": 0,
+        "drawCallsMax": 0,
+        "trianglesMedian": 0,
+        "fps": 60,
+        "renderedFrames": 0,
+        "gpu": "ANGLE (Apple, ANGLE Metal Renderer: Apple M2, Unspecified Version)",
+        "cityPerf": null
+      },
+      "errors": []
+    }
+  },
+  "variants": {
+    "cam=-73.9950,40.7340,2.5": {
+      "files": [
+        {
+          "t": 5,
+          "file": "docs/screens/zc/variant-cam=-73.9950_40.7340_2.5-desktop-t5s.png"
+        }
+      ],
+      "perf": {
+        "drawCallsMedian": 23,
+        "drawCallsMax": 23,
+        "trianglesMedian": 691708,
+        "fps": 58.6,
+        "renderedFrames": 127,
+        "gpu": "ANGLE (Apple, ANGLE Metal Renderer: Apple M2, Unspecified Version)",
+        "cityPerf": null
+      },
+      "errors": []
+    },
+    "cam=-73.9895,40.7270,4": {
+      "files": [
+        {
+          "t": 5,
+          "file": "docs/screens/zc/variant-cam=-73.9895_40.7270_4-desktop-t5s.png"
+        }
+      ],
+      "perf": {
+        "drawCallsMedian": 20,
+        "drawCallsMax": 20,
+        "trianglesMedian": 691672,
+        "fps": 60,
+        "renderedFrames": 119,
+        "gpu": "ANGLE (Apple, ANGLE Metal Renderer: Apple M2, Unspecified Version)",
+        "cityPerf": null
+      },
+      "errors": []
+    },
+    "cam=-73.9950,40.7340,2.5&plHover=kindling": {
+      "files": [
+        {
+          "t": 5,
+          "file": "docs/screens/zc/variant-cam=-73.9950_40.7340_2.5_plHover=kindling-desktop-t5s.png"
+        }
+      ],
+      "perf": {
+        "drawCallsMedian": 23,
+        "drawCallsMax": 23,
+        "trianglesMedian": 691708,
+        "fps": 60,
+        "renderedFrames": 119,
+        "gpu": "ANGLE (Apple, ANGLE Metal Renderer: Apple M2, Unspecified Version)",
+        "cityPerf": null
+      },
+      "errors": []
+    }
+  },
+  "data": {
+    "cityBinRawBytes": 1387244,
+    "cityBinGzipBytes": 1119235
+  }
+}

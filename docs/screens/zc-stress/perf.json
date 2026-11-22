@@ -1,0 +1,113 @@
+{
+  "task": "zc-stress",
+  "when": "2026-11-22T03:52:02.868Z",
+  "browser": "chromium new-headless (ANGLE/Metal GPU)",
+  "url": "http://localhost:3602/?plStress=30",
+  "app": {
+    "desktop": {
+      "files": [
+        {
+          "t": 2,
+          "file": "docs/screens/zc-stress/app-desktop-t2s.png"
+        },
+        {
+          "t": 5,
+          "file": "docs/screens/zc-stress/app-desktop-t5s.png"
+        }
+      ],
+      "perf": {
+        "drawCallsMedian": 25,
+        "drawCallsMax": 25,
+        "trianglesMedian": 692120,
+        "fps": 60,
+        "renderedFrames": 119,
+        "gpu": "ANGLE (Apple, ANGLE Metal Renderer: Apple M2, Unspecified Version)",
+        "cityPerf": null
+      },
+      "errors": []
+    },
+    "mobile": {
+      "files": [
+        {
+          "t": 2,
+          "file": "docs/screens/zc-stress/app-mobile-t2s.png"
+        },
+        {
+          "t": 5,
+          "file": "docs/screens/zc-stress/app-mobile-t5s.png"
+        }
+      ],
+      "perf": {
+        "drawCallsMedian": 25,
+        "drawCallsMax": 25,
+        "trianglesMedian": 691784,
+        "fps": 60,
+        "renderedFrames": 119,
+        "gpu": "ANGLE (Apple, ANGLE Metal Renderer: Apple M2, Unspecified Version)",
+        "cityPerf": null
+      },
+      "errors": []
+    }
+  },
+  "preview": {},
+  "variants": {
+    "cam=-73.9950,40.7340,2.5": {
+      "files": [
+        {
+          "t": 5,
+          "file": "docs/screens/zc-stress/variant-cam=-73.9950_40.7340_2.5-desktop-t5s.png"
+        }
+      ],
+      "perf": {
+        "drawCallsMedian": 23,
+        "drawCallsMax": 23,
+        "trianglesMedian": 692096,
+        "fps": 60,
+        "renderedFrames": 119,
+        "gpu": "ANGLE (Apple, ANGLE Metal Renderer: Apple M2, Unspecified Version)",
+        "cityPerf": null
+      },
+      "errors": []
+    },
+    "cam=-73.9895,40.7270,4": {
+      "files": [
+        {
+          "t": 5,
+          "file": "docs/screens/zc-stress/variant-cam=-73.9895_40.7270_4-desktop-t5s.png"
+        }
+      ],
+      "perf": {
+        "drawCallsMedian": 20,
+        "drawCallsMax": 20,
+        "trianglesMedian": 692060,
+        "fps": 60,
+        "renderedFrames": 119,
+        "gpu": "ANGLE (Apple, ANGLE Metal Renderer: Apple M2, Unspecified Version)",
+        "cityPerf": null
+      },
+      "errors": []
+    },
+    "cam=-73.9950,40.7340,2.5&plHover=fake-3": {
+      "files": [
+        {
+          "t": 5,
+          "file": "docs/screens/zc-stress/variant-cam=-73.9950_40.7340_2.5_plHover=fake-3-desktop-t5s.png"
+        }
+      ],
+      "perf": {
+        "drawCallsMedian": 23,
+        "drawCallsMax": 23,
+        "trianglesMedian": 692096,
+        "fps": 60,
+        "renderedFrames": 120,
+        "gpu": "ANGLE (Apple, ANGLE Metal Renderer: Apple M2, Unspecified Version)",
+        "cityPerf": null
+      },
+      "errors": []
+    }
+  },
+  "data": {
+    "cityBinRawBytes": 1387244,
+    "cityBinGzipBytes": 1119235
+  }
+}
