@@ -1,0 +1,17 @@
+[
+  { "label": "Map", "path": "/", "vp": "desktop", "wait": 6 },
+  { "label": "Ride mid-way (About → Experience)", "path": "/", "vp": "desktop", "wait": 6, "after": 1,
+    "eval": "const tr = window.__travel; for (let i = 0; i < 40 && !tr?.ready(); i++) await new Promise(r => setTimeout(r, 250)); const rec = await tr.start('/experience', { paused: true }); const s = rec.segments.find(x => x.name === 'ride'); tr.seek((s.start + s.end) / 2)" },
+  { "label": "Station dive (mid-dive)", "path": "/", "vp": "desktop", "wait": 6, "after": 1,
+    "eval": "const tr = window.__travel; for (let i = 0; i < 40 && !tr?.ready(); i++) await new Promise(r => setTimeout(r, 250)); const rec = await tr.start('/experience', { paused: true }); const s = rec.segments.find(x => x.name === 'dive'); tr.seek(s.start + (s.end - s.start) * 0.6)" },
+  { "label": "About", "path": "/about", "vp": "desktop", "wait": 4 },
+  { "label": "Globe (/about)", "path": "/about", "vp": "desktop", "wait": 3, "scrollTo": "[data-about-globe]", "after": 5 },
+  { "label": "Projects", "path": "/projects", "vp": "desktop", "wait": 4 },
+  { "label": "Project detail (Faxtract)", "path": "/projects/faxtract", "vp": "desktop", "wait": 4 },
+  { "label": "Experience", "path": "/experience", "vp": "desktop", "wait": 4 },
+  { "label": "Interests", "path": "/interests", "vp": "desktop", "wait": 4 },
+  { "label": "Life", "path": "/life", "vp": "desktop", "wait": 4 },
+  { "label": "Say hi", "path": "/say-hi", "vp": "desktop", "wait": 4 },
+  { "label": "Mobile map", "path": "/", "vp": "mobile", "wait": 6 },
+  { "label": "Mobile About", "path": "/about", "vp": "mobile", "wait": 4 }
+]
