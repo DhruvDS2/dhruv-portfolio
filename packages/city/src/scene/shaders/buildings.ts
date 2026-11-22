@@ -29,6 +29,7 @@ export const buildingsVertexShader = /* glsl */ `
   flat varying float vFaceHalfW;  // half this face's width (world units)
   flat varying float vWinP;       // lit window share
   flat varying uint vSeed;
+  flat varying float vOuter;      // 1 = outer borough (−10% face brightness, v1 part 5)
   ${WINDOW_COMMON_GLSL}
 
   void main() {
@@ -56,6 +57,7 @@ export const buildingsVertexShader = /* glsl */ `
     vFaceHalfW = 0.5 * length((abs(normal.x) > 0.5 ? instanceMatrix[2] : instanceMatrix[0]).xyz);
     vWinP = windowDensity(aHeight, vOrigin, aOuter) * smoothstep(0.85, 1.0, eased);
     vWorldPos = (modelMatrix * instanceMatrix * vec4(pos, 1.0)).xyz;
+    vOuter = aOuter;
 
     gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(pos, 1.0);
   }
@@ -78,11 +80,15 @@ export const buildingsFragmentShader = /* glsl */ `
   flat varying float vFaceHalfW;
   flat varying float vWinP;
   flat varying uint vSeed;
+  flat varying float vOuter;
   ${WINDOW_LIGHTS_GLSL}
 
   // Base darkening (contact-shadow feel): -8% at the ground, fading to 0 at 15% of the height.
   const float BASE_FRAC = 0.15;
   const float BASE_DARK = 0.08;
+  // Outer-borough scenery (v1 part 5): faces −10% in sRGB (tops and sides; window lights
+  // keep their own brightness, at half density via windowDensity's aOuter term).
+  const float OUTER_DIM = 0.10;
 
   void main() {
     vec3 n = normalize(vWorldNormal);
@@ -90,6 +96,7 @@ export const buildingsFragmentShader = /* glsl */ `
     if (abs(n.y) > 0.5) {
       // Top: lerp top → topTall by height; p90 and above are fully topTall.
       color = mix(uTop, uTopTall, clamp(vHeight / uP90, 0.0, 1.0));
+      color *= 1.0 - OUTER_DIM * vOuter;
     } else {
       // Sides: two tones keyed off the world normal. uLightXZ sits at 45° to the
       // dominant street grid, so grid-aligned faces (|dot| ≈ 0.71) land fully on
@@ -97,6 +104,7 @@ export const buildingsFragmentShader = /* glsl */ `
       float lit = smoothstep(-0.35, 0.35, dot(normalize(n.xz), uLightXZ));
       color = mix(uSideB, uSideA, lit);
       color *= 1.0 - BASE_DARK * clamp(1.0 - vY / BASE_FRAC, 0.0, 1.0);
+      color *= 1.0 - OUTER_DIM * vOuter;
       vec4 win = windowLight(vWorldPos, n, vOrigin, vFaceHalfW, vSeed, vHeight, vStreetY,
                              uVScale, vWinP, WINDOW_GRID, vec3(0.0, 0.0, 1.0));
       color = mix(color, win.rgb, win.a);

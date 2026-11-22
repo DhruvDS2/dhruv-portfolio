@@ -1,0 +1,216 @@
+"use client"
+// Landmark markers and labels (v1 part 5, CITY-BUILD.md B4). Mounted inside the street
+// layer (L2) group, so y = 0 is street level.
+//
+//   markers  one instanced mesh: a 6px teal square on each landmark's roof, plus the red
+//            "you are here" ring at Times Square (2s loop, off under reduced motion)
+//   labels   drei <Text> (troika SDF, self-hosted JetBrains Mono) batched by troika's
+//            BatchedText into ONE draw call, billboarded upright, a constant 11 CSS px,
+//            drawn on top of the buildings (depthTest off)
+//   tiers    tier 1 at the default view; tier 2 when camera.userData.zoomFactor > 1.6
+//   overlap  every frame, in screen space, refs only: labels are placed in priority order
+//            (config.ts) and a label that would overlap a placed label or another visible
+//            marker fades out; it needs extra clearance to come back, so it doesn't flicker
+//
+// Draw calls: 2 (markers + labels), whatever the number of labels.
+import { Suspense, useEffect, useMemo, useRef } from "react"
+import { useFrame } from "@react-three/fiber"
+import { Text } from "@react-three/drei"
+import * as THREE from "three"
+import { BatchedText, type Text as TroikaText } from "troika-three-text"
+import type { LandmarkDef } from "../types"
+import type { CityData } from "../loaders"
+import { LANDMARKS } from "../data/landmarks"
+import { VERTICAL } from "../constants"
+import { LABEL_STYLE as L, MARKER_STYLE as M } from "./labels/config"
+import { anchorY, labelSpecs } from "./labels/anchors"
+import { createMarkerMesh, pulseAt, type MarkerInstance } from "./labels/markers"
+
+// troika reads a member's colour as sRGB hex bytes, unpacks them as LINEAR values and the
+// material then encodes to sRGB, so pass the linear components to land the token on screen.
+function batchHex(css: string) {
+  const c = new THREE.Color(css)
+  const b = (v: number) => Math.min(255, Math.round(v * 256))
+  return (b(c.r) << 16) | (b(c.g) << 8) | b(c.b)
+}
+const INK = batchHex(L.color)
+
+// Screen boxes, CSS px, y up: [x0, y0, x1, y1].
+type Box = [number, number, number, number]
+const hit = (a: Box, b: Box, grow: number) =>
+  a[0] - grow < b[2] && a[2] + grow > b[0] && a[1] - grow < b[3] && a[3] + grow > b[1]
+
+// Scratch (no per-frame allocation).
+const _v = new THREE.Vector3()
+const _right = new THREE.Vector3()
+const _up = new THREE.Vector3()
+
+export function LandmarkLabels({
+  city,
+  landmarks = LANDMARKS,
+  verticalScale = VERTICAL.scaleDefault,
+  reducedMotion = false,
+}: {
+  city: CityData | null
+  landmarks?: readonly LandmarkDef[]
+  verticalScale?: number
+  reducedMotion?: boolean
+}) {
+  const groupRef = useRef<THREE.Group>(null)
+  const specs = useMemo(() => labelSpecs(landmarks, city), [landmarks, city])
+  const n = specs.length
+
+  // Marker instance i = spec i; pulse rings follow (ringOf[i] = instance index or −1).
+  const { markers, ringOf } = useMemo(() => {
+    const inst: MarkerInstance[] = specs.map(s => ({
+      x: s.x, y: anchorY(s, verticalScale), z: s.z, ring: false, liftPx: s.topM > 0 ? M.liftPx : 0,
+    }))
+    const ring = specs.map(s => {
+      if (!s.pulse) return -1
+      inst.push({ x: s.x, y: anchorY(s, verticalScale), z: s.z, ring: true, liftPx: 0 })
+      return inst.length - 1
+    })
+    return { markers: createMarkerMesh(inst), ringOf: ring }
+  }, [specs, verticalScale])
+  useEffect(() => () => markers.dispose(), [markers])
+
+  // One BatchedText holds every label: a single draw call, drawn over the buildings.
+  const { batch, baseMaterial } = useMemo(() => {
+    const baseMaterial = new THREE.MeshBasicMaterial({
+      transparent: true, depthTest: false, depthWrite: false, toneMapped: false,
+    })
+    const batch = new BatchedText()
+    batch.material = baseMaterial
+    batch.frustumCulled = false
+    batch.renderOrder = L.renderOrder
+    return { batch, baseMaterial }
+  }, [])
+  useEffect(() => () => { batch.dispose(); baseMaterial.dispose() }, [batch, baseMaterial])
+
+  // Per-frame state, refs only.
+  const members = useRef<(TroikaText | null)[]>([])
+  const st = useRef({
+    tier: new Float32Array(0),   // tier fade 0..1
+    label: new Float32Array(0),  // collision fade 0..1
+    shown: new Uint8Array(0),    // placed last frame (hysteresis)
+    start: -1,                   // clock time of the first frame (intro)
+    boxes: [] as Box[],
+    marks: [] as (Box | null)[],
+    px: new Float32Array(0),     // marker centres, CSS px, y up
+  })
+  useEffect(() => {
+    const s = st.current
+    s.tier = new Float32Array(n); s.label = new Float32Array(n); s.shown = new Uint8Array(n)
+    s.boxes = []; s.marks = new Array(n).fill(null); s.px = new Float32Array(n * 2)
+  }, [n])
+
+  useFrame((state, delta) => {
+    const group = groupRef.current
+    const s = st.current
+    if (!group || s.tier.length !== n) return
+    const cam = state.camera as THREE.OrthographicCamera
+    cam.updateMatrixWorld()
+    group.updateWorldMatrix(true, false)
+    const { width, height } = state.size
+    const zoom = cam.zoom
+    const zoomFactor = typeof cam.userData.zoomFactor === "number" ? cam.userData.zoomFactor : 1
+    const t = state.clock.elapsedTime
+    if (s.start < 0) s.start = t
+    const intro = reducedMotion ? 1
+      : Math.min(1, Math.max(0, ((t - s.start) * 1000 - L.introDelayMs) / L.introMs))
+    const step = reducedMotion ? 1 : Math.min(1, delta / L.fadeS)
+    _right.set(1, 0, 0).applyQuaternion(cam.quaternion)
+    _up.set(0, 1, 0).applyQuaternion(cam.quaternion)
+
+    // 1. Project every anchor; fade tiers; visible markers become obstacles.
+    const px = s.px
+    const alphaArr = markers.alpha.array as Float32Array
+    for (let i = 0; i < n; i++) {
+      const sp = specs[i]
+      _v.set(sp.x, anchorY(sp, verticalScale), sp.z).applyMatrix4(group.matrixWorld).project(cam)
+      const sx = (_v.x * 0.5 + 0.5) * width
+      const sy = (_v.y * 0.5 + 0.5) * height + (sp.topM > 0 ? M.liftPx : 0)
+      px[i * 2] = sx; px[i * 2 + 1] = sy
+      const want = sp.tier === 1 || zoomFactor > L.tier2Zoom ? 1 : 0
+      s.tier[i] += (want - s.tier[i]) * step
+      if (Math.abs(want - s.tier[i]) < 0.01) s.tier[i] = want
+      const a = s.tier[i] * intro
+      alphaArr[i] = a
+      if (ringOf[i] >= 0) alphaArr[ringOf[i]] = reducedMotion ? 0 : a
+      const h = M.sizePx / 2 + 1
+      s.marks[i] = a > 0.5 ? [sx - h, sy - h, sx + h, sy + h] : null
+    }
+    markers.alpha.needsUpdate = true
+    if (!reducedMotion) {
+      const p = pulseAt(t - s.start)
+      markers.material.uniforms.uRingPx.value = p.radius
+      markers.material.uniforms.uRingAlpha.value = p.alpha
+    } else {
+      markers.material.uniforms.uRingAlpha.value = 0
+    }
+
+    // 2. Place labels in priority order; fade the ones that collide.
+    s.boxes.length = 0
+    for (let i = 0; i < n; i++) {
+      const m = members.current[i]
+      if (!m) continue
+      const sp = specs[i]
+      const sx = px[i * 2], sy = px[i * 2 + 1]
+      // Baseline-left, snapped to whole CSS px so the glyphs sit on the pixel grid.
+      const x0 = Math.round(sx + L.offsetPx[0])
+      const base = Math.round(sy + L.offsetPx[1])
+      const bb = m.textRenderInfo?.blockBounds
+      const w = bb ? bb[2] - bb[0] : sp.text.length * L.advanceEm * L.fontPx
+      const box: Box = [x0 - L.padPx, base - L.descentEm * L.fontPx - L.padPx, x0 + w + L.padPx, base + L.capEm * L.fontPx + L.padPx]
+      const onScreen = box[2] > 0 && box[0] < width && box[3] > 0 && box[1] < height
+      let want = s.tier[i] > 0.5 && onScreen ? 1 : 0
+      if (want) {
+        const grow = s.shown[i] ? 0 : L.showPadPx - L.padPx
+        for (const b of s.boxes) if (hit(box, b, grow)) { want = 0; break }
+        if (want) for (let j = 0; j < n; j++) {
+          const mk = s.marks[j]
+          if (j !== i && mk && hit(box, mk, grow)) { want = 0; break }
+        }
+      }
+      if (want) s.boxes.push(box)
+      s.shown[i] = want
+      s.label[i] += (want - s.label[i]) * step
+      if (Math.abs(want - s.label[i]) < 0.01) s.label[i] = want
+
+      // Billboard: upright, facing the camera, 1 local unit = 1 CSS px.
+      // Offset from the anchor (whose screen point is the marker centre minus the lift).
+      const dx = (x0 - sx) / zoom, dy = (base - sy + (sp.topM > 0 ? M.liftPx : 0)) / zoom
+      const y = anchorY(sp, verticalScale)
+      m.position.set(sp.x, y, sp.z).addScaledVector(_right, dx).addScaledVector(_up, dy)
+      m.quaternion.copy(cam.quaternion)
+      m.scale.setScalar(1 / zoom)
+      m.fillOpacity = L.opacity * s.label[i] * s.tier[i] * intro
+    }
+  })
+
+  return (
+    <group ref={groupRef}>
+      <primitive object={markers.mesh} />
+      <Suspense fallback={null}>
+        <primitive object={batch}>
+          {specs.map((sp, i) => (
+            <Text
+              key={sp.id}
+              ref={(m: TroikaText | null) => {
+                if (m && members.current[i] !== m) m.fillOpacity = 0 // hidden until placed
+                members.current[i] = m
+              }}
+              font={L.fontUrl}
+              fontSize={L.fontPx}
+              color={INK}
+              anchorX="left"
+              anchorY="bottom-baseline"
+            >
+              {sp.text}
+            </Text>
+          ))}
+        </primitive>
+      </Suspense>
+    </group>
+  )
+}

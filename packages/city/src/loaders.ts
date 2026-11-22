@@ -3,13 +3,22 @@ import type { BuildingRecord, SubwayData, BoroughData } from "./types"
 const CITY_MAGIC = "CTY2"
 
 // Parses the CTY2 binary: one oriented box per building.
-// Returns the flat Float32Array (count × stride; the first 7 fields are cx,cz,w,d,angle,h,delay)
-// plus a count, so the renderer can write instance matrices without per-building object churn.
+// Returns the flat Float32Array (count × stride; the first 7 fields are cx,cz,w,d,angle,h,delay,
+// the 8th, when present, the borough code) plus a count, so the renderer can write instance
+// matrices without per-building object churn. Always index records with `stride`, never 7.
 export interface CityData {
   count: number
-  stride: number       // floats per record (7 today; CITY-BUILD §2.4 allows an 8th, boroughCode)
-  data: Float32Array   // length = count × stride, field order cx,cz,w,d,angle,h,delay[,…]
+  stride: number       // floats per record, from the header (8 since v1 part 5; older files 7)
+  data: Float32Array   // length = count × stride, field order cx,cz,w,d,angle,h,delay[,borough,…]
+  // Borough code per record (CTY2 field 8; CITY-BUILD §2.4): 1 Manhattan, 2 Bronx,
+  // 3 Brooklyn, 4 Queens, 5 Staten Island. null for 7-field files (all Manhattan then).
+  borough: Uint8Array | null
 }
+
+/** CTY2 field indices (CITY-BUILD §2.4). Field 8 (BOROUGH) exists when stride ≥ 8. */
+export const CTY2_FIELD = { cx: 0, cz: 1, w: 2, d: 3, angle: 4, h: 5, delay: 6, borough: 7 } as const
+/** Borough codes in CTY2 field 8 (the first digit of the footprint's base_bbl). */
+export const BOROUGH_CODE = { manhattan: 1, bronx: 2, brooklyn: 3, queens: 4, statenIsland: 5 } as const
 
 // Progress callback: fraction 0..1 of the response body received, or null while the
 // total size is unknown (no content-length, or a compressed transfer whose
@@ -55,10 +64,16 @@ export async function loadCity2(url: string, onProgress?: FetchProgress): Promis
     if (magic !== CITY_MAGIC) return null
 
     const count = view.getUint32(4, true)
-    const stride = view.getUint8(8) // 7 today
+    const stride = view.getUint8(8) // 8 since v1 part 5 (7 before); any stride ≥ 7 reads
+    if (stride < 7) return null
     // header is 12 bytes (4 magic + 4 count + 1 per_record + 3 pad)
     const data = new Float32Array(buf, 12, count * stride)
-    return { count, stride, data }
+    let borough: Uint8Array | null = null
+    if (stride > CTY2_FIELD.borough) {
+      borough = new Uint8Array(count)
+      for (let i = 0; i < count; i++) borough[i] = data[i * stride + CTY2_FIELD.borough]
+    }
+    return { count, stride, data, borough }
   } catch {
     return null
   }
@@ -67,12 +82,13 @@ export async function loadCity2(url: string, onProgress?: FetchProgress): Promis
 // Convenience: expand the flat buffer into typed records (used where ergonomics matter).
 export function toBuildingRecords(city: CityData): BuildingRecord[] {
   const out: BuildingRecord[] = []
-  const { data, count, stride } = city
+  const { data, count, stride, borough } = city
   for (let i = 0; i < count; i++) {
     const o = i * stride
     out.push({
       cx: data[o], cz: data[o + 1], w: data[o + 2], d: data[o + 3],
       angle: data[o + 4], h: data[o + 5], delay: data[o + 6],
+      borough: borough ? borough[i] : BOROUGH_CODE.manhattan,
     })
   }
   return out

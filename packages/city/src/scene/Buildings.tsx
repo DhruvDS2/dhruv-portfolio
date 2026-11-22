@@ -34,9 +34,10 @@ function percentile(values: Float32Array, p: number) {
 //     oblique face is sideA, a lighter rim that separates a tower from the facades
 //     behind it. With the base yaw (-32°) nearly along Manhattan's avenues (~-28°),
 //     that oblique face is thin at the default view.
-function sideLight(data: Float32Array, count: number, stride: number) {
+function sideLight(data: Float32Array, count: number, stride: number, outer?: Uint8Array) {
   let c = 0, s = 0
   for (let i = 0; i < count; i++) {
+    if (outer?.[i]) continue // Manhattan's grid only (outer-borough scenery, v1 part 5)
     const o = i * stride
     const area = data[o + F_W] * data[o + F_D]
     const a = data[o + F_ANGLE]
@@ -95,11 +96,15 @@ export function CityBuildings({
     geo.setAttribute("aDelay", new THREE.InstancedBufferAttribute(delay, 1))
     // Outer-borough flag (normalized u8 → 0..1 in the shader). Always bound, so the shader
     // never reads a stale generic attribute value. Part 5 sets 255 for outer boroughs.
-    geo.setAttribute("aOuter", new THREE.InstancedBufferAttribute(new Uint8Array(count), 1, true))
+    // Filled from CTY2 field 8 (city.borough, v1 part 5): any code ≠ 1 (Manhattan) is outer.
+    const outer = new Uint8Array(count)
+    if (city.borough) for (let i = 0; i < count; i++) outer[i] = city.borough[i] !== 1 ? 255 : 0
+    geo.setAttribute("aOuter", new THREE.InstancedBufferAttribute(outer, 1, true))
     return {
       geometry: geo,
-      p90: Math.max(percentile(height, 0.9), 1e-3),
-      light: sideLight(data, count, stride),
+      // p90 and the light describe Manhattan only, so adding scenery doesn't shift its look.
+      p90: Math.max(percentile(city.borough ? height.filter((_, i) => !outer[i]) : height, 0.9), 1e-3),
+      light: sideLight(data, count, stride, outer),
     }
   }, [city])
 

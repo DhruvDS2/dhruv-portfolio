@@ -17,6 +17,7 @@ export interface BuildingRecord {
   angle: number            // rotation.y in radians
   h: number                // height in METRES (after D1); the shader multiplies by verticalScale
   delay: number            // 0-1 distance from Times Square
+  borough?: number         // CTY2 field 8 (v1 part 5): 1 MN, 2 BX, 3 BK, 4 QN, 5 SI; absent = Manhattan
 }
 export interface CityBounds {
   minX: number; maxX: number; minZ: number; maxZ: number; maxY: number
