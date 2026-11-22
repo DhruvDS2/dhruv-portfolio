@@ -1,11 +1,10 @@
-/* No-WebGL poster (PosterFallback.tsx). The box mirrors <CityStage>: full width × 100svh, z 0.
-   Every rule that names an image sits behind html[data-webgl="off"] (or <noscript>), so a
-   browser with WebGL never matches it and never downloads the poster. */
-.poster {
-  display: none;
-}
-
-:global(html[data-webgl="off"]) .poster,
+/* Poster (PosterFallback.tsx). The box mirrors <CityStage>: full width × 100svh, z 0, drawn after
+   it, so it covers the canvas.
+   - No WebGL (html[data-webgl="off"]) or no JS (<noscript>): the poster IS the hero.
+   - WebGL (PERF-RUN item 3, part 6; supersedes lane FB's "never fetched with WebGL", Dhruv's newer
+     instruction): the poster is the loading state. It shows until the scene first draws its
+     buildings (Buildings.tsx sets html[data-city="drawn"]), then fades out over the map. */
+.poster,
 .noscript {
   display: block;
   position: absolute;
@@ -24,15 +23,27 @@
 }
 
 /* Section routes: fixed behind the page, like the map; the band is the window onto it. */
-:global(html[data-webgl="off"]) .poster[data-poster="section"],
+.poster[data-poster="section"],
 .noscript[data-poster="section"] {
   position: fixed;
+}
+
+/* The scene has drawn: fade the loading poster out (never under no-WebGL, where it is the hero). */
+.poster {
+  transition: opacity 0.6s ease, visibility 0s linear 0.6s;
+}
+:global(html[data-city="drawn"]:not([data-webgl="off"])) .poster {
+  opacity: 0;
+  visibility: hidden;
+}
+@media (prefers-reduced-motion: reduce) {
+  .poster { transition: none; }
 }
 
 /* Phones (TRANSITION.phoneBreakpointPx = Tailwind md): the city fits the bottom of the screen
    under the copy, so the image is anchored to the bottom. 780×1688: phones are 2× or more. */
 @media (max-width: 767.98px) {
-  :global(html[data-webgl="off"]) .poster,
+  .poster,
   .noscript {
     background-position: 50% 100%;
     background-image: url("/poster/phone.webp");

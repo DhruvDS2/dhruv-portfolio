@@ -6,7 +6,8 @@
  *   node scripts/data/stats.mjs | tee docs/screens/d1/stats.txt
  *
  * Reads:
- *   apps/web/public/data/city.bin    (required) CTY2: count × [cx, cz, w, d, angle, hM, delay, borough]
+ *   apps/web/public/data/city.bin    (required) CTY3 (or CTY2): count × [cx, cz, w, d, angle, hM, delay, borough]
+ *                                    (CTY3 adds a META trailer, build-city.mjs; printed below)
  *                                    (stride from the header; 7-field files have no borough)
  *   data-raw/buildings.geojson       (optional; gitignored) raw footprints for exact
  *                                    point-in-polygon matching + height_roof field checks.
@@ -61,7 +62,7 @@ const unproject = (x, z) => [x / (cosLat * K) + LON0, LAT0 - z / K] // → [lon,
 // ── city.bin ────────────────────────────────────────────────────────────────
 const bin = await readFile(CITY)
 const magic = bin.toString("latin1", 0, 4)
-if (magic !== "CTY2") { console.error(`city.bin: bad magic "${magic}"`); process.exit(1) }
+if (magic !== "CTY2" && magic !== "CTY3") { console.error(`city.bin: bad magic "${magic}"`); process.exit(1) }
 const count = bin.readUInt32LE(4)
 const F = bin.readUInt8(8)
 const data = new Float32Array(bin.buffer.slice(bin.byteOffset + 12, bin.byteOffset + 12 + count * F * 4))
@@ -73,7 +74,14 @@ let manhattanCount = 0
 for (let i = 0; i < count; i++) if (boroughOfRec(i) === 1) manhattanCount++
 
 say(`stats.mjs: city.bin`)
-say(`  file      apps/web/public/data/city.bin  CTY2, ${F} fields/record`)
+say(`  file      apps/web/public/data/city.bin  ${magic}, ${F} fields/record`)
+{
+  const end = 12 + count * F * 4
+  if (magic === "CTY3" && bin.toString("latin1", end, end + 4) === "META") {
+    const m = JSON.parse(bin.toString("utf8", end + 8, end + 8 + bin.readUInt32LE(end + 4)))
+    say(`  META      p90 ${m.p90M.toFixed(2)} m (Manhattan ${m.manhattanCount}), grid ${(m.gridAngleManhattan * 180 / Math.PI).toFixed(2)}° (all ${(m.gridAngleAll * 180 / Math.PI).toFixed(2)}°), tallest ${m.bounds.maxHM.toFixed(1)} m`)
+  }
+}
 say(`  size      ${bin.length.toLocaleString()} B raw, ${gzipSync(bin).length.toLocaleString()} B gzip (Node zlib, default level)`)
 say(`  count     ${count.toLocaleString()} buildings`)
 

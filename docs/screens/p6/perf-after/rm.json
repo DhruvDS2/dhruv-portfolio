@@ -1,0 +1,79 @@
+{
+ "suite": "rm",
+ "base": "http://localhost:3266",
+ "gpu": "ANGLE (Apple, ANGLE Metal Renderer: Apple M2, Unspecified Version)",
+ "when": "2026-11-22T23:07:29.709Z",
+ "viewports": {
+  "desktop": {
+   "settled": {
+    "frames": 121,
+    "drawnFrames": 121,
+    "drawCallsMedian": 25,
+    "drawCallsMax": 25,
+    "fps": 60,
+    "offscreenMax": 0
+   },
+   "diff_4_vs_7": {
+    "width": 1440,
+    "height": 900,
+    "diffPixels": 0,
+    "changedPixels": 0
+   },
+   "diff_1p5_vs_7": {
+    "width": 1440,
+    "height": 900,
+    "diffPixels": 0,
+    "changedPixels": 0
+   },
+   "pngs": [
+    "rm-desktop-t1.5s.png",
+    "rm-desktop-t4s.png",
+    "rm-desktop-t7s.png"
+   ],
+   "errors": [],
+   "warnings": [
+    "THREE.Clock: This module has been deprecated. Please use THREE.Timer instead.",
+    "The resource http://localhost:3266/_next/static/chunks/01rm0g65-2dbo.css was preloaded using link preload but not used within a few seconds from the window's load event. Please make sure it has an appropriate `as` value and it is preloaded intentionally."
+   ],
+   "pageErrors": [],
+   "external": [],
+   "failed": []
+  },
+  "mobile": {
+   "settled": {
+    "frames": 121,
+    "drawnFrames": 121,
+    "drawCallsMedian": 25,
+    "drawCallsMax": 25,
+    "fps": 60,
+    "offscreenMax": 0
+   },
+   "diff_4_vs_7": {
+    "width": 780,
+    "height": 1688,
+    "diffPixels": 0,
+    "changedPixels": 0
+   },
+   "diff_1p5_vs_7": {
+    "width": 780,
+    "height": 1688,
+    "diffPixels": 0,
+    "changedPixels": 0
+   },
+   "pngs": [
+    "rm-mobile-t1.5s.png",
+    "rm-mobile-t4s.png",
+    "rm-mobile-t7s.png"
+   ],
+   "errors": [],
+   "warnings": [
+    "THREE.Clock: This module has been deprecated. Please use THREE.Timer instead.",
+    "The resource http://localhost:3266/_next/static/chunks/01rm0g65-2dbo.css was preloaded using link preload but not used within a few seconds from the window's load event. Please make sure it has an appropriate `as` value and it is preloaded intentionally."
+   ],
+   "pageErrors": [],
+   "external": [],
+   "failed": []
+  }
+ },
+ "seconds": 15.9
+}

@@ -6,7 +6,10 @@
  *
  * What it does:
  *   1. Starts `next dev` for THIS checkout (works inside any git worktree) on a free
- *      port (or --port N), warms the route, then opens "/" with Playwright.
+ *      port (or --port N), warms the route, then opens "/" with Playwright. With --prod it
+ *      serves the last production build instead (`next start`; run `npm run build` first):
+ *      dev compiles on demand and runs React's dev build + StrictMode, so dev timings (when
+ *      the map first paints, startup stalls) are not production timings (part 6).
  *   2. Captures 1440×900 and 390×844 at t = 0.5s, 2s and 5s after navigation.
  *   3. Captures docs/reference/preview.html (served by a tiny built-in static server,
  *      no redirects, no `npx serve` needed) at the same sizes and times.
@@ -15,11 +18,14 @@
  *   5. Writes docs/screens/<id>/grid.png: app vs preview.html vs groma-reference.png.
  *   6. Writes docs/screens/<id>/perf.json: draw calls / triangles per frame (counted by
  *      wrapping the WebGL draw calls — works with or without the ?perf overlay), FPS
- *      over 2s, the GPU string, and city.bin raw + gzip size.
+ *      over 2s, firstDrawMs (ms from navigation start to the first frame with DOM draw
+ *      calls) and the longest frame gap, the GPU string, and city.bin raw + gzip size.
  *
  * Options:
  *   --task <id>          output folder name under docs/screens/ (required)
  *   --port <n>           dev-server port (default: first free port from 3100)
+ *   --prod               serve the production build (`next start`) instead of `next dev`;
+ *                        needs apps/web/.next from `npm run build -w @dhruv/web`
  *   --url <url>          use an already-running server instead of starting one
  *   --path /about        route to capture instead of "/" (pages lanes)
  *   --params "a=1&b=2"   query string added to every app capture (e.g. "gap=550")
@@ -113,7 +119,7 @@ async function startStatic(dir) {
 // which produced the "53-draw-call spike" (21 scene + 32 glyphs in one frame), see
 // docs/gates/mobile-investigation-1122.md.
 const PERF_INIT = () => {
-  const st = { calls: 0, tris: 0, offCalls: 0, frames: [], t: [] }
+  const st = { calls: 0, tris: 0, offCalls: 0, frames: [], t: [], firstDrawAt: null, maxGap: 0, last: 0 }
   window.__shotsPerf = st
   const wrap = (proto) => {
     if (!proto) return
@@ -135,6 +141,9 @@ const PERF_INIT = () => {
   wrap(window.WebGL2RenderingContext && WebGL2RenderingContext.prototype)
   wrap(window.WebGLRenderingContext && WebGLRenderingContext.prototype)
   const loop = (now) => {
+    if (st.firstDrawAt === null && st.calls > 0) st.firstDrawAt = Math.round(now) // ms from navigation start
+    if (st.last && now - st.last > st.maxGap) st.maxGap = Math.round(now - st.last)
+    st.last = now
     st.frames.push({ calls: st.calls, tris: st.tris, off: st.offCalls }); st.t.push(now)
     if (st.frames.length > 600) { st.frames.shift(); st.t.shift() }
     st.calls = 0; st.tris = 0; st.offCalls = 0
@@ -197,6 +206,8 @@ async function capture(browser, url, vp, times, prefix) {
       fps: Math.round(((s.frames.length - 1) / dur) * 10) / 10,
       renderedFrames: fr.length,
       offscreenDrawCallsMax: Math.max(0, ...s.frames.map(f => f.off || 0)), // detached contexts (glyph generator), not the scene
+      firstDrawMs: s.firstDrawAt, // first frame with DOM draw calls, ms from navigation start
+      longestFrameGapMs: s.maxGap, // whole load (startup stalls show here)
       gpu: ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : null,
       cityPerf: window.__cityPerf ?? null, // filled by Lane A's ?perf overlay when present
     }
@@ -243,8 +254,10 @@ try {
   if (!base) {
     const port = opt("port") ? Number(opt("port")) : await freePort(3100)
     if (!(await portFree(port))) throw new Error(`port ${port} is busy (pass --url to reuse a running server)`)
-    log(`starting next dev on :${port} in ${path.join(ROOT, "apps/web")}`)
-    dev = spawn(path.join(ROOT, "node_modules/.bin/next"), ["dev", "-p", String(port)], {
+    const PROD = flag("prod")
+    if (PROD && !existsSync(path.join(ROOT, "apps/web/.next/BUILD_ID"))) throw new Error("--prod needs a production build: npm run build -w @dhruv/web")
+    log(`starting next ${PROD ? "start (production build)" : "dev"} on :${port} in ${path.join(ROOT, "apps/web")}`)
+    dev = spawn(path.join(ROOT, "node_modules/.bin/next"), [PROD ? "start" : "dev", "-p", String(port)], {
       cwd: path.join(ROOT, "apps/web"), detached: true, stdio: ["ignore", "pipe", "pipe"],
       env: { ...process.env, NEXT_TELEMETRY_DISABLED: "1" },
     })
@@ -286,7 +299,7 @@ try {
     await ctx.close()
   }
 
-  const results = { task, when: new Date().toISOString(), browser: mode, url: appUrl, app: {}, preview: {}, variants: {} }
+  const results = { task, when: new Date().toISOString(), browser: mode, url: appUrl, server: opt("url") ? "external" : flag("prod") ? "next start" : "next dev", app: {}, preview: {}, variants: {} }
   if (REDUCED_MOTION) results.reducedMotion = true
 
   for (const vp of VIEWPORTS) {
@@ -367,7 +380,7 @@ try {
   const blank = Object.entries(results.app).filter(([, r]) => !r.perf || r.perf.drawCallsMedian === 0)
   if (blank.length) console.error(`[shots] WARNING: 0 draw calls in ${blank.map(b => b[0]).join(", ")} — the scene did not render; these captures are not valid`)
   for (const [vp, r] of Object.entries(results.app)) {
-    log(`${vp}: ${r.perf ? `${r.perf.drawCallsMedian} draw calls (max ${r.perf.drawCallsMax}), ${r.perf.trianglesMedian} tris, ${r.perf.fps} fps` : "no perf"}${r.errors.length ? ` · ${r.errors.length} console errors` : ""}`)
+    log(`${vp}: ${r.perf ? `${r.perf.drawCallsMedian} draw calls (max ${r.perf.drawCallsMax}), ${r.perf.trianglesMedian} tris, ${r.perf.fps} fps, first draw ${r.perf.firstDrawMs} ms, longest frame gap ${r.perf.longestFrameGapMs} ms` : "no perf"}${r.errors.length ? ` · ${r.errors.length} console errors` : ""}`)
   }
   if (results.data) log(`city.bin raw ${(results.data.cityBinRawBytes / 1e6).toFixed(2)} MB, gzip ${(results.data.cityBinGzipBytes / 1e6).toFixed(2)} MB`)
 } finally {

@@ -7,7 +7,9 @@
 //   labels   drei <Text> (troika SDF, self-hosted JetBrains Mono) batched by troika's
 //            BatchedText into ONE draw call, billboarded upright, a constant 11 CSS px
 //            (10 on phones), drawn on top of the buildings (depthTest off), kept off the
-//            hero copy (FRAMING)
+//            hero copy (desktop: FRAMING.desktopCopyPx; phones: the copy's measured fade,
+//            labels/keepout.ts); the text (troika's glyph pass and SDF warm-up) mounts when the
+//            main thread is first idle after the scene appears (labels/preload.ts, PERF-RUN item 4)
 //   tiers    tier 1 at the default view; tier 2 when camera.userData.zoomFactor > 1.6
 //   overlap  every frame, in screen space, refs only: labels are placed in priority order
 //            (config.ts) at the first free spot around their marker (up-right, up-left,
@@ -15,7 +17,7 @@
 //            visible marker everywhere fades out. Extra clearance to come back: no flicker
 //
 // Draw calls: 2 (markers + labels), whatever the number of labels.
-import { Suspense, useEffect, useMemo, useRef } from "react"
+import { Suspense, useEffect, useMemo, useRef, useState } from "react"
 import { useFrame } from "@react-three/fiber"
 import { Text } from "@react-three/drei"
 import * as THREE from "three"
@@ -27,6 +29,9 @@ import { FRAMING, VERTICAL } from "../constants"
 import { LABEL_STYLE as L, MARKER_STYLE as M } from "./labels/config"
 import { anchorY, labelSpecs } from "./labels/anchors"
 import { createMarkerMesh, pulseAt, type MarkerInstance } from "./labels/markers"
+import { createKeepOutProbe } from "./labels/keepout"
+import { preloadLabelGlyphs } from "./labels/preload"
+import { whenIdle } from "./landmarks/state"
 
 // troika reads a member's colour as sRGB hex bytes, unpacks them as LINEAR values and the
 // material then encodes to sRGB, so pass the linear components to land the token on screen.
@@ -109,6 +114,11 @@ export function LandmarkLabels({
     s.tier = new Float32Array(n); s.label = new Float32Array(n); s.shown = new Uint8Array(n); s.side = new Uint8Array(n)
     s.boxes = []; s.marks = new Array(n).fill(null); s.px = new Float32Array(n * 2)
   }, [n])
+  const keepOutProbe = useMemo(createKeepOutProbe, [])
+  // Labels fade in after the rise (INTRO), so the text can wait for the first idle moment: then
+  // troika builds every label glyph in one pass (preload.ts) and the Text members mount.
+  const [textOn, setTextOn] = useState(false)
+  useEffect(() => whenIdle(() => { preloadLabelGlyphs(); setTextOn(true) }, 1000), [])
 
   useFrame((state, delta) => {
     const group = groupRef.current
@@ -124,9 +134,11 @@ export function LandmarkLabels({
     const mobile = width < FRAMING.mobileBreakpointPx
     const fontPx = mobile ? L.mobileFontPx : L.fontPx
     const k = fontPx / L.fontPx
-    // Keep labels off the hero copy (FRAMING): the left column on desktop, the top on phones.
+    // Keep labels off the hero copy: the left column on desktop (FRAMING.desktopCopyPx); on
+    // phones the band the copy's fade really covers, measured (labels/keepout.ts; none without
+    // the hero copy). Boxes are y up, so the band is everything above height − band.
     const keepOut: Box = mobile
-      ? [-Infinity, height * (1 - FRAMING.mobileCopyFrac), Infinity, Infinity]
+      ? [-Infinity, height - keepOutProbe.topBandPx(state.gl.domElement), Infinity, Infinity]
       : [-Infinity, -Infinity, FRAMING.desktopCopyPx, Infinity]
     const t = state.clock.elapsedTime
     if (s.start < 0) s.start = t
@@ -223,7 +235,7 @@ export function LandmarkLabels({
   return (
     <group ref={groupRef}>
       <primitive object={markers.mesh} />
-      <Suspense fallback={null}>
+      {textOn && <Suspense fallback={null}>
         <primitive object={batch}>
           {specs.map((sp, i) => (
             <Text
@@ -242,7 +254,7 @@ export function LandmarkLabels({
             </Text>
           ))}
         </primitive>
-      </Suspense>
+      </Suspense>}
     </group>
   )
 }
