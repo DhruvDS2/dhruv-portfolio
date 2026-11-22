@@ -8,14 +8,12 @@
 // Query parameters (for the screenshot harness): trip=<fixture id>, ride=0..1, play=1 (autoplay),
 // speed=<×>, rm=1 (force reduced motion), variant=auto|desktop|phone, specimen=1 (a grid of states).
 //
-// TODO(I): import from "@dhruv/ui/travel" once the subpath export lands (handoff t3-to-i #1);
-// until then the package source is imported by path.
 import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from "react"
 import type { RidePose, TravelPath } from "@dhruv/city"
 import { RIDE, TRANSITION } from "@dhruv/city/constants"
 import {
   RideHud, hudStateAt, legRanges, locateRide, tripLengthM, type RideHudHandle,
-} from "../../../../../../packages/ui/src/travel"
+} from "@dhruv/ui/travel"
 import { FIXTURES, type TravelFixture } from "./fixtures"
 
 type Variant = "auto" | "desktop" | "phone"

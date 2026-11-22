@@ -91,3 +91,12 @@ Searches: "Keyboard navigation", "Drawer Navigation", "Page Transition" (details
 | [Pacôme Pertant](https://www.details.so/inspo/pacomepertant-e8d395) | Navigation | The menu opens over a dimmed live scene, never replacing it. Left out: white panel, oversized type, social buttons | `components/phone/index.tsx` (backdrop over the map while the sheet is open) |
 
 The sheet itself is the signage band (DESIGN.md §4, `.sg-band`) turned upside down: black bar, white rule near its top, route bullets.
+
+### T3: ride HUD (Lane T3, 2026-11-22; measured specs in docs/TRAVEL-HUD.md)
+| Site | Category | What we took | Where in the code |
+|---|---|---|---|
+| [Monolith Studio](https://www.details.so/inspo/monolith-jjnkzw) (saved, All saved) | Navigation / status row | The clipped-line text swap (old line out −105%, new in from 105%), dim mono + bright sans in one row, 22px for the name. Left out: its 1.2 s duration, Neue Haas, the drawer | `Ticker` + swap effect in `packages/ui/src/travel/RideHud.tsx`, `RIDE_HUD_MOTION.travelPct` |
+| [Bürocratik](https://www.details.so/inspo/burocratik-22de38) | Status bar | Change the label only when an event fires (0.25–0.45 s, strong ease-out), never per frame. Left out: the rounded pill, the game, the copy | `apply()` (state only on `HudState.key` change), `RIDE_HUD_MOTION.swapMs` |
+| [TitanGate Equity](https://www.details.so/inspo/titangatequity-x9q7zg) | Preloader / status labels | Small uppercase mono labels tracked +0.08em, dim with one bright value; reduced motion = final state. Left out: scramble, blinking square, the violet colour | `LABEL` class, reduced-motion branch in `RideHud.tsx` |
+| [Ford M-Sport Raptor](https://www.details.so/inspo/msport-raptor-ahytcm) (saved, All saved) | Bottom bar | A flat, square bar on the bottom edge that rises out of its baseline (translateY 100% → 0), 1px dividers. Left out: the red block, the hamburger, Aeonik/Monda | reveal transform (`--reveal`) in `RideHud.tsx`, `PhoneStrip` |
+| [WES](https://www.details.so/inspo/directedbywes-adxfna) | Preloader / counter | A small mono readout with tabular figures that tracks progress ("03/07"), a mark that follows progress. Left out: corner-bracket sprites, the fake load timer, the video | `stopCounter()` in `state.ts`, `StripMap` mark in `RideHud.tsx` |

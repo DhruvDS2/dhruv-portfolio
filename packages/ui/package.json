@@ -9,7 +9,8 @@
   "exports": {
     ".": "./src/index.ts",
     "./styles.css": "./src/styles.css",
-    "./transition": "./src/transition/index.ts"
+    "./transition": "./src/transition/index.ts",
+    "./travel": "./src/travel/index.ts"
   },
   "peerDependencies": {
     "react": ">=18",

@@ -7,7 +7,7 @@ import type { CSSProperties, ElementType, ReactNode } from "react";
  */
 
 // MTA prints a black letter on the yellow N Q R W bullet and a white letter on every other route color.
-const BLACK_LETTER_BULLETS = new Set(["#FCCC0A"]);
+const BLACK_LETTER_BULLETS = new Set(["#FCCC0A", "#F6BC26"]);
 
 export function bulletInk(color: string): string {
   return BLACK_LETTER_BULLETS.has(color.toUpperCase()) ? "#0B0B0B" : "#FFFFFF";
