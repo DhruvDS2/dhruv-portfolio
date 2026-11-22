@@ -27,8 +27,12 @@ function percentile(values: Float32Array, p: number) {
 //     mod 90°): the street grid. Manhattan's comes out near -28°.
 //  2. Of a grid-aligned box's four side normals, `front` faces the camera most and
 //     `side` is the other visible one.
-//  3. The light sits halfway between `front` and the face opposite `side`, so the two
-//     visible faces get opposite tones (front = sideA, side = sideB) with margin.
+//  3. The light sits halfway between `side` and the face opposite `front`, so the two
+//     visible faces get opposite tones with margin: the big camera-facing front is the
+//     darker sideB (tops stand out against it, as in the groma blocks) and the narrow
+//     oblique face is sideA, a lighter rim that separates a tower from the facades
+//     behind it. With the base yaw (-32°) nearly along Manhattan's avenues (~-28°),
+//     that oblique face is thin at the default view.
 function sideLight(data: Float32Array, count: number, stride: number) {
   let c = 0, s = 0
   for (let i = 0; i < count; i++) {
@@ -50,7 +54,7 @@ function sideLight(data: Float32Array, count: number, stride: number) {
   for (let k = 1; k < 4; k++) if (normals[k].dot(toCamera) > normals[f].dot(toCamera)) f = k
   const left = normals[(f + 3) % 4], right = normals[(f + 1) % 4]
   const side = left.dot(toCamera) >= right.dot(toCamera) ? left : right
-  return normals[f].clone().sub(side).normalize()
+  return side.clone().sub(normals[f]).normalize()
 }
 
 // One InstancedMesh for every building: a single draw call.

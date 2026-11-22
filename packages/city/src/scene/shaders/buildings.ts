@@ -42,8 +42,8 @@ export const buildingsVertexShader = /* glsl */ `
 export const buildingsFragmentShader = /* glsl */ `
   uniform vec3 uTop;        // COLORS.top
   uniform vec3 uTopTall;    // COLORS.topTall
-  uniform vec3 uSideA;      // COLORS.sideA (lit side)
-  uniform vec3 uSideB;      // COLORS.sideB (shaded side)
+  uniform vec3 uSideA;      // COLORS.sideA (lit side: the narrow oblique face at the base view)
+  uniform vec3 uSideB;      // COLORS.sideB (shaded side: the camera-facing front)
   uniform float uP90;       // 90th-percentile height, same units as aHeight, computed from the data
   uniform vec2 uLightXZ;    // unit vector in world xz; sides facing it are lit
   varying vec3 vWorldNormal;
