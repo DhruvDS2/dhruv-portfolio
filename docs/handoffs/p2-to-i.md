@@ -23,6 +23,9 @@ New labels only, no personal facts: `pageLabels.projects` {filter, units, demo, 
 - `npm run check` passes.
 - No-JS audit of the production HTML (`.next/server/app/*.html`, scripts stripped, noscript parsed) for /about, /projects, the 8 case studies, /experience, /interests, /life and /say-hi: exactly one h1, no skipped heading levels, no visible "undefined"/"null"/"NaN", no empty section, footer on every page.
 - The generated CSS has the `:has(#line-…:checked)` rules.
+- Playwright against `next start`, with JS off and on: on /projects each line shows only its cards ("All lines" shows all 6); ArrowRight moves from "All lines" to Infra and filters; the focus ring is 2px solid on the label. On /say-hi with JS off, the copy button is `display:none` and the select-to-copy address shows; with JS on, the button shows and the Ask-AI prompt carries the real origin.
+- Every route returns 200 from `next start`.
+- Fixed after reviewing full-page captures: an odd last metric card on a case study now spans both columns (no empty grey cell); the no-JS copy fallback sits on its own line, so the big address no longer wraps.
 
 ## Defaults chosen (GO WIDE)
 1. Filter = radios + CSS rather than `?line=` links: links would make /projects dynamic (searchParams) or need JS; `:target` links jump the scroll. The filter is not shareable by URL.
@@ -37,4 +40,6 @@ New labels only, no personal facts: `pageLabels.projects` {filter, units, demo, 
 - **Design research:** no new UI pattern was added (the filter keeps PB's look; only the mechanism changed), so no new details.so references; INSPIRATION.md is untouched.
 
 ## Screenshots
-See docs/screens/p2-*/ (1440×900 and 390×844, t = 2 s, `next start` build).
+`npm run shots -- --path /<page> --times 2 --no-preview` against `next start` (JS on, live map in the band), at 1440×900 and 390×844:
+docs/screens/p2-about, p2-projects, p2-projects-faxtract, p2-projects-software-rasterizer, p2-experience, p2-interests, p2-life, p2-say-hi (each: app-desktop-t2s.png, app-mobile-t2s.png, grid.png, perf.json).
+The shots harness captures the viewport only (band + sign + first row), so the below-the-fold layout was reviewed from JS-off full-page captures.
