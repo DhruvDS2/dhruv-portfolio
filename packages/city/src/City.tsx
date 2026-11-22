@@ -9,6 +9,7 @@ import { GridPlane, type PlaneRect } from "./scene/GridPlane"
 import { SubwayLines } from "./scene/SubwayLines"
 import { Trains } from "./scene/Trains"
 import { CityBuildings } from "./scene/Buildings"
+import { LandmarkModels } from "./scene/landmarks/LandmarkModels"
 import { Boroughs } from "./scene/Boroughs"
 import { Entrances } from "./scene/Entrances"
 import { SectionSlabs } from "./scene/SectionSlabs"
@@ -234,6 +235,7 @@ export function City({
             {boroughData && <Boroughs data={boroughData} rect={plane} y={-1} order={-4}
               lineOpacity={look.boroughLine} fillOpacity={COLORS.boroughFill} />}
             {cityData && <CityBuildings city={cityData} reducedMotion={reducedMotion} verticalScale={vs} />}
+            {cityData && <LandmarkModels city={cityData} reducedMotion={reducedMotion} verticalScale={vs} />}
             {sections && <SectionSlabs sections={sections} onFocus={onFocus} />}
             {/* Zones v2 mount points (contract): Lane E owns ./zones, Lane C owns ./projectLine. */}
             {data.zones && <Zones url={data.zones} verticalScale={vs} reducedMotion={reducedMotion} onOpen={onSectionOpen} />}
