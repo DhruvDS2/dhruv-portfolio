@@ -431,6 +431,23 @@ for (const suite of SUITES) {
     }
   }
 
+  if (suite === "zoomfps") {
+    // Phone fps when zoomed into Midtown (part 6 stretch): the same close-ups at DPR 2 (the
+    // canvas's cap) and DPR 1. If DPR 1 recovers 60 fps the cost is per pixel (fill rate).
+    out.captures = {}
+    for (const [name, q] of [["midtown-z3", "cam=-73.9800,40.7540,3"], ["esb-z5", "cam=-73.9856,40.7483,5,220"], ["default", ""]]) {
+      for (const dsf of [2, 1]) {
+        const { ctx, page, rec } = await newPage(browser, "mobile", { deviceScaleFactor: dsf })
+        await page.goto(`${BASE}/${q ? "?" + q : ""}`, { waitUntil: "commit", timeout: 60000 })
+        await page.waitForTimeout(6000)
+        const fr = await frames(page)
+        out.captures[`${name} dpr${dsf}`] = { ...stats(fr, fr[fr.length - 1][0] - 2000), ...finish(rec) }
+        log("zoomfps", name, "dpr", dsf, out.captures[`${name} dpr${dsf}`].fps)
+        await ctx.close()
+      }
+    }
+  }
+
   if (suite === "longtasks") {
     // PERF-RUN item 5: every long task (> 50 ms) under a 4× CPU throttle (CDP, the same factor as
     // Lighthouse's mobile preset), "/" at 1440×900 and 390×844, 12 s from navigation, real GPU.

@@ -2,8 +2,9 @@
    it, so it covers the canvas.
    - No WebGL (html[data-webgl="off"]) or no JS (<noscript>): the poster IS the hero.
    - WebGL (PERF-RUN item 3, part 6; supersedes lane FB's "never fetched with WebGL", Dhruv's newer
-     instruction): the poster is the loading state. It shows until the scene first draws its
-     buildings (Buildings.tsx sets html[data-city="drawn"]), then fades out over the map. */
+     instruction): the poster is the loading state. It shows until the map first draws its
+     land and subway (SubwayLines.tsx sets html[data-city="drawn"]; Buildings.tsx too, as a fallback),
+     then fades out over the map while the buildings rise (PERF-RUN build order). */
 .poster,
 .noscript {
   display: block;
