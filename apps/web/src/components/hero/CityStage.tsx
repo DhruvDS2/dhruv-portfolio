@@ -1,0 +1,142 @@
+"use client"
+import { usePathname, useRouter } from "next/navigation"
+import { useCallback, useEffect, useRef, useState, type RefObject } from "react"
+import type { ProjectStation, SectionId } from "@dhruv/city"
+import { TRANSITION } from "@dhruv/city/constants"
+import { sectionForPath } from "@/lib/sections"
+import { CityHero } from "./CityHero"
+import { ZoneKeys } from "./ZoneKeys"
+
+/**
+ * The persistent map (zones v2 Lane F, needed by the station dive). Mounted ONCE in the root
+ * layout, outside {children}, so the WebGL context survives client navigations between "/" and
+ * the section pages under app/(sections)/ (use next/link or router.push, never a plain <a>).
+ *
+ *   "/"                      home: absolute, first viewport, scrolls away with the page; pauses
+ *                            off-screen. Keyboard zone layer + RESET VIEW chip.
+ *   "/about", "/projects/x"  section: fixed behind the page. The page's transparent header band
+ *                            (S3, TRANSITION.bandVh / bandVhPhone) shows it; pauses once the
+ *                            band has scrolled away. Esc goes back to "/".
+ *   anything else            off: hidden + paused (and never loaded if no map route was visited).
+ *
+ * Same box (full width × 100svh) in every mode, so switching never resizes the canvas.
+ * The page content sits above it in `.sg-page` (globals.css); `data-city-stage` exposes the mode.
+ */
+type StageMode = "home" | "section" | "off"
+
+function modeFor(pathname: string | null): StageMode {
+  if (pathname === "/") return "home"
+  return sectionForPath(pathname) ? "section" : "off"
+}
+
+// "/": the stage scrolls with the document, so an IntersectionObserver tells us when it's gone.
+function useStageOnScreen(ref: RefObject<HTMLElement | null>, enabled: boolean) {
+  const [onScreen, setOnScreen] = useState(true)
+  useEffect(() => {
+    const el = ref.current
+    if (!enabled || !el || typeof IntersectionObserver === "undefined") return
+    const io = new IntersectionObserver(([entry]) => setOnScreen(entry.isIntersecting), { threshold: 0 })
+    io.observe(el)
+    return () => io.disconnect()
+  }, [ref, enabled])
+  return onScreen
+}
+
+// Section pages: the stage is fixed, so "off-screen" means the band has scrolled out of view.
+function useBandVisible(enabled: boolean) {
+  const [visible, setVisible] = useState(true)
+  useEffect(() => {
+    if (!enabled) return
+    const update = () => {
+      const vh = window.innerWidth < TRANSITION.phoneBreakpointPx ? TRANSITION.bandVhPhone : TRANSITION.bandVh
+      setVisible(window.scrollY < (window.innerHeight * vh) / 100)
+    }
+    update()
+    window.addEventListener("scroll", update, { passive: true })
+    window.addEventListener("resize", update)
+    return () => {
+      window.removeEventListener("scroll", update)
+      window.removeEventListener("resize", update)
+    }
+  }, [enabled])
+  return visible
+}
+
+// Esc on a section page closes it (back to the map). Skipped while typing, inside an open
+// dialog, or when someone else already handled the key. On "/" CameraRig's Esc resets the view.
+function useEscapeToMap(enabled: boolean, close: () => void) {
+  useEffect(() => {
+    if (!enabled) return
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape" || e.defaultPrevented || e.isComposing) return
+      const t = e.target as HTMLElement | null
+      if (t?.closest("input, textarea, select, [contenteditable=''], [contenteditable='true']")) return
+      if (document.querySelector("dialog[open], [aria-modal='true']")) return
+      close()
+    }
+    window.addEventListener("keydown", onKey)
+    return () => window.removeEventListener("keydown", onKey)
+  }, [enabled, close])
+}
+
+export interface CityStageProps {
+  layerGap: number
+  verticalScale: number
+  projects: ProjectStation[]
+}
+
+export function CityStage({ layerGap, verticalScale, projects }: CityStageProps) {
+  const pathname = usePathname()
+  const router = useRouter()
+  const mode = modeFor(pathname)
+  const ref = useRef<HTMLDivElement>(null)
+  const [zoneFocus, setZoneFocus] = useState<SectionId | null>(null)
+
+  // Load the scene on the first map route only; after that it stays mounted (hidden when "off").
+  const [loaded, setLoaded] = useState(mode !== "off")
+  useEffect(() => { if (mode !== "off") setLoaded(true) }, [mode])
+
+  const onScreen = useStageOnScreen(ref, mode === "home")
+  const bandVisible = useBandVisible(mode === "section")
+  const paused = mode === "off" || (mode === "home" && !onScreen) || (mode === "section" && !bandVisible)
+
+  // Station dive (S4 travelTo) replaces these two later; until then, a plain client navigation.
+  const onSectionOpen = useCallback((id: SectionId) => router.push(`/${id}`), [router])
+  const onProjectOpen = useCallback((slug: string) => router.push(`/projects/${slug}`), [router])
+  const toMap = useCallback(() => router.push("/"), [router])
+  useEscapeToMap(mode === "section", toMap)
+
+  useEffect(() => { if (mode !== "home") setZoneFocus(null) }, [mode])
+
+  const position = mode === "home" ? "absolute" : "fixed"
+  return (
+    <>
+      <div
+        ref={ref}
+        data-city-stage={mode}
+        aria-hidden={mode === "off" ? true : undefined}
+        className={`${position} inset-x-0 top-0 z-0 h-svh ${mode === "off" ? "invisible" : ""}`}
+      >
+        {loaded && (
+          <CityHero
+            layerGap={layerGap}
+            verticalScale={verticalScale}
+            projects={projects}
+            focus={zoneFocus}
+            paused={paused}
+            showReset={mode === "home"}
+            onSectionOpen={onSectionOpen}
+            onProjectOpen={onProjectOpen}
+          />
+        )}
+      </div>
+      {/* Above the page layer (the hero fade is z-1) so the keys are never dimmed; click-through
+          except the keys themselves. Before {children} in the DOM, so Tab reaches them first. */}
+      {mode === "home" && (
+        <div className="pointer-events-none absolute inset-x-0 top-0 z-[2] h-svh">
+          <ZoneKeys onZoneFocus={setZoneFocus} />
+        </div>
+      )}
+    </>
+  )
+}

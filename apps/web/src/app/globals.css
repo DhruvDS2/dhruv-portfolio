@@ -23,3 +23,13 @@ a { color: inherit; }
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
 }
+
+/* Persistent map (layout.tsx): <CityStage> is z-0 behind; pages render above it in .sg-page.
+   The wrapper itself is click-through so the map gets pointer events wherever the page is empty
+   (the hero on "/", a page's transparent band); each page root takes events again, and a page
+   can opt a region out with `pointer-events-none` (utilities win over this layer). */
+@layer components {
+  .sg-page { position: relative; z-index: 1; pointer-events: none; }
+  .sg-page > * { pointer-events: auto; }
+  .sg-page:focus { outline: none; }
+}

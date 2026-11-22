@@ -1,7 +1,7 @@
 "use client"
 import dynamic from "next/dynamic"
 import { useEffect, useState } from "react"
-import type { CityProps, SectionDef } from "@dhruv/city"
+import type { CityProps, ProjectStation, SectionDef, SectionId } from "@dhruv/city"
 import { ZONES } from "@dhruv/city/constants"
 
 const City = dynamic<CityProps>(
@@ -14,7 +14,15 @@ const SECTIONS: SectionDef[] = [...ZONES].sort((a, b) => a.navOrder - b.navOrder
   id: z.id, label: z.label, place: z.subtitle, lat: z.anchorLatLon[0], lon: z.anchorLatLon[1], letter: z.letter, accent: z.accent,
 }))
 
-function useReducedMotion() {
+// Zone polygons (Lane D). The Zones mount ignores the URL until Lane E lands.
+const DATA: CityProps["data"] = {
+  city: "/data/city.bin",
+  subway: "/data/subway.json",
+  boroughs: "/data/boroughs.json",
+  zones: "/data/zones.json",
+}
+
+export function useReducedMotion() {
   const [rm, setRm] = useState(false)
   useEffect(() => {
     const mq = window.matchMedia("(prefers-reduced-motion: reduce)")
@@ -29,7 +37,7 @@ function useReducedMotion() {
 function useViewZoomed() {
   const [zoomed, setZoomed] = useState(false)
   useEffect(() => {
-    const onState = (e: Event) => setZoomed(!(e as CustomEvent).detail?.atDefault)
+    const onState = (e: Event) => setZoomed(!(e as CustomEvent<{ atDefault?: boolean }>).detail?.atDefault)
     window.addEventListener("city:viewstate", onState)
     return () => window.removeEventListener("city:viewstate", onState)
   }, [])
@@ -46,33 +54,43 @@ function useGapOverride() {
 }
 
 export interface CityHeroProps {
-  /** LAYERS.gapDefault from "@dhruv/city" (passed in by the server page). `?gap=N` overrides it for now;
-   *  Lane A adds a city-side override and the integrator reconciles the two. */
+  /** LAYERS.gapDefault from "@dhruv/city/constants" (passed in by the server layout). `?gap=N` overrides it. */
   layerGap: number
-  /** VERTICAL.scaleDefault from "@dhruv/city". */
+  /** VERTICAL.scaleDefault from "@dhruv/city/constants". */
   verticalScale: number
+  /** Stations for the project line (Lane C), mapped from content/projects.ts by the server layout. */
+  projects: ProjectStation[]
+  /** Zone highlighted by the keyboard layer (Lane E renders it once zones land). */
+  focus: SectionId | null
+  /** Owned by <CityStage>: true off-screen, scrolled past the band, or on a route without the map. */
+  paused: boolean
+  /** RESET VIEW chip: only on "/" (on section pages the band frames the station instead). */
+  showReset: boolean
+  onSectionOpen: (id: SectionId) => void
+  onProjectOpen: (slug: string) => void
 }
 
-// The constants are imported by the (server) page and passed down as props, so this client island
+// The constants are imported by the (server) layout and passed down as props, so this client island
 // never imports "@dhruv/city" by value; the scene (three.js) stays in the lazy chunk above.
-export function CityHero({ layerGap, verticalScale }: CityHeroProps) {
+export function CityHero({ layerGap, verticalScale, projects, focus, paused, showReset, onSectionOpen, onProjectOpen }: CityHeroProps) {
   const rm = useReducedMotion()
   const zoomed = useViewZoomed()
   const gap = useGapOverride()
   return (
-    <div className="absolute inset-0 z-0 overflow-hidden">
+    <div className="absolute inset-0 overflow-hidden">
       <City
-        data={{
-          city: "/data/city.bin",
-          subway: "/data/subway.json",
-          boroughs: "/data/boroughs.json",
-        }}
+        data={DATA}
         sections={SECTIONS}
+        focus={focus}
+        onSectionOpen={onSectionOpen}
+        projects={projects}
+        onProjectOpen={onProjectOpen}
         reducedMotion={rm}
+        paused={paused}
         layerGap={gap ?? layerGap}
         verticalScale={verticalScale}
       />
-      {zoomed && (
+      {showReset && zoomed && (
         <button
           type="button"
           className="sg-chip absolute bottom-6 right-6 z-10"
