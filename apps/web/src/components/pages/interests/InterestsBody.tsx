@@ -1,7 +1,7 @@
 import type { CSSProperties } from "react"
 import { RouteBullet } from "@dhruv/ui"
 import { SECTIONS } from "@/lib/sections"
-import { isPlaceholder } from "@/content/pages"
+import { isPlaceholder, pageLabels } from "@/content/pages"
 import { MediaFrame, PageGrid, Ph, RowHeading } from "../projects/parts"
 import type { InterestTile, InterestsPage, NycSpot } from "@/content/types"
 
@@ -55,7 +55,7 @@ function Tile({ tile: t, n }: { tile: InterestTile; n: number }) {
   const id = `int-${t.id}`
   return (
     <li className="flex flex-col gap-4 border border-white/[0.16] bg-white/[0.015] p-4 md:p-5">
-      <MediaFrame media={t.photo} ratio="16/9" />
+      <MediaFrame media={t.photo} ratio="16/9" label={pageLabels.interests.photo} />
       <div>
         <p aria-hidden="true" className="m-0 font-mono text-[12px] text-[var(--sg-ink-2)]">{String(n).padStart(2, "0")}</p>
         <h3 id={id} className="m-0 mt-1 text-[24px] font-bold leading-tight tracking-[-0.02em]">{t.title}</h3>
@@ -104,10 +104,20 @@ function Spot({ spot: s, first, last }: { spot: NycSpot; first: boolean; last: b
         <p className="m-0 font-mono text-[11px] uppercase tracking-[0.08em] text-[var(--sg-ink-2)]">{s.kind}</p>
         <p className="m-0 text-[15px] font-bold leading-snug">
           {href
-            ? <a href={href} className="underline decoration-white/40 underline-offset-4 hover:decoration-[var(--sg-ink)]">{s.name}</a>
+            ? (
+              // A full page load on purpose: the map reads ?cam once, when it mounts.
+              <a href={href} className="underline decoration-white/40 underline-offset-4 hover:decoration-[var(--sg-ink)]">
+                {s.name}<span className="sr-only">, {pageLabels.interests.onMap}</span>
+              </a>
+            )
             : <Ph text={s.name} />}
         </p>
         <p className="m-0 text-[15px] leading-snug text-[var(--sg-ink)]"><Ph text={s.note} /></p>
+        {href && (
+          <p aria-hidden="true" className="m-0 font-mono text-[11px] uppercase tracking-[0.08em] text-[var(--sg-ink-2)]">
+            {pageLabels.interests.onMap} →
+          </p>
+        )}
       </div>
     </li>
   )

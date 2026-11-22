@@ -1,4 +1,4 @@
-import { askAiHref, isPlaceholder } from "@/content/pages"
+import { askAiHref, isPlaceholder, pageLabels } from "@/content/pages"
 import type { SayHiPage } from "@/content/types"
 import { displayHref, LABEL, PageBody, RULE, Row, Txt } from "../shared/ui"
 import { SITE_TOKEN, type AskAiLink } from "./askAi"
@@ -59,6 +59,13 @@ export function SayHiBody({ page }: { page: SayHiPage }) {
                 {isEmail ? (
                   <div className="justify-self-start sm:justify-self-end">
                     <CopyEmail address={email.address} targetId={EMAIL_ID} copyLabel={email.copyLabel} copiedLabel={email.copiedLabel} />
+                    {/* No JS: the copy button stays hidden; the address is one-click-select text instead. */}
+                    <noscript>
+                      <span className="inline-flex min-h-11 flex-wrap items-center gap-x-3 gap-y-1 border border-dashed border-[rgba(255,255,255,0.28)] px-4">
+                        <span className={LABEL}>{pageLabels.sayHi.copyFallback}</span>
+                        <span className="select-all font-mono text-[13px] text-[var(--sg-ink)]">{email.address}</span>
+                      </span>
+                    </noscript>
                   </div>
                 ) : (
                   <span aria-hidden="true" className="hidden sm:block" />
@@ -74,7 +81,7 @@ export function SayHiBody({ page }: { page: SayHiPage }) {
           <Txt value={page.askAi.intro} />
         </p>
         <div className="mt-6">
-          <AskAiLinks links={ai} />
+          <AskAiLinks links={ai} note={pageLabels.sayHi.opensChat} />
         </div>
       </Row>
     </PageBody>

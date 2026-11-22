@@ -12,7 +12,7 @@ const noop = () => () => {}
 const readOrigin = () => window.location.origin
 const serverOrigin = () => null
 
-export function AskAiLinks({ links }: { links: AskAiLink[] }) {
+export function AskAiLinks({ links, note }: { links: AskAiLink[]; note: string }) {
   const origin = useSyncExternalStore(noop, readOrigin, serverOrigin)
   return (
     <ul className="m-0 flex list-none flex-wrap gap-3 p-0">
@@ -22,9 +22,10 @@ export function AskAiLinks({ links }: { links: AskAiLink[] }) {
           <li key={l.id}>
             <a
               href={href}
-              className="inline-flex min-h-11 items-center gap-2 border border-[rgba(255,255,255,0.28)] px-4 font-mono text-[13px] uppercase tracking-[0.06em] text-[var(--sg-ink)] no-underline hover:border-[var(--sg-ink)]"
+              className="inline-flex min-h-11 items-center gap-2 border border-[rgba(255,255,255,0.28)] px-4 font-mono text-[13px] uppercase tracking-[0.06em] text-[var(--sg-ink)] no-underline outline-offset-4 hover:border-[var(--sg-ink)] focus-visible:outline-2 focus-visible:outline-[var(--sg-ink)]"
             >
               {l.label}
+              <span className="sr-only">, {note}</span>
               <span aria-hidden="true" className="text-[var(--sg-ink-2)]">↗</span>
             </a>
           </li>
