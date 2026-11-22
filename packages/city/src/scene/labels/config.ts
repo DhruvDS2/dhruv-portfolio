@@ -32,6 +32,7 @@ export const LABEL_STYLE = {
   // .woff URL; without one it would fetch a font from a CDN at runtime.
   fontUrl: "/fonts/JetBrainsMono-Medium.ttf",
   fontPx: 11,             // CSS px at every zoom (DESIGN.md §3: map labels ≥ 10px)
+  mobileFontPx: 10,       // below FRAMING.mobileBreakpointPx, where the map is small
   advanceEm: 0.6,         // JetBrains Mono: every glyph advances 600/1000 em (width before sync)
   capEm: 0.73,            // cap height (OS/2) …
   descentEm: 0.3,         // … and descender, for the collision box

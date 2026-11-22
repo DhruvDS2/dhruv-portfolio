@@ -5,8 +5,9 @@
 //   markers  one instanced mesh: a 6px teal square on each landmark's roof, plus the red
 //            "you are here" ring at Times Square (2s loop, off under reduced motion)
 //   labels   drei <Text> (troika SDF, self-hosted JetBrains Mono) batched by troika's
-//            BatchedText into ONE draw call, billboarded upright, a constant 11 CSS px,
-//            drawn on top of the buildings (depthTest off)
+//            BatchedText into ONE draw call, billboarded upright, a constant 11 CSS px
+//            (10 on phones), drawn on top of the buildings (depthTest off), kept off the
+//            hero copy (FRAMING)
 //   tiers    tier 1 at the default view; tier 2 when camera.userData.zoomFactor > 1.6
 //   overlap  every frame, in screen space, refs only: labels are placed in priority order
 //            (config.ts) at the first free spot around their marker (up-right, up-left,
@@ -22,7 +23,7 @@ import { BatchedText, type Text as TroikaText } from "troika-three-text"
 import type { LandmarkDef } from "../types"
 import type { CityData } from "../loaders"
 import { LANDMARKS } from "../data/landmarks"
-import { VERTICAL } from "../constants"
+import { FRAMING, VERTICAL } from "../constants"
 import { LABEL_STYLE as L, MARKER_STYLE as M } from "./labels/config"
 import { anchorY, labelSpecs } from "./labels/anchors"
 import { createMarkerMesh, pulseAt, type MarkerInstance } from "./labels/markers"
@@ -119,6 +120,14 @@ export function LandmarkLabels({
     const { width, height } = state.size
     const zoom = cam.zoom
     const zoomFactor = typeof cam.userData.zoomFactor === "number" ? cam.userData.zoomFactor : 1
+    // Phones: 10px labels (DESIGN.md §3 allows ≥ 10px on the map), scaled, so no re-layout.
+    const mobile = width < FRAMING.mobileBreakpointPx
+    const fontPx = mobile ? L.mobileFontPx : L.fontPx
+    const k = fontPx / L.fontPx
+    // Keep labels off the hero copy (FRAMING): the left column on desktop, the top on phones.
+    const keepOut: Box = mobile
+      ? [-Infinity, height * (1 - FRAMING.mobileCopyFrac), Infinity, Infinity]
+      : [-Infinity, -Infinity, FRAMING.desktopCopyPx, Infinity]
     const t = state.clock.elapsedTime
     if (s.start < 0) s.start = t
     const intro = reducedMotion ? 1
@@ -159,14 +168,14 @@ export function LandmarkLabels({
     //    a placed label or another visible marker) fades out where it is. Each tries its last
     //    spot first, and a hidden or moving label needs extra room, so nothing flickers.
     s.boxes.length = 0
-    const cap = L.capEm * L.fontPx, desc = L.descentEm * L.fontPx
+    const cap = L.capEm * fontPx, desc = L.descentEm * fontPx
     for (let i = 0; i < n; i++) {
       const m = members.current[i]
       if (!m) continue
       const sp = specs[i]
       const sx = px[i * 2], sy = px[i * 2 + 1]
       const bb = m.textRenderInfo?.blockBounds
-      const w = bb ? bb[2] - bb[0] : sp.text.length * L.advanceEm * L.fontPx
+      const w = (bb ? bb[2] - bb[0] : sp.text.length * L.advanceEm * L.fontPx) * k
       // Baseline-left of a placement, snapped to whole CSS px so glyphs sit on the pixel grid.
       const at = (k: number): [number, number] => {
         const [dx, dy] = PLACES[k]
@@ -181,7 +190,7 @@ export function LandmarkLabels({
           const k = c === 0 ? s.side[i] : c <= s.side[i] ? c - 1 : c
           const [x0, base] = at(k)
           const box: Box = [x0 - L.padPx, base - desc - L.padPx, x0 + w + L.padPx, base + cap + L.padPx]
-          if (!(box[2] > 0 && box[0] < width && box[3] > 0 && box[1] < height)) continue
+          if (!(box[2] > 0 && box[0] < width && box[3] > 0 && box[1] < height) || hit(box, keepOut, 0)) continue
           const grow = s.shown[i] && k === s.side[i] ? 0 : L.showPadPx - L.padPx
           let clear = true
           for (const b of s.boxes) if (hit(box, b, grow)) { clear = false; break }
@@ -203,7 +212,7 @@ export function LandmarkLabels({
       const y = anchorY(sp, verticalScale)
       m.position.set(sp.x, y, sp.z).addScaledVector(_right, dx).addScaledVector(_up, dy)
       m.quaternion.copy(cam.quaternion)
-      m.scale.setScalar(1 / zoom)
+      m.scale.setScalar(k / zoom)
       m.fillOpacity = L.opacity * s.label[i] * s.tier[i] * intro
     }
   })
