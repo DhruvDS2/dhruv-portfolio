@@ -1,0 +1,50 @@
+{
+  "task": "zc-base",
+  "when": "2026-11-22T03:42:15.462Z",
+  "browser": "chromium new-headless (ANGLE/Metal GPU)",
+  "url": "http://localhost:3602/?plOff=1",
+  "app": {
+    "desktop": {
+      "files": [
+        {
+          "t": 5,
+          "file": "docs/screens/zc-base/app-desktop-t5s.png"
+        }
+      ],
+      "perf": {
+        "drawCallsMedian": 22,
+        "drawCallsMax": 22,
+        "trianglesMedian": 691410,
+        "fps": 60,
+        "renderedFrames": 122,
+        "gpu": "ANGLE (Apple, ANGLE Metal Renderer: Apple M2, Unspecified Version)",
+        "cityPerf": null
+      },
+      "errors": []
+    },
+    "mobile": {
+      "files": [
+        {
+          "t": 5,
+          "file": "docs/screens/zc-base/app-mobile-t5s.png"
+        }
+      ],
+      "perf": {
+        "drawCallsMedian": 22,
+        "drawCallsMax": 22,
+        "trianglesMedian": 691074,
+        "fps": 60,
+        "renderedFrames": 120,
+        "gpu": "ANGLE (Apple, ANGLE Metal Renderer: Apple M2, Unspecified Version)",
+        "cityPerf": null
+      },
+      "errors": []
+    }
+  },
+  "preview": {},
+  "variants": {},
+  "data": {
+    "cityBinRawBytes": 1387244,
+    "cityBinGzipBytes": 1119235
+  }
+}
