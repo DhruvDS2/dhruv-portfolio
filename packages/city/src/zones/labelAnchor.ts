@@ -56,8 +56,11 @@ export const ZONE_LABEL = {
   } satisfies SizeStyle,
   /** Modes each size may use, best first. Phones never show the subtitle on the map. */
   modes: { desktop: ["full", "compact", "bullet"], phone: ["compact", "bullet"] } as const,
+  /** Canvas edges a slab keeps off: the desktop nav bar (HTML over the canvas top) and the phone
+   *  bottom sheet (FRAMING.phoneSheetPx). The hero copy is FRAMING's keep-out, like the landmark labels. */
+  marginPx: { desktop: { top: 72, bottom: 0 }, phone: { top: 0, bottom: FRAMING.phoneSheetPx } },
   liftPx: ZONE_STYLE.labelLiftPx,
-  subOpacity: 0.9,      // ≥ 4.5:1 on the teal top (see docs/handoffs/e-to-i.md)
+  subOpacity: 0.95,     // 4.8:1 on the teal top (#EDEDED on #2E6E5E is 5.1:1; at 0.9 it would be 4.48)
   phoneBreakpointPx: FRAMING.mobileBreakpointPx,
 } as const
 

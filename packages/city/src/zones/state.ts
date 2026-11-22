@@ -119,6 +119,7 @@ const PRIORITY = ZONES.map((_, i) => i).sort((a, b) => ZONES[a].navOrder - ZONES
 type Box = [number, number, number, number] // x0, y0, x1, y1 (CSS px, y down)
 const hit = (a: Box, b: Box, grow: number) =>
   a[0] - grow < b[2] && a[2] + grow > b[0] && a[1] - grow < b[3] && a[3] + grow > b[1]
+const _pool: Box[] = ZONES.map(() => [0, 0, 0, 0])
 const _placed: Box[] = []
 const _box: Box = [0, 0, 0, 0]
 const _try = emptyBoxes()
@@ -213,10 +214,13 @@ function fits(i: number, mode: SlabMode, place: number, phone: boolean, slot: Zo
   const l = layoutOf(i, mode, phone)
   placeSlab(slot.sx, slot.sy, l.w, l.h, place, phone, ZONE_LABEL.liftPx, _try)
   blockBox(_try, _box)
-  if (_box[0] < 0 || _box[1] < 0 || _box[2] > width || _box[3] > height) return false
+  const m = phone ? ZONE_LABEL.marginPx.phone : ZONE_LABEL.marginPx.desktop
+  if (_box[0] < 0 || _box[1] < m.top || _box[2] > width || _box[3] > height - m.bottom) return false
   if (hit(_box, keepOut, 0)) return false
   for (const b of _placed) if (hit(_box, b, grow)) return false
-  _placed.push([_box[0], _box[1], _box[2], _box[3]])
+  const b = _pool[_placed.length]
+  b[0] = _box[0]; b[1] = _box[1]; b[2] = _box[2]; b[3] = _box[3]
+  _placed.push(b)
   return true
 }
 

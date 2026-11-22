@@ -190,6 +190,12 @@ function devHover(): number {
   return q ? zoneIndex(q as SectionId) : -1
 }
 
+/** Dev builds only: ?zoneDebug draws the tint at 0.6 and the edges solid, for the ?gap=0 footprint check. */
+function devDebug(): boolean {
+  if (process.env.NODE_ENV === "production" || typeof window === "undefined") return false
+  return new URLSearchParams(window.location.search).has("zoneDebug")
+}
+
 // Scratch (no per-frame allocation).
 const _ndc = new THREE.Vector3()
 const _hit = new THREE.Vector3()
@@ -214,6 +220,7 @@ export function Zones({ url, reducedMotion, onOpen, focus = null }: ZonesProps) 
   useEffect(() => { zs.reducedMotion = reducedMotion }, [zs, reducedMotion])
   useEffect(() => { zs.focus = focus ? zoneIndex(focus) : -1 }, [zs, focus])
   useEffect(() => { zs.forced = devHover() }, [zs])
+  const debug = useMemo(() => devDebug(), [])
 
   const tintGeo = useMemo(() => buildTint(polys), [polys])
   const edgeGeo = useMemo(() => (polys ? buildEdges(polys, coast) : null), [polys, coast])
@@ -263,6 +270,10 @@ export function Zones({ url, reducedMotion, onOpen, focus = null }: ZonesProps) 
     depthWrite: false,
   }), [])
   useEffect(() => () => { tintMat.dispose(); edgeMat.dispose() }, [tintMat, edgeMat])
+  useEffect(() => {
+    if (!debug) return
+    tintMat.uniforms.uOpacity.value = tintMat.uniforms.uHoverOpacity.value = 0.6
+  }, [debug, tintMat])
 
   const meshRef = useRef<THREE.Mesh>(null)
   const polysRef = useRef<ZonePolygons | null>(null)
@@ -349,7 +360,7 @@ export function Zones({ url, reducedMotion, onOpen, focus = null }: ZonesProps) 
     }
     const zoom = (state.camera as THREE.OrthographicCamera).zoom
     if (zoom) edgeMat.uniforms.uZoom.value = zoom
-    edgeMat.uniforms.uOpacity.value = ZONE_STYLE.edge.opacity * zs.intro
+    edgeMat.uniforms.uOpacity.value = (debug ? 1 : ZONE_STYLE.edge.opacity) * zs.intro
     // Publish the slab boxes (CSS px, y up, like landmarkLabelBoxes) so other labels can keep off them.
     state.camera.userData.zoneLabelBoxes = slabBoxesYUp(zs, _boxes)
   })
