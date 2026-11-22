@@ -262,7 +262,7 @@ try {
   // Warm-up: compile the route and fetch the data once so t=0.5s means a warm load.
   for (const f of ["/data/city.bin", "/data/subway.json", "/data/boroughs.json"]) { try { await fetch(base + f) } catch {} }
   {
-    const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, ...MOTION })
+    const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, ...(REDUCED_MOTION ? { reducedMotion: "reduce" } : {}) })
     const p = await ctx.newPage()
     await p.goto(appUrl, { waitUntil: "load", timeout: 180000 })
     await p.waitForTimeout(4000)
