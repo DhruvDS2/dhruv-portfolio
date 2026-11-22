@@ -22,6 +22,7 @@ function batchHex(css: string): number {
 }
 const INK = batchHex(GLOBE_COLORS.label)
 const INK2 = batchHex(GLOBE_COLORS.label2)
+const BG = batchHex(GLOBE_COLORS.bg)
 
 export interface LabelState {
   vis: Uint8Array        // hysteresis state per stop
@@ -103,11 +104,14 @@ export function placeLabels(f: LabelFrame, s: LabelState): boolean {
       const named = Math.abs(i - active) <= 1 && name.length > 0
       // Tries: [withName, side]; the last used side first.
       const pref = s.side[i]!
-      const tries: [number, number][] = named
-        ? [[1, pref], [1, 1 - pref], [0, pref], [0, 1 - pref]]
-        : [[0, pref], [0, 1 - pref]]
-      // The active stop's label always shows: if every spot is taken, it takes its preferred one.
+      // The active stop's label always shows with its name: if both sides are taken, it takes
+      // its preferred side anyway. Others may drop the name, then hide.
       const force = i === active
+      const tries: [number, number][] = force
+        ? [[named ? 1 : 0, pref], [named ? 1 : 0, 1 - pref]]
+        : named
+          ? [[1, pref], [1, 1 - pref], [0, pref], [0, 1 - pref]]
+          : [[0, pref], [0, 1 - pref]]
       for (let t = 0; t < tries.length + (force ? 1 : 0); t++) {
         const last = t === tries.length
         const [withName, side] = last ? [named ? 1 : 0, pref] : tries[t]!
@@ -152,12 +156,14 @@ export function placeLabels(f: LabelFrame, s: LabelState): boolean {
     if (numM) {
       toWorld(numM, s.x0[i]!, s.base[i]!)
       numM.color = INK2
-      numM.fillOpacity = s.alpha[i * 2]!
+      numM.outlineColor = BG
+      numM.fillOpacity = numM.outlineOpacity = s.alpha[i * 2]!
     }
     if (nameM) {
       toWorld(nameM, s.x0[i]! + numW + L.gapPx, s.base[i]!)
       nameM.color = i === active ? INK : INK2
-      nameM.fillOpacity = s.alpha[i * 2 + 1]! * (s.withName[i] ? 1 : 0)
+      nameM.outlineColor = BG
+      nameM.fillOpacity = nameM.outlineOpacity = s.alpha[i * 2 + 1]! * (s.withName[i] ? 1 : 0)
     }
   }
   return animating

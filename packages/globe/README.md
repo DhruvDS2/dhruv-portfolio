@@ -20,7 +20,8 @@ const Globe = dynamic(() => import("@dhruv/globe").then((m) => m.Globe), { ssr: 
 />
 ```
 
-- 5 draw calls: rim, land, journey ribbon, stop dots (+ "now" rings), labels (troika BatchedText).
+- 6 draw calls: rim, land, journey ribbon, stop dots (+ "now" rings), labels (troika BatchedText:
+  a 2 px knockout outline pass + the fill pass).
 - `frameloop="demand"`; frames only while the pulse, cursor trail or a label fade runs, and only
   while the canvas is on screen (IntersectionObserver, 160 px margin) and the tab is visible.
 - Reduced motion (prop or media query): no pulse, no cursor lift, instant label fades.
@@ -46,7 +47,7 @@ topojson-client 3.1.0, and the stops from `apps/web/src/content/site.ts`). Read 
 The lattice is `fibonacci-v1` in `src/geo.mjs` (shared by the script and the browser, so the bits
 always index the same points): point i of n is `y = 1 − (2i+1)/n`, `θ = i·π(3−√5)`,
 `x = √(1−y²)·sin θ`, `z = √(1−y²)·cos θ`. Axes: +y north, (0°, 0°) on +z, 90°E on +x.
-Arcs: great circles lifted by `h(t) = 0.12·θ·sin(πt)`, one sample per 1.5° (12–128 segments).
+Arcs: great circles lifted by `h(t) = 0.08·θ·sin(πt)`, one sample per 1.5° (12–128 segments).
 
-Current file: 39,825 desktop / 24,840 mobile land points, 32,240 B raw, 15,845 B gzip.
+Current file: 39,825 desktop / 24,840 mobile land points, 32,240 B raw, 15,849 B gzip.
 Rebuild: `node scripts/data/globe.mjs` (also part of `npm run data` once Lane I adds it).

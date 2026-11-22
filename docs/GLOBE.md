@@ -76,12 +76,15 @@ G3/G4, which get clean props and an imperative handle.
 - **No glow, bloom or halos.** Normal alpha blending only, no additive blending, no blur. The
   pulse is a hard-edged 2 px ring that only grows (and fades out at the end of each loop so the
   loop doesn't pop, like the city's pulse). Points are opaque squares snapped to the pixel grid.
+  Label outlines are a hard 2 px knockout in the background colour (the mock's text stroke, the
+  ribbon's casing), not a blurred halo.
 - **Two typefaces.** Labels are self-hosted JetBrains Mono (troika SDF, 11 px), no CDN font.
 - **Plain HTML first.** The canvas is decorative (aria-hidden unless given a label); the About
   page's numbered list stays the real content (RULES 11).
 - **Reduced motion.** Line fully drawn, no pulse, no cursor lift; nothing animates.
-- **Performance.** 5 draw calls (land, rim, line, stops, labels); DPR capped at 2; renders on
-  demand and pauses off-screen; 25k-point lattice on narrow canvases; 15.8 KB gzip data.
+- **Performance.** 6 draw calls (rim, land, line, stops, label outline, label fill); DPR capped
+  at 2; renders on demand and pauses off-screen; 25k-point lattice on narrow canvases; 15.8 KB
+  gzip data.
 - **Real data only.** Natural Earth 110m via world-atlas 2.0.2 (decision 23) and the city
   coordinates already in content/site.ts. Years and blurbs stay placeholders (not used here).
 
@@ -90,14 +93,14 @@ G3/G4, which get clean props and an imperative handle.
 | Part | Spec |
 |---|---|
 | Land | Fibonacci lattice ("fibonacci-v1") tested against NE 110m land: **39,825** points of 138,000 (desktop), **24,840** of 86,000 (mobile, used when the canvas is < 640 CSS px wide). 99.06% agreement with the independent 1.25° global-land-mask grid. |
-| Land points | `THREE.Points`, one draw call. Square, pixel-snapped (odd sizes on pixel centres, even on corners), size round(css × dpr) with css 2 px facing the camera → 1.5 px at the limb. Color #3A3F47; within 2°–5° of a stop it mixes to #5A616B. Opacity 0.45 → 1 over the first 30° from the limb. Back hemisphere culled in the vertex shader. |
+| Land points | `THREE.Points`, one draw call. Square, pixel-snapped (odd sizes on pixel centres, even on corners), size round(css × dpr). Facing size = 0.55 × the lattice's on-screen pitch, clamped to 1–2 CSS px: **2 px on desktop** (pitch 3.6 px at the default view), **1 px on phones** (25k lattice, pitch 2 px: at 1.5 px the dots merged into moiré in the first capture), back to 2 px when zoomed in; 0.75× that at the limb. Color #3A3F47; within 2°–5° of a stop it mixes to #5A616B. Opacity 0.45 → 1 over the first 30° from the limb. Back hemisphere culled in the vertex shader. |
 | Cursor | Points within 8° of the cursor lift 2% off the surface and mix 45% toward #5A616B. A trail of 8 cursor samples (one every 75 ms) each fades over 600 ms, so points ease back over 600 ms after the cursor leaves. Off under reduced motion. |
 | Rim | A camera-facing quad; 1 device px #2A2F36 line exactly at the silhouette (what a fresnel term gives at n·v = 0). Ocean fill 0 (empty). |
-| Journey | One ribbon mesh for all 9 legs, extruded in screen space (miter joins, limit 2×), core 2 CSS px in the accent with a 1 px #050607 casing each side (the city's subway-ribbon technique). Leg lift: h(t) = 0.12·θ·sin(πt). Fragments behind the globe are discarded (ray–sphere test). `drawProgress` cuts the line at leg + t; legs after `activeStop` draw at 30%. |
+| Journey | One ribbon mesh for all 9 legs, extruded in screen space (miter joins, limit 2×), core 2 CSS px in the accent with a 1 px #050607 casing each side (the city's subway-ribbon technique). Leg lift: h(t) = 0.08·θ·sin(πt) (0.12 sent the longest leg, Bangalore → San Jose, out of the frame; at 0.08 it peaks at 0.18 R). Fragments behind the globe are discarded (ray–sphere test). `drawProgress` cuts the line at leg + t; legs after `activeStop` draw at 30%. |
 | Stops | One instanced quad mesh: radius 5 CSS px dot (6.5 active), 2 px white ring, #050607 centre. Dallas adds a static 2 px #EE352E ring (r 9) and a pulse ring (2 px, r 9 → 20 over 2 s, ease-out, fades out) — off under reduced motion. |
-| Labels | troika BatchedText (one draw call), JetBrains Mono 11 px: two-digit numbers on every visible stop (#7C828C), city names (#EDEDED active, #7C828C neighbours) for the active stop and its neighbours only; greedy collision (active first), right side preferred. Never drei `<Html>`. |
+| Labels | troika BatchedText (two draw calls: a 2 px hard #050607 knockout outline, no blur, then the fill), JetBrains Mono 11 px: two-digit numbers on every visible stop (#7C828C), city names (#EDEDED active, #7C828C neighbours) for the active stop and its neighbours only; greedy collision (active first, always shown with its name), right side preferred. Never drei `<Html>`. |
 | Framing | Orthographic camera, globe radius = `framing.radius` × the container's shorter side (default 0.42), centre shifted by `framing.offsetY` × height (Dub-style crop: e.g. radius 0.62, offsetY 0.28). |
 | Render | `frameloop="demand"`; frames are requested only while something animates (pulse, cursor trail, label fades) and the canvas is on screen (IntersectionObserver) and the tab visible. DPR [1, 2]. |
 
-Data file: `apps/web/public/data/globe.bin`, 32,240 B raw / 15,845 B gzip. Format in
+Data file: `apps/web/public/data/globe.bin`, 32,240 B raw / 15,849 B gzip. Format in
 `scripts/data/globe.mjs` and `packages/globe/README.md`.

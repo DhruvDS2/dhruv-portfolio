@@ -77,6 +77,8 @@ export const LABELS = {
   offsetPx: 6,          // gap between the dot's edge and the label
   gapPx: 6,             // gap between the number and the name
   padPx: 3,             // collision padding
+  outlinePx: 2,         // hard knockout in GLOBE_COLORS.bg (no blur) so text stays legible over the
+                        // line and the land, like the ribbon's casing. Not a halo.
   fadeS: 0.15,
   facingIn: 0.12,       // a label appears once its stop faces the camera this much …
   facingOut: 0.02,      // … and stays until it drops below this (Cloudflare's hysteresis)

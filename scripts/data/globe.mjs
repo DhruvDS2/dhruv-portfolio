@@ -32,7 +32,7 @@
  *   Two lattices, both written: desktop N = LATTICE.desktop, mobile N = LATTICE.mobile. N was
  *   chosen so the land counts land near 40k and 25k (the run prints the exact counts).
  *   Check: the result is compared with landmask.json (global-land-mask, 1.25° cells, a
- *   different and finer source) at its 9,627-cell grid and the agreement is printed.
+ *   different and finer source) at its 9,627-cell grid and the agreement is printed (99.06% on 2026-11-22).
  *
  * STOPS AND ARCS
  *   Stops: site.ts lat/lon, in order. Legs i → i+1 are great circles lifted by

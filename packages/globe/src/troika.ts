@@ -11,11 +11,23 @@ export interface TroikaText extends Mesh {
   fontSize: number
   color: number | string | null
   fillOpacity: number
+  outlineOpacity: number   // independent of fillOpacity in troika: fade both
+  outlineColor: number | string | null
   readonly textRenderInfo: { blockBounds: [number, number, number, number] } | null
   dispose(): void
 }
 
 /** Draws every child Text in ONE draw call (troika ≥ 0.50, WebGL2 float textures). */
 export type TroikaBatchedText = TroikaText
+
+/** Subscribes to troika's "synccomplete" event (not in three's Object3D event map). */
+export function onSyncComplete(text: TroikaText, cb: () => void): () => void {
+  const t = text as unknown as {
+    addEventListener(type: string, fn: () => void): void
+    removeEventListener(type: string, fn: () => void): void
+  }
+  t.addEventListener("synccomplete", cb)
+  return () => t.removeEventListener("synccomplete", cb)
+}
 
 export const BatchedText = (troika as unknown as { BatchedText: new () => TroikaBatchedText }).BatchedText

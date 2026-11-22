@@ -1,7 +1,7 @@
 "use client"
-// <Globe>: the About globe (GLOBE-RUN.md G2). One small canvas, 5 draw calls:
+// <Globe>: the About globe (GLOBE-RUN.md G2). One small canvas, 6 draw calls:
 //   rim (1 quad) · land (1 THREE.Points) · journey (1 ribbon mesh) · stops (1 instanced mesh)
-//   · labels (1 troika BatchedText)
+//   · labels (1 troika BatchedText = outline pass + fill pass)
 //
 // The camera is orthographic and fixed on +z; the globe group turns (view lat/lon) and the
 // camera zoom sets the radius in CSS px. G3 (camera + interaction) drives it through the
@@ -29,7 +29,7 @@ import {
   setViewportUniforms,
 } from "./materials"
 import { orthoZoomFor } from "./sphere"
-import { BatchedText, type TroikaText } from "./troika"
+import { BatchedText, onSyncComplete, type TroikaText } from "./troika"
 import type { GlobeFraming, GlobeHandle, GlobeProps, GlobeStop, GlobeView } from "./types"
 
 const D2R = Math.PI / 180
@@ -151,6 +151,9 @@ function GlobeScene({ store, land, pitchRad, journey, names, nowIndex, accent }:
     return { batch, baseMaterial }
   }, [])
   useEffect(() => () => { batch.dispose(); baseMaterial.dispose() }, [batch, baseMaterial])
+  // The batch repacks its glyphs asynchronously after its members sync; with frameloop="demand"
+  // nothing else would draw the next frame (labels would stay hidden under reduced motion).
+  useEffect(() => onSyncComplete(batch, () => invalidate()), [batch, invalidate])
   const members = useRef<(TroikaText | null)[]>([])
   const labelState = useMemo(() => createLabelState(n), [n])
   const frame = useMemo(() => ({
@@ -353,6 +356,8 @@ function GlobeScene({ store, land, pitchRad, journey, names, nowIndex, accent }:
               ref={(m: unknown) => setMember(members.current, i * 2, m)}
               font={LABELS.fontUrl}
               fontSize={LABELS.fontPx}
+              outlineWidth={LABELS.outlinePx}
+              outlineBlur={0}
               anchorX="left"
               anchorY="bottom-baseline"
             >
@@ -363,6 +368,8 @@ function GlobeScene({ store, land, pitchRad, journey, names, nowIndex, accent }:
               ref={(m: unknown) => setMember(members.current, i * 2 + 1, m)}
               font={LABELS.fontUrl}
               fontSize={LABELS.fontPx}
+              outlineWidth={LABELS.outlinePx}
+              outlineBlur={0}
               anchorX="left"
               anchorY="bottom-baseline"
             >
@@ -377,7 +384,7 @@ function GlobeScene({ store, land, pitchRad, journey, names, nowIndex, accent }:
 
 function setMember(list: (TroikaText | null)[], i: number, m: unknown) {
   const t = (m ?? null) as TroikaText | null
-  if (t && list[i] !== t) t.fillOpacity = 0 // hidden until placed
+  if (t && list[i] !== t) t.fillOpacity = t.outlineOpacity = 0 // hidden until placed
   list[i] = t
 }
 

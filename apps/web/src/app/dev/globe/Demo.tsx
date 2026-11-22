@@ -10,6 +10,10 @@ export type DemoStop = GlobeStop
 // The scene is client-only and lazy (CLAUDE.md gotchas).
 const Globe = dynamic(() => import("@dhruv/globe").then((m) => m.Globe), { ssr: false })
 
+declare global {
+  interface Window { __globe?: GlobeHandle }
+}
+
 type PresetName = keyof typeof VIEW_PRESETS
 const PRESETS = Object.keys(VIEW_PRESETS) as PresetName[]
 const QUALITIES: GlobeQuality[] = ["auto", "high", "mobile", "low"]
@@ -53,7 +57,11 @@ export function GlobeDemo({ stops }: { stops: DemoStop[] }) {
   // Shows (bottom-right) that the imperative handle reached the page through next/dynamic.
   useEffect(() => {
     const id = window.setInterval(() => {
-      if (handle.current) { setHandleReady(true); window.clearInterval(id) }
+      if (handle.current) {
+        window.__globe = handle.current // for scripted checks (click, hover, cursor lift)
+        setHandleReady(true)
+        window.clearInterval(id)
+      }
     }, 200)
     return () => window.clearInterval(id)
   }, [])
