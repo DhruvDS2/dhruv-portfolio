@@ -48,9 +48,10 @@ export interface ModelSpec {
 //     conical pinnacle".
 // (D) storey = 1,050 ft / 86 = 3.72 m; a setback "at the Nth storey" sits at N × storey.
 // (D) tower above the base, east–west: 424 − 2 × 60 ft = 92.6 m.
-// (P) Empire_State_Building_(aerial_view).jpg: the north–south depth above the base (Wikipedia's
-//     "60 ft on all sides" would leave a 20 m slab, which the photo doesn't show), the widths of
-//     the 21st/25th/30th/72nd/81st/85th tiers, and the mast tier / shaft / antenna widths.
+// (P) Empire_State_Building_(aerial_view).jpg (from the south-west at ~45°, so a tier's visible
+//     width ∝ its width + depth): the north–south depth above the base (Wikipedia's "60 ft on all
+//     sides" would leave a 20 m slab, which the photo doesn't show), the widths of the
+//     21st/25th/30th/72nd/81st/85th tiers relative to the shaft, and the mast and antenna widths.
 // (F) the matched footprint is 149 m long (the lot is 129.2 m), so the lot is anchored to the
 //     footprint's east end (the Fifth Avenue frontage) and runs 129.2 m west.
 const ESB_STOREY = (1050 * FT) / 86
@@ -67,22 +68,22 @@ const esb: ModelSpec = {
     const tier = (w: number, d: number, y0: number, y1: number) => m.prism(rect(w, d, x0), y0, y1, PART.body)
     m.footprint.push(rect(lotW, lotD, x0))
     tier(lotW, lotD, 0, 5 * s)                         // base, floors 1–5 (W)
-    tier(lotW - 2 * 60 * FT, 44, 5 * s, 21 * s)        // 6–21 (W width, P depth)
-    tier(80, 44, 21 * s, 25 * s)                       // 22–25 (P)
-    tier(68, 43, 25 * s, 30 * s)                       // 26–30 (P)
+    tier(lotW - 2 * 60 * FT, 40, 5 * s, 21 * s)        // 6–21 (W width, P depth)
+    tier(80, 40, 21 * s, 25 * s)                       // 22–25 (P)
+    tier(68, 40, 25 * s, 30 * s)                       // 26–30 (P)
     tier(58, 40, 30 * s, 72 * s)                       // 31–72, the main shaft (P)
-    tier(47, 33, 72 * s, 81 * s)                       // 73–81 (P)
-    tier(37, 27, 81 * s, 85 * s)                       // 82–85 (P)
-    tier(27, 21, 85 * s, 86 * s)                       // 86th floor, observation deck (P)
+    tier(40, 29, 72 * s, 81 * s)                       // 73–81 (P)
+    tier(25, 19, 81 * s, 85 * s)                       // 82–85 (P)
+    tier(18, 13, 85 * s, 86 * s)                       // 86th floor, observation deck (P)
     // Mast: 158 ft steel shaft above the 86th floor (W): four rectangular tiers (P sizes),
     // then the cylindrical shaft and the conical pinnacle up to the 1,250 ft roof (W).
     const y86 = 86 * s, yShaft = y86 + 158 * FT * 0.72, yRoof = 1250 * FT
-    const tiers = [[19, 15], [16, 12.5], [13, 10], [10.5, 8]] as const
+    const tiers = [[12, 9], [10.5, 8], [9.5, 7.5], [8.5, 7]] as const
     const th = (yShaft - y86) / tiers.length
     tiers.forEach(([w, d], i) => m.prism(rect(w, d, x0), y86 + i * th, y86 + (i + 1) * th, PART.mast))
-    const cyl = ngon(8, 4.2, x0, 0, Math.PI / 8)
+    const cyl = ngon(8, 3.6, x0, 0, Math.PI / 8)
     m.prism(cyl, yShaft, yRoof - 6, PART.mast, { cap: false })
-    m.loft(cyl, yRoof - 6, ngon(8, 1.6, x0, 0, Math.PI / 8), yRoof, PART.mast)
+    m.loft(cyl, yRoof - 6, ngon(8, 1.4, x0, 0, Math.PI / 8), yRoof, PART.mast)
     // Antenna: 204 ft above the roof to the 1,454 ft tip (W); width (P).
     m.loft(rect(1.6, 1.6, x0), yRoof, rect(0.5, 0.5, x0), 1454 * FT, PART.mast)
   },
@@ -96,8 +97,7 @@ const esb: ModelSpec = {
 //     architectural height 1,776 ft.
 // (F) footprint 62.4 × 62.3 m matches the 200 ft (61.0 m) square, so the base uses it.
 // (P) One_World_Trade_Center_Building_(2021).jpg: the top square's size (its corner radius as a
-//     fraction of the base side; a regular octagon then falls at ~55% of the taper, "near its
-//     middle"), the spire's base ring and widths.
+//     fraction of the base side), the spire's base ring and widths.
 const owtc: ModelSpec = {
   name: "One World Trade Center",
   roofM: 1368 * FT,
@@ -108,15 +108,17 @@ const owtc: ModelSpec = {
     const B = rect(fp.w, fp.d)
     m.footprint.push(B)
     m.prism(B, 0, yBase, PART.body, { cap: false })
-    // Top square turned 45°: corners at radius r on the base's axes (r = 0.56 × side, P).
-    const rx = 0.56 * fp.w, rz = 0.56 * fp.d
+    // Top square turned 45°: corners at radius r on the base's axes. The face-on photo shows the
+    // top ~0.65 of the base's width with perspective, so r = 0.36 × side (P); a regular octagon
+    // then falls ~2/3 of the way up the taper.
+    const rx = 0.36 * fp.w, rz = 0.36 * fp.d
     // rect() order is (−,−) (+,−) (+,+) (−,+); T[k] must sit between B[k] and B[k+1].
     const T: P2[] = [[0, -rz], [rx, 0], [0, rz], [-rx, 0]]
     m.antiprism(B, yBase, T, yRoof, PART.body)
     m.prism(inset(T, 0.97), yRoof, yPar, PART.body)            // glass parapet (W height)
     // Spire: from the roof to 1,776 ft (W); base ring and taper widths (P).
-    m.prism(ngon(8, 7, 0, 0, Math.PI / 8), yPar, yPar + 4, PART.mast)
-    m.loft(rect(2.6, 2.6), yPar + 4, rect(0.7, 0.7), yTip, PART.mast)
+    m.prism(ngon(8, 0.2 * fp.w, 0, 0, Math.PI / 8), yPar, yPar + 5, PART.mast)
+    m.loft(rect(3, 3), yPar + 5, rect(0.8, 0.8), yTip, PART.mast)
   },
 }
 
@@ -128,8 +130,11 @@ const owtc: ModelSpec = {
 //     terraced arches", a groin vault of seven concentric members.
 // (D) storey = 899 ft / 76 = 3.61 m (the 77th floor's level is 899 ft).
 // (F) footprint 61.8 × 61.0 m matches the 205 ft × 201 ft frontages.
-// (P) Chrysler_Building_by_David_Shankbone_Retouched.jpg: tier widths above the base, the cross
-//     and crown ring sizes, the crown's split between floors 61–66 and the arches.
+// (D) floor area 1,196,958 sq ft: 16 full-site floors take ~640,000, leaving ~9,100 sq ft per
+//     floor for the other 61 → a shaft about 29 m square.
+// (P) Chrysler_Building_by_David_Shankbone_Retouched.jpg: every other width as a ratio of the
+//     29 m shaft (tiers above the base, the cross, the seven crown rings), and the split of the
+//     60th-floor → roof span between the cross (~30%) and the arches.
 const CHR_STOREY = (899 * FT) / 76
 const chrysler: ModelSpec = {
   name: "Chrysler Building",
@@ -144,29 +149,29 @@ const chrysler: ModelSpec = {
     m.footprint.push(site)
     m.prism(site, 0, 16 * s, PART.body)                     // floors 1–16 (W)
     const tier = (w: number, y0: number, y1: number) => m.prism(rect(w, w), y0, y1, PART.body)
-    tier(52, 16 * s, 18 * s)                                // (P widths)
-    tier(48, 18 * s, 23 * s)
-    tier(44, 23 * s, 28 * s)
-    tier(40, 28 * s, 31 * s)
-    tier(34, 31 * s, 60 * s)                                // the shaft, 31st–60th (W floors)
-    // Maltese-cross transition, floors 61–66 (P): two crossed boxes.
-    const yC = 66 * s
-    m.prism(rect(34, 20), 60 * s, yC, PART.body)
-    m.prism(rect(20, 34), 60 * s, yC, PART.body)
+    tier(50, 16 * s, 18 * s)                                // (P widths)
+    tier(45, 18 * s, 23 * s)
+    tier(40, 23 * s, 28 * s)
+    tier(35, 28 * s, 31 * s)
+    tier(29, 31 * s, 60 * s)                                // the shaft, 31st–60th (W floors, D width)
+    // Maltese-cross transition above the 60th floor (W), to the 65th (P): two crossed boxes.
+    const yC = 65 * s
+    m.prism(rect(24, 17), 60 * s, yC, PART.body)
+    m.prism(rect(17, 24), 60 * s, yC, PART.body)
     // Crown: seven concentric terraced rings (W count) shrinking like a dome (P sizes), each a
     // short wall and a sloped shoulder that steps in to the next ring; lighter tone (PART.crown).
     const yRoof = 925 * FT
-    const rings = [14.5, 13.2, 11.6, 9.8, 7.8, 5.6, 3.4]
+    const rings = [11.9, 11.3, 10.1, 8.7, 7.0, 5.6, 4.0] // half widths (P)
     const rh = (yRoof - yC) / rings.length
     rings.forEach((r, i) => {
       const y0 = yC + i * rh
-      const next = rings[i + 1] ?? 1.4
+      const next = rings[i + 1] ?? 2.4
       const sq = ngon(4, r * Math.SQRT2, 0, 0, Math.PI / 4)
       m.prism(sq, y0, y0 + rh * 0.55, PART.crown, { cap: false })
       m.loft(sq, y0 + rh * 0.55, ngon(4, next * Math.SQRT2, 0, 0, Math.PI / 4), y0 + rh, PART.crown)
     })
     // Needle: roof → 1,046 ft (W).
-    m.pyramid(ngon(4, 1.4 * Math.SQRT2, 0, 0, Math.PI / 4), yRoof, 1046 * FT, PART.mast)
+    m.pyramid(ngon(4, 1.6 * Math.SQRT2, 0, 0, Math.PI / 4), yRoof, 1046 * FT, PART.mast)
   },
 }
 
@@ -176,8 +181,11 @@ const chrysler: ModelSpec = {
 //     tower tapers in "four distinct shapes" with "pavilions" at different heights that taper to
 //     the antenna; a wedge-shaped void at the base on Vanderbilt Avenue.
 // (F) footprint 65.9 × 61.3 m matches the 215 × 200 ft lot.
-// (P) One_Vanderbilt_from_Empire_State_Building.jpg: the four tapering volumes' plan sizes,
-//     their top heights and slopes, and the crown's sloped faces.
+// (P) One_Vanderbilt_from_Empire_State_Building.jpg (taken from the ESB's 86th floor, ~level with
+//     the crown, from the south-west like the scene camera). Scaled by the (W) roof → spire span
+//     (~3.1 px per metre at that height): the shaft narrows to ~0.78 of the lot and ends ~335 m up;
+//     the crown is three glass pavilions ~20 m wide: east to ~355 m, west to ~371 m, and the
+//     middle one to the 1,301 ft roof with a sloped top carrying the spire.
 const vanderbilt: ModelSpec = {
   name: "One Vanderbilt",
   roofM: 1301 * FT,
@@ -186,14 +194,17 @@ const vanderbilt: ModelSpec = {
   build(m, fp) {
     const W = fp.w, D = fp.d
     m.footprint.push(rect(W, D))
-    const yRoof = 1301 * FT, yObs = 1020 * FT
-    // Four nested, tapering volumes, each stepping in and ending in a sloped top (P).
-    m.loft(rect(W, D), 0, rect(W * 0.9, D * 0.9, W * 0.03, D * 0.03), 105, PART.body)
-    m.loft(rect(W * 0.86, D * 0.86, W * 0.04, D * 0.02), 105, rect(W * 0.78, D * 0.8, W * 0.06, D * 0.02), 215, PART.body)
-    m.loft(rect(W * 0.72, D * 0.74, W * 0.05, 0), 215, rect(W * 0.64, D * 0.68, W * 0.05, 0), yObs, PART.body)
-    m.loft(rect(W * 0.56, D * 0.6, W * 0.05, 0), yObs, rect(W * 0.4, D * 0.46, W * 0.05, 0), yRoof, PART.body)
-    // Spire to 1,401 ft (W).
-    m.loft(rect(2.2, 2.2, W * 0.05), yRoof, rect(0.6, 0.6, W * 0.05), 1401 * FT, PART.mast)
+    const yRoof = 1301 * FT, yShaft = 335
+    // Tapering shaft in two lofts with a slight angled setback between them (P).
+    m.loft(rect(W, D), 0, rect(W * 0.9, D * 0.9), 150, PART.body)
+    m.loft(rect(W * 0.87, D * 0.87), 150, rect(W * 0.78, D * 0.78), yShaft, PART.body)
+    // Crown pavilions (P), each with a top sloping down toward the south.
+    m.slant(rect(W * 0.38, D * 0.7, W * 0.19, D * 0.03), yShaft, [356, 356, 350, 350], PART.body)
+    m.slant(rect(W * 0.36, D * 0.66, -W * 0.2, -D * 0.02), yShaft, [372, 372, 364, 364], PART.body)
+    const mid = rect(W * 0.3, D * 0.52, -W * 0.03, -D * 0.04)
+    m.slant(mid, yShaft, [yRoof, yRoof, yRoof - 14, yRoof - 14], PART.body)
+    // Spire to 1,401 ft (W), on the high (north) edge of the middle pavilion.
+    m.loft(rect(2.6, 2.6, -W * 0.03, -D * 0.22), yRoof - 3, rect(0.6, 0.6, -W * 0.03, -D * 0.22), 1401 * FT, PART.mast)
   },
 }
 
@@ -234,8 +245,10 @@ const p432: ModelSpec = {
 //     pinnacle, forming seven rectangular masses of varying sizes.
 // (F) the matched footprint (113.1 × 51.9 m; its stored height, 213 m, is the demolished
 //     Union Carbide building's) gives the plan.
-// (P) 270_Park_Avenue_at_Night.jpg / 270_Park_Ave_in_2024.jpg: the lobby inset, the seven
-//     masses' widths and heights, the vertical fins.
+// (P) 270_Park_Avenue_at_Night.jpg (2026, complete): the lobby is lifted on diagonal braces that
+//     meet at the base (drawn here as a flare from a set-in lobby out to the full plan); four
+//     stacked masses step in on both sides to the top, ~1 : 0.85 : 0.73 : 0.54 of the width,
+//     with tops at ~0.48, 0.73 and 0.89 of the height; vertical fins on every face.
 const jpmc: ModelSpec = {
   name: "270 Park Avenue",
   roofM: 1388 * FT,
@@ -245,24 +258,21 @@ const jpmc: ModelSpec = {
     const W = fp.w, D = fp.d
     m.footprint.push(rect(W, D))
     const yLobby = 80 * FT, yTop = 1388 * FT
-    // Flared base: the lobby is set in, the fan columns spread out to the full plan (P inset).
-    m.prism(rect(W * 0.8, D * 0.78), 0, yLobby * 0.35, PART.body, { cap: false })
-    m.loft(rect(W * 0.8, D * 0.78), yLobby * 0.35, rect(W, D), yLobby, PART.body, { cap: false })
-    // Seven masses (P): a tall centre flanked by three steps on each side (west and east).
-    const steps: Array<[number, number, number]> = [
-      // [x0 (fraction of W from the centre, west −), x1, top metres]
-      [-0.5, 0.5, 150],
-      [-0.42, 0.44, 235],
-      [-0.33, 0.36, 300],
-      [-0.22, 0.24, yTop - 25],
+    // Flared base (P inset): the set-in lobby, then the braces spreading out to the full plan.
+    m.prism(rect(W * 0.78, D * 0.74), 0, yLobby * 0.3, PART.body, { cap: false })
+    m.loft(rect(W * 0.78, D * 0.74), yLobby * 0.3, rect(W, D), yLobby, PART.body, { cap: false })
+    // Stacked masses [west edge, east edge (fractions of W from the centre), top in metres] (P).
+    const masses: Array<[number, number, number]> = [
+      [-0.5, 0.5, 0.48 * yTop],
+      [-0.47, 0.38, 0.73 * yTop],
+      [-0.42, 0.31, 0.89 * yTop],
+      [-0.35, 0.19, yTop],
     ]
     let y = yLobby
-    for (const [a, b, top] of steps) {
-      const w = (b - a) * W, cx = ((a + b) / 2) * W
-      m.prism(rect(w, D, cx), y, top, PART.fins)
+    for (const [a, b, top] of masses) {
+      m.prism(rect((b - a) * W, D, ((a + b) / 2) * W), y, top, PART.fins)
       y = top
     }
-    m.loft(rect(0.2 * W, D * 0.6, 0.01 * W), yTop - 25, rect(0.06 * W, D * 0.2, 0.01 * W), yTop, PART.fins)
   },
 }
 
