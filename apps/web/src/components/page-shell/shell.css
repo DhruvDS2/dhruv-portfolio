@@ -1,0 +1,10 @@
+/* Page shell (Lane S3), imported by app/(sections)/layout.tsx.
+   In the `components` cascade layer (declared by Tailwind in globals.css) so any Tailwind
+   utility on a row, e.g. `md:col-span-8 md:col-start-3`, overrides the default below. */
+@layer components {
+  /* 12-column content grid: every direct child is a full-width row unless it says otherwise. */
+  .ps-grid > * {
+    grid-column: 1 / -1;
+    min-width: 0;
+  }
+}
