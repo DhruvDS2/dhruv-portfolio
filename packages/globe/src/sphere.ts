@@ -1,22 +1,15 @@
 // Sphere conventions for @dhruv/globe (three.js, y-up). Every lat/lon → 3D conversion in the
-// package goes through here, so land dots, arcs and cities (G3) can't disagree.
+// package goes through geo.mjs (shared with the data script), so land, arcs and stops agree.
 //
 //   north pole       = +y
 //   (lat 0, lon 0)   = +z  (faces the camera when the globe isn't rotated)
 //   (lat 0, lon 90E) = +x  (to the right of the camera: east is right, not mirrored)
 import { FRAME } from "./constants"
+import { writeLatLon } from "./geo.mjs"
+
+export { writeLatLon }
 
 const D2R = Math.PI / 180
-
-/** Writes the unit vector for (lat, lon) in degrees into out[offset..offset+2]. */
-export function writeLatLon(lat: number, lon: number, out: Float32Array | number[], offset = 0): void {
-  const p = lat * D2R
-  const l = lon * D2R
-  const c = Math.cos(p)
-  out[offset] = c * Math.sin(l)
-  out[offset + 1] = Math.sin(p)
-  out[offset + 2] = c * Math.cos(l)
-}
 
 /** The unit vector for (lat, lon) in degrees. */
 export function latLonToUnit(lat: number, lon: number): [number, number, number] {
