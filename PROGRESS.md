@@ -29,6 +29,7 @@ Newest first. One line per meaningful change; link PRs once the repo is on GitHu
 - **F1 hero composition** (`lane/f-f1`): signage nav band (A P E T I S bullets → URL hash, `aria-current`, back/forward), HeroCopy from `content/site.ts` (preview.html type; left 80 / top ~30%; mobile in the top 45%), left fade (top fade on mobile), dark-only page with two typefaces, `RouteBullet`/`SignageBand`/`NoticeBadge` in `@dhruv/ui`; constants imported by path to keep three.js out of the eager JS (182 KB gz); 88/106 draw calls (unchanged), 60 fps; refs Monolith Studio, Michael Aust, Segerman, Ecopia AI; handoffs in `docs/handoffs/f-to-i.md`.
 
 ## Lane G
+- **G1 + G2 (`lane/g-g1-g2`):** `@dhruv/globe` package (TS source, standalone tsconfig) and `<Globe landmask>`. 9,627 land cells from global-land-mask 1.0.0 (1.25°, 288×109, 78°N→58.25°S, identical to the Metro3D mock's grid) drawn as one `THREE.Points`, with size and alpha by facing in the shader. landmask.json is 9.2 KB (1.8 KB gzip). Checked with a throwaway three.js page running the same modules: 1 draw call for the land (2 with the ocean disc), 61 fps on an M2; screens in `docs/screens/g2/`. Not mounted yet: see `docs/handoffs/g-to-i.md` and `g-to-f.md`.
 
 ## 2026-11-21: City rebuild — Gate 0 done (steps 0–4), workflow + orchestrator set up
 
