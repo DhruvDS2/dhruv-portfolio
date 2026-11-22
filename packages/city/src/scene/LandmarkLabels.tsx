@@ -93,6 +93,7 @@ export function LandmarkLabels({
     tier: new Float32Array(0),   // tier fade 0..1
     label: new Float32Array(0),  // collision fade 0..1
     shown: new Uint8Array(0),    // placed last frame (hysteresis)
+    side: new Uint8Array(0),     // 0 = up-right of the marker (preferred), 1 = up-left
     start: -1,                   // clock time of the first frame (intro)
     boxes: [] as Box[],
     marks: [] as (Box | null)[],
@@ -100,7 +101,7 @@ export function LandmarkLabels({
   })
   useEffect(() => {
     const s = st.current
-    s.tier = new Float32Array(n); s.label = new Float32Array(n); s.shown = new Uint8Array(n)
+    s.tier = new Float32Array(n); s.label = new Float32Array(n); s.shown = new Uint8Array(n); s.side = new Uint8Array(n)
     s.boxes = []; s.marks = new Array(n).fill(null); s.px = new Float32Array(n * 2)
   }, [n])
 
@@ -149,33 +150,41 @@ export function LandmarkLabels({
       markers.material.uniforms.uRingAlpha.value = 0
     }
 
-    // 2. Place labels in priority order; fade the ones that collide.
+    // 2. Place labels in priority order: up-right of the marker, else up-left; a label that
+    //    fits neither (it would overlap a placed label or another visible marker) fades out
+    //    where it is. Each keeps its last side first, and a hidden label needs extra room to
+    //    come back, so nothing flickers.
     s.boxes.length = 0
     for (let i = 0; i < n; i++) {
       const m = members.current[i]
       if (!m) continue
       const sp = specs[i]
       const sx = px[i * 2], sy = px[i * 2 + 1]
-      // Baseline-left, snapped to whole CSS px so the glyphs sit on the pixel grid.
-      const x0 = Math.round(sx + L.offsetPx[0])
-      const base = Math.round(sy + L.offsetPx[1])
       const bb = m.textRenderInfo?.blockBounds
       const w = bb ? bb[2] - bb[0] : sp.text.length * L.advanceEm * L.fontPx
-      const box: Box = [x0 - L.padPx, base - L.descentEm * L.fontPx - L.padPx, x0 + w + L.padPx, base + L.capEm * L.fontPx + L.padPx]
-      const onScreen = box[2] > 0 && box[0] < width && box[3] > 0 && box[1] < height
-      let want = s.tier[i] > 0.5 && onScreen ? 1 : 0
-      if (want) {
-        const grow = s.shown[i] ? 0 : L.showPadPx - L.padPx
-        for (const b of s.boxes) if (hit(box, b, grow)) { want = 0; break }
-        if (want) for (let j = 0; j < n; j++) {
-          const mk = s.marks[j]
-          if (j !== i && mk && hit(box, mk, grow)) { want = 0; break }
+      // Baseline-left, snapped to whole CSS px so the glyphs sit on the pixel grid.
+      const left = (side: number) => Math.round(side ? sx - L.offsetPx[0] - w : sx + L.offsetPx[0])
+      const base = Math.round(sy + L.offsetPx[1])
+      let want = 0
+      if (s.tier[i] > 0.5) {
+        for (const side of [s.side[i], 1 - s.side[i]]) {
+          const x0 = left(side)
+          const box: Box = [x0 - L.padPx, base - L.descentEm * L.fontPx - L.padPx, x0 + w + L.padPx, base + L.capEm * L.fontPx + L.padPx]
+          if (!(box[2] > 0 && box[0] < width && box[3] > 0 && box[1] < height)) continue
+          const grow = s.shown[i] && side === s.side[i] ? 0 : L.showPadPx - L.padPx
+          let clear = true
+          for (const b of s.boxes) if (hit(box, b, grow)) { clear = false; break }
+          if (clear) for (let j = 0; j < n; j++) {
+            const mk = s.marks[j]
+            if (j !== i && mk && hit(box, mk, grow)) { clear = false; break }
+          }
+          if (clear) { want = 1; s.side[i] = side; s.boxes.push(box); break }
         }
       }
-      if (want) s.boxes.push(box)
       s.shown[i] = want
       s.label[i] += (want - s.label[i]) * step
       if (Math.abs(want - s.label[i]) < 0.01) s.label[i] = want
+      const x0 = left(s.side[i])
 
       // Billboard: upright, facing the camera, 1 local unit = 1 CSS px.
       // Offset from the anchor (whose screen point is the marker centre minus the lift).
