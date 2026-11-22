@@ -268,6 +268,7 @@ Lanes can run in parallel unless a "depends on" says otherwise.
 **Owns:** `scene/SubwayLines.tsx`, `scene/Entrances.tsx`, `scene/Trains.tsx`, `scripts/data/build-subway.mjs`, `scripts/data/build-corridors.mjs`.
 
 **C1. Ribbons, one mesh** — ✅ (`225cc1b`); ✅ Phase 1 polish (lane/c-c1c2-c4): screen-space extrusion in the vertex shader (constant px in every direction), miter joins + round caps at real termini only, rounded bends (≤100 m quadratic corners), 3.5px core × √(zoom/default zoom) (× √(width/1440), floor 0.6, on narrow canvases), still 1 draw call. Crisp at 6×: `docs/screens/c-phase1/variants.png`
+- **v1 part 1 (subway balance):** core 2.625px (was 3.5; −25%, so 1.6px on a 390px phone), gap stays 1px; colours × 0.85 in sRGB (gap colour untouched); opaque fade toward `COLORS.bg` under the L1 plane fill: 100% inside d = 0.8, 35% beyond d = 2.4 (smoothstep), d = distance in units of the projected `CORE_BOUNDS_LATLON` half extents from its centre. Shaders that draw on the lines reuse `scene/subwayStyle.ts` (`SUBWAY_FADE_GLSL`: `subwayFade(xz)`, `subwayFadeMix(srgb, fade)`; JS `subwayFade(x, z)`). Shots: `docs/screens/v1-p1/`.
 - Build a single BufferGeometry of quads for all routes. The width is computed in the vertex shader from the screen-space width (3.5px at the default zoom, scaled with √zoom so lines don't get fat), with rounded joins (miter limit, then round caps).
 - Vertex colors come from `routes.txt`. One draw call.
 - Acceptance: lines are clearly visible in MTA colors at the core view and crisp at 6× zoom.

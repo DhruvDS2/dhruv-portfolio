@@ -4,6 +4,7 @@ import * as THREE from "three"
 import type { SubwayRoute } from "../types"
 import { COLORS } from "../constants"
 import { project } from "../projection"
+import { SUBWAY_BRIGHTNESS, SUBWAY_FADE_GLSL, srgbOf } from "./subwayStyle"
 
 // All routes become ONE ribbon mesh (one draw call), bundled like
 // docs/reference/dark-subway-map.png: routes that share a corridor run side by
@@ -24,6 +25,9 @@ import { project } from "../projection"
 //   6. Ribbons are extruded in SCREEN space in the vertex shader (constant pixel
 //      width in every direction, miter joins + round end caps), with lane offsets
 //      in pixels; the fragment shader paints the outer 1px as the dark gap.
+//   7. Tone (subwayStyle.ts): route colours × SUBWAY_BRIGHTNESS, faded with
+//      distance from the core toward the L1 background (opaque, so bundles never
+//      darken where lanes overlap). The dark gap colour is never dimmed or faded.
 //
 // Widths are pixels at the DEFAULT zoom and grow with √(zoom / default zoom).
 
@@ -471,10 +475,10 @@ export function buildRibbons(routes: SubwayRoute[]): RibbonBuffers {
 }
 // ── end bundling ─────────────────────────────────────────────────────────────
 
-const CORE_PX = 3.5          // ribbon colour width at the default zoom (desktop)
+const CORE_PX = 2.625        // ribbon colour width at the default zoom (desktop; v1 part 1: 3.5 → −25%)
 const GAP_PX = 1             // dark gap between bundled lanes (and casing on a lone line)
 // Narrow canvases frame the city much smaller, so the colour core thins with
-// √(width / 1440), floored at 0.6 (390px phone → 2.1px core). The gap stays 1px.
+// √(width / 1440), floored at 0.6 (390px phone → 1.6px core). The gap stays 1px.
 const REF_WIDTH_PX = 1440
 const MIN_VIEWPORT_FACTOR = 0.6
 const MAX_ROUTES = 32
@@ -490,9 +494,11 @@ const vertexShader = /* glsl */ `
   uniform float uCore;       // px (already × viewport factor)
   uniform float uGap;        // px
   uniform float uLift;       // dev x-ray: extra NDC depth lift (0 in normal use)
-  uniform vec3 uColors[${MAX_ROUTES}];
+  uniform vec3 uColors[${MAX_ROUTES}];   // sRGB, already × SUBWAY_BRIGHTNESS
   varying vec3 vColor;
   varying float vDist;
+  varying float vFade;
+  ${SUBWAY_FADE_GLSL}
 
   vec2 toPx(vec4 c) { return c.xy / c.w * 0.5 * uViewport; }
 
@@ -527,19 +533,23 @@ const vertexShader = /* glsl */ `
 
     vColor = uColors[int(aRoute + 0.5)];
     vDist = aEdge.x + length(aEdge.yz);
+    vFade = subwayFade((modelMatrix * vec4(position, 1.0)).xz);
   }
 `
+// sRGB in, sRGB out (no <colorspace_fragment>): the fade imitates the framebuffer's
+// sRGB alpha blend, so it has to be computed in the same space.
 const fragmentShader = /* glsl */ `
-  uniform vec3 uGapColor;
+  uniform vec3 uGapColor;    // sRGB
   uniform float uCoreFrac;   // core half-width / total half-width
   varying vec3 vColor;
   varying float vDist;
+  varying float vFade;
+  ${SUBWAY_FADE_GLSL}
   void main() {
     float d = abs(vDist);
     float aa = fwidth(d);
     float t = smoothstep(uCoreFrac - aa * 0.5, uCoreFrac + aa * 0.5, d);
-    gl_FragColor = vec4(mix(vColor, uGapColor, t), 1.0);
-    #include <colorspace_fragment>
+    gl_FragColor = vec4(mix(subwayFadeMix(vColor, vFade), uGapColor, t), 1.0);
   }
 `
 
@@ -622,7 +632,8 @@ export function SubwayLines({ routes }: { routes: SubwayRoute[] }) {
     return g
   }, [ribbons])
   const material = useMemo(() => {
-    const colors = Array.from({ length: MAX_ROUTES }, (_, i) => new THREE.Color(ribbons.colors[i] ?? "#808183"))
+    const colors = Array.from({ length: MAX_ROUTES }, (_, i) =>
+      new THREE.Vector3(...srgbOf(ribbons.colors[i] ?? "#808183", SUBWAY_BRIGHTNESS)))
     return new THREE.ShaderMaterial({
       vertexShader,
       fragmentShader,
@@ -635,7 +646,7 @@ export function SubwayLines({ routes }: { routes: SubwayRoute[] }) {
         uLift: { value: devXray() ? 0.5 : 0 },
         uCoreFrac: { value: (CORE_PX / 2) / (CORE_PX / 2 + GAP_PX) },
         uColors: { value: colors },
-        uGapColor: { value: new THREE.Color(COLORS.lineGap) },
+        uGapColor: { value: new THREE.Vector3(...srgbOf(COLORS.lineGap)) },
       },
     })
   }, [ribbons])
