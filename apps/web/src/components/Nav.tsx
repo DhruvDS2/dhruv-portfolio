@@ -17,7 +17,10 @@ function subscribe(onChange: () => void) {
     window.removeEventListener("popstate", onChange)
   }
 }
-const readHash = () => decodeURIComponent(window.location.hash.slice(1))
+const readHash = () => {
+  const raw = window.location.hash.slice(1)
+  try { return decodeURIComponent(raw) } catch { return raw } // malformed %-escapes must not crash the nav
+}
 const serverHash = () => ""
 
 export function Nav() {
