@@ -12,7 +12,7 @@ Travel is no longer its own section: the globe of the 10 cities, plus New York a
 
 | # | ❓ | Unblocks | Fill in |
 |---|---|---|---|
-| 1 | Project dates (`YYYY-MM`) for 7 of 8 projects (ArgusLabs = 2026-11 is known) | project line order on the map, /projects, every /projects/[slug] next/prev stop | `projects.ts` `date` |
+| 1 | Project dates (`YYYY-MM`) for 7 of 8 projects (ArgusLabs = 2026-11 is known) | project line order on the map, /projects, the "Date" line on every /projects/[slug] (shows [PLACEHOLDER] until set) | `projects.ts` `date` |
 | 2 | Links: GitHub for 7 projects (Faxtract has one), a link for each of the 4 roles | /projects, /projects/[slug], /experience | `projects.ts` `links`, `site.ts` experience `link` |
 | 3 | Photos: a photo of me, city chapter photos, interests tiles, cooking grid | /about, /interests, /life | `personal.ts` (`aboutExtras.photo`, `hiking.photo`, `life.cooking.photos`), `site.ts` places `photo` |
 | 4 | Site domain | /say-hi "Ask your AI" prompt, SEO metadata | `pages.ts` `sayHiPage.askAi.siteUrl` (pages pass `window.location.origin` until then) |
@@ -75,11 +75,13 @@ Still needed:
 - ❓ Which 3–4 are featured (2 flagged now)
 - ❓ Demo video or GIF per featured project (muted, looping, < 4 MB)
 - ❓ GitHub links (all but Faxtract)
-- ❓ Smaller projects for the "and the rest" grid
+- ❓ Smaller projects for the "and the rest" grid (its subway-line filter works without JS)
 - ❓ Optional `ml-research` projects (the filter chip shows only categories that have projects)
 
 ### /projects/[slug]: 5 ❓
-Problem → approach → results (metric cards) → stack → links → next stop. Each case-study section in `projects.ts` carries a `part` tag.
+Sign (the project's name) → line tag, one-liner, date, status → demo video → problem → approach → results (metric cards) → stack → links → previous / next stop (projects.ts order; past either end: "End of the line" → /projects). Each case-study section in `projects.ts` carries a `part` tag.
+- ❓ Date (`YYYY-MM`) per project, see #1 (renders "Nov 2026" once set)
+- ❓ Demo video per project (renders a "Demo video [PLACEHOLDER]" frame until `media` is set)
 - ❓ PhoneGym: first real metric, stack, status write-up, approach
 - ❓ PulseForge: problem paragraph (tagline only today)
 - ❓ ArgusLabs: stack and write-up (problem, my UI work, results)
@@ -95,6 +97,7 @@ Problem → approach → results (metric cards) → stack → links → next sto
 | Resolution Industry Trust · Product & API Docs Intern | May–Aug 2026 | 15 endpoints documented |
 | UT Dallas · CUR decomposition · Undergraduate Researcher | Sep 2025–May 2026 | ~25% |
 
+- ✅ Each stop is tagged Industry or Research (`kind`), and the current role "Now"
 - ❓ A headline metric for the Iyer Lab research
 - ❓ A link for each role
 - **Also**
@@ -111,7 +114,7 @@ Problem → approach → results (metric cards) → stack → links → next sto
   - ❓ Shows: 2 favorites, one-line takeaway each
 - **My NYC line**: favorite spots as one line of stops; each deep-links to the 3D map
   - ❓ One-line intro
-  - ❓ The spots (8 slots: best slice ×2, best view ×2, neighborhoods ×2, 2am ×2; change the kinds freely), each with a note and a map position (lat/lon)
+  - ❓ The spots (8 slots: best slice ×2, best view ×2, neighborhoods ×2, 2am ×2; change the kinds freely), each with a note and a map position (lat/lon). A stop with a name and `coords` links to `/?cam=<lon>,<lat>,3` (the 3D map, centred there); without coords it renders unlinked.
 
 ### /life (77 St, "Cooking, and everything else"): 3 ❓
 - ❓ Cooking: one-line intro
@@ -120,7 +123,7 @@ Problem → approach → results (metric cards) → stack → links → next sto
 
 ### /say-hi (South Ferry, "End of the line"): 2 ❓
 - ❓ One line on what I'm looking for right now
-- ✅ Link rows with a copy-email button: tosharmadhruv@gmail.com · github.com/DhruvDS2 · linkedin.com/in/dhruv-sharma182 · x.com/DhruvSharma182 · devpost.com/dhruvds
+- ✅ Link rows with a copy-email button (no JS: the button stays hidden and the address shows as select-to-copy text): tosharmadhruv@gmail.com · github.com/DhruvDS2 · linkedin.com/in/dhruv-sharma182 · x.com/DhruvSharma182 · devpost.com/dhruvds
 - ✅ "Ask your AI about me": ChatGPT, Claude and Grok, each opened with a neutral summarize-this-site prompt (`askAiHref()` in `pages.ts`)
 - ❓ The site's domain (until then the page passes its own origin)
 

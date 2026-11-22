@@ -8,8 +8,9 @@ import type { ProjectCategory } from "@/content/types"
  * filter must work without JS).
  *
  * How it filters: a native radio group. Each line is a <label> around a visually hidden
- * <input type="radio" id="line-<category>">, "All lines" is checked by default, and every card
- * in RestGrid hides itself with `group-has-[#line-<other>:checked]/f:hidden` (CSS :has()). So it
+ * <input type="radio"> whose id is lineInputId(category), "All lines" is checked by default, and
+ * every card in RestGrid hides itself while another line's radio is checked (a Tailwind
+ * group-has variant on the `group/f` wrapper, i.e. CSS :has()). So it
  * works the same with JS off, before hydration and after it. Keyboard: Tab into the group,
  * arrow keys move between lines (native radio behavior); the focus ring sits on the label.
  * Replaces the earlier client island, whose buttons stayed disabled without JS (p2).

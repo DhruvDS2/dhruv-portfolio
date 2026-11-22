@@ -4,7 +4,7 @@ import { CategoryFilter, type FilterLine } from "./CategoryFilter"
 import type { CategoryMeta, RestProject } from "@/content/types"
 import { ChipList, LineTag } from "./parts"
 
-// Each card hides itself while another line's radio (CategoryFilter, id `line-<category>`) is
+// Each card hides itself while another line's radio (CategoryFilter, ids from lineInputId) is
 // checked: CSS :has() on the `group/f` wrapper, no JS. Literal class strings so Tailwind sees them.
 const HIDE_UNLESS: Record<ProjectCategory, string> = {
   agents: "group-has-[#line-ml-research:checked]/f:hidden group-has-[#line-infra:checked]/f:hidden group-has-[#line-product:checked]/f:hidden group-has-[#line-graphics:checked]/f:hidden group-has-[#line-hackathon:checked]/f:hidden",
