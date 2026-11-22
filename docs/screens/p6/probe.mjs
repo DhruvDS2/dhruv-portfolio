@@ -140,7 +140,9 @@ async function pixelDiff(browser, a, b) {
   return r
 }
 
-async function launchGpu() { return chromium.launch({ channel: "chromium", args: GPU_ARGS }) }
+// P6_SOFTWARE_GL=1: no GPU flags (new headless falls back to SwiftShader, as Lighthouse's
+// headless Chrome does), to compare against the real-GPU numbers.
+async function launchGpu() { return chromium.launch({ channel: "chromium", args: process.env.P6_SOFTWARE_GL ? [] : GPU_ARGS }) }
 
 const results = {}
 const browser = await launchGpu()
@@ -425,6 +427,71 @@ for (const suite of SUITES) {
       const b = await shot(page, `closeup-${name}-rm-t6.5s.png`)
       out.captures[`${name} desktop rm`] = { q, pngs: [a, b], diff: await pixelDiff(browser, a, b), ...finish(rec) }
       log("closeup rm", name, JSON.stringify(out.captures[`${name} desktop rm`].diff))
+      await ctx.close()
+    }
+  }
+
+  if (suite === "longtasks") {
+    // PERF-RUN item 5: every long task (> 50 ms) under a 4× CPU throttle (CDP, the same factor as
+    // Lighthouse's mobile preset), "/" at 1440×900 and 390×844, 12 s from navigation, real GPU.
+    // Each task is attributed with a CPU profile (100 µs samples): the samples inside the task's
+    // window, grouped by the outermost function of ours (_next chunk + line:col) and by the
+    // innermost one. TBT = Σ max(0, duration − 50) after FCP, as Lighthouse defines it.
+    out.viewports = {}
+    for (const vp of ["desktop", "mobile"]) {
+      const { ctx, page, rec } = await newPage(browser, vp)
+      const cdp = await ctx.newCDPSession(page)
+      await cdp.send("Emulation.setCPUThrottlingRate", { rate: 4 })
+      await cdp.send("Profiler.enable")
+      await cdp.send("Profiler.setSamplingInterval", { interval: 100 })
+      await cdp.send("Profiler.start")
+      // Align the profile clock with performance.now(): stamp a marker function call.
+      await page.goto(BASE + "/", { waitUntil: "commit", timeout: 60000 })
+      await page.waitForTimeout(12000)
+      const pageInfo = await page.evaluate(() => {
+        // __p6mark runs for ~2 ms so it shows up in the profile at a known performance.now().
+        window.__p6mark = () => { const t = performance.now(); while (performance.now() - t < 3) {} return t }
+        return { mark: window.__p6mark(), fcp: performance.getEntriesByName("first-contentful-paint")[0]?.startTime ?? 0, longtasks: window.__p6.longtasks }
+      })
+      const { profile } = await cdp.send("Profiler.stop")
+      await cdp.send("Emulation.setCPUThrottlingRate", { rate: 1 })
+      const byId = new Map(profile.nodes.map(n => [n.id, n]))
+      const parent = new Map(); for (const n of profile.nodes) for (const c of n.children || []) parent.set(c, n.id)
+      let ts = profile.startTime
+      const samples = profile.samples.map((id, i) => { ts += profile.timeDeltas[i]; return [ts, id] })
+      // performance.now() of a profile timestamp: the marker's samples sit at pageInfo.mark.
+      const markSample = samples.find(([, id]) => byId.get(id).callFrame.functionName === "__p6mark")
+      const offset = markSample ? pageInfo.mark - markSample[0] / 1000 : null
+      const ours = cf => /\/_next\//.test(cf.url)
+      const label = cf => `${cf.functionName || "(anon)"} ${cf.url.replace(/^.*\/chunks\//, "")}:${cf.lineNumber}:${cf.columnNumber}`
+      const tasks = pageInfo.longtasks.map(([start, dur]) => {
+        const inWin = offset === null ? [] : samples.filter(([t]) => t / 1000 + offset >= start && t / 1000 + offset <= start + dur)
+        const outer = new Map(), inner = new Map(), cats = new Map()
+        for (const [, id] of inWin) {
+          let n = byId.get(id), top = null, leaf = null
+          const leafName = n.callFrame.functionName
+          for (let q = id; q !== undefined; q = parent.get(q)) {
+            const m = byId.get(q)
+            if (ours(m.callFrame)) { if (!leaf) leaf = m; top = m }
+          }
+          const ko = top ? label(top.callFrame) : leafName || "(native)"
+          const ki = leaf ? label(leaf.callFrame) : leafName || "(native)"
+          outer.set(ko, (outer.get(ko) || 0) + 0.1)
+          inner.set(ki, (inner.get(ki) || 0) + 0.1)
+          const cat = ["(idle)", "(program)", "(garbage collector)"].includes(leafName) ? leafName : n.callFrame.url ? "js" : `native:${leafName}`
+          cats.set(cat, (cats.get(cat) || 0) + 0.1)
+        }
+        const top = (m, k = 6) => [...m].sort((a, b) => b[1] - a[1]).slice(0, k).map(([name, ms]) => [name, Math.round(ms)])
+        return { start, duration: dur, blocking: Math.max(0, dur - 50), samplesMs: Math.round(inWin.length / 10), outer: top(outer), inner: top(inner, 8), kinds: top(cats, 4) }
+      })
+      const afterFcp = tasks.filter(t => t.start >= pageInfo.fcp)
+      out.viewports[vp] = {
+        throttle: 4, fcp: Math.round(pageInfo.fcp), profileAligned: offset !== null,
+        longTaskCount: tasks.length, tbt: afterFcp.reduce((s, t) => s + t.blocking, 0),
+        tbtFirst3s: afterFcp.filter(t => t.start < 3000).reduce((s, t) => s + t.blocking, 0),
+        tasks, ...finish(rec),
+      }
+      log("longtasks", vp, "count", tasks.length, "TBT", out.viewports[vp].tbt, "aligned", offset !== null)
       await ctx.close()
     }
   }
