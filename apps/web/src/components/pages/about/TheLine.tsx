@@ -1,4 +1,5 @@
 import { AboutGlobe } from "@/components/globe"
+import { GlobeCard } from "@/components/globe/GlobeCard"
 import { pageLabels } from "@/content/pages"
 import type { AboutPage, Chapter } from "@/content/types"
 import { INK2, LABEL, PhotoFrame, Txt } from "../shared/ui"
@@ -9,7 +10,9 @@ import { INK2, LABEL, PhotoFrame, Txt } from "../shared/ui"
 // line uses the same accent, GLOBE-RUN). Station dots: white with a dark outline (dark-subway-map
 // reference). "Now" adds a flat 2px red ring, the same "you are here" mark as the map and globe
 // (no pulse, no glow). Each chapter is `#chapter-<city-slug>` so the globe (and plain links)
-// can scroll to it; `:target` highlights the chapter with no JS.
+// can scroll to it; `:target` highlights the chapter with no JS. Chapter sync (G4): the globe
+// island watches these chapters (IntersectionObserver in components/globe) — the one crossing the
+// reading line becomes the active stop — and marks the active one `data-active` (same tint).
 
 // Dot centre sits 16px down each stop (rail top-[16px] / h-[16px], dot top-[8px] + 16px size).
 const pad2 = (n: number) => String(n).padStart(2, "0")
@@ -21,7 +24,7 @@ function ChapterStop({ c, first, last }: { c: Chapter; first: boolean; last: boo
       id={`chapter-${c.id}`}
       data-chapter={c.id}
       aria-current={c.current ? "location" : undefined}
-      className="relative grid scroll-mt-28 grid-cols-[24px_20px_minmax(0,1fr)] gap-x-3 transition-colors duration-300 target:bg-[rgba(255,255,255,0.04)] motion-reduce:transition-none md:grid-cols-[32px_24px_minmax(0,1fr)_128px] md:gap-x-5"
+      className="relative grid scroll-mt-28 grid-cols-[24px_20px_minmax(0,1fr)] gap-x-3 transition-colors duration-300 target:bg-[rgba(255,255,255,0.04)] data-[active]:bg-[rgba(255,255,255,0.04)] motion-reduce:transition-none md:grid-cols-[32px_24px_minmax(0,1fr)_128px] md:gap-x-5"
     >
       <span aria-hidden="true" className={`${LABEL} pt-[9px] text-right`}>{pad2(c.index)}</span>
 
@@ -69,7 +72,15 @@ export function TheLine({ line, headingId }: { line: AboutPage["line"]; headingI
   return (
     <>
       <div data-globe-mount className="mb-10 md:mb-12">
-        <AboutGlobe stops={line.stops} activeId={nowId} />
+        <AboutGlobe
+          stops={line.stops}
+          activeId={nowId}
+          labels={{ ...pageLabels.about.globe, now: pageLabels.about.now }}
+          cards={line.stops.map((s) => {
+            const c = line.chapters.find((ch) => ch.id === s.id)
+            return c ? <GlobeCard key={c.id} c={c} total={line.stops.length} /> : null
+          })}
+        />
       </div>
       <ol aria-labelledby={headingId} className="m-0 list-none p-0">
         {line.chapters.map((c, i) => (

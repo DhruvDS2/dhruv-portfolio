@@ -1,0 +1,84 @@
+{
+  "task": "p6",
+  "when": "2026-11-22T22:38:51.834Z",
+  "browser": "chromium new-headless (ANGLE/Metal GPU)",
+  "url": "http://localhost:3266/",
+  "server": "external",
+  "app": {
+    "desktop": {
+      "files": [
+        {
+          "t": 0.5,
+          "file": "docs/screens/p6/app-desktop-t0.5s.png"
+        },
+        {
+          "t": 2,
+          "file": "docs/screens/p6/app-desktop-t2s.png"
+        },
+        {
+          "t": 5,
+          "file": "docs/screens/p6/app-desktop-t5s.png"
+        }
+      ],
+      "perf": {
+        "drawCallsMedian": 26,
+        "drawCallsMax": 26,
+        "trianglesMedian": 692826,
+        "fps": 60,
+        "renderedFrames": 121,
+        "offscreenDrawCallsMax": 0,
+        "firstDrawMs": 720,
+        "longestFrameGapMs": 317,
+        "gpu": "ANGLE (Apple, ANGLE Metal Renderer: Apple M2, Unspecified Version)",
+        "cityPerf": null
+      },
+      "errors": []
+    },
+    "mobile": {
+      "files": [
+        {
+          "t": 0.5,
+          "file": "docs/screens/p6/app-mobile-t0.5s.png"
+        },
+        {
+          "t": 2,
+          "file": "docs/screens/p6/app-mobile-t2s.png"
+        },
+        {
+          "t": 5,
+          "file": "docs/screens/p6/app-mobile-t5s.png"
+        }
+      ],
+      "perf": {
+        "drawCallsMedian": 26,
+        "drawCallsMax": 26,
+        "trianglesMedian": 692490,
+        "fps": 60,
+        "renderedFrames": 121,
+        "offscreenDrawCallsMax": 0,
+        "firstDrawMs": 753,
+        "longestFrameGapMs": 267,
+        "gpu": "ANGLE (Apple, ANGLE Metal Renderer: Apple M2, Unspecified Version)",
+        "cityPerf": null
+      },
+      "errors": []
+    }
+  },
+  "preview": {},
+  "variants": {},
+  "compare": {
+    "prev": "p6-base",
+    "pairs": [
+      "app-desktop-t0.5s.png",
+      "app-desktop-t2s.png",
+      "app-desktop-t5s.png",
+      "app-mobile-t0.5s.png",
+      "app-mobile-t2s.png",
+      "app-mobile-t5s.png"
+    ]
+  },
+  "data": {
+    "cityBinRawBytes": 1388524,
+    "cityBinGzipBytes": 1120203
+  }
+}

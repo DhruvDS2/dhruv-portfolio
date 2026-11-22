@@ -20,7 +20,7 @@ const QUALITIES: GlobeQuality[] = ["auto", "high", "mobile", "low"]
 
 const btn = "border border-[rgba(255,255,255,0.16)] px-2 py-1 font-mono text-[11px] uppercase tracking-[0.08em] text-[#7C828C] hover:text-[#EDEDED] aria-pressed:border-[#EDEDED] aria-pressed:text-[#EDEDED]"
 
-interface Params { stop?: number; view: PresetName; crop: boolean; progress?: number; intro: boolean; rm?: boolean; quality: GlobeQuality }
+interface Params { stop?: number; view: PresetName; crop: boolean; progress?: number; intro: boolean; rm?: boolean; quality: GlobeQuality; ctl: boolean }
 
 function readParams(): Params {
   const q = new URLSearchParams(window.location.search)
@@ -35,6 +35,7 @@ function readParams(): Params {
     intro: q.get("intro") === "1",
     rm: q.has("rm") ? q.get("rm") === "1" : undefined,
     quality: QUALITIES.includes(quality as GlobeQuality) ? (quality as GlobeQuality) : "auto",
+    ctl: q.get("ctl") === "1",
   }
 }
 
@@ -67,8 +68,9 @@ export function GlobeDemo({ stops }: { stops: DemoStop[] }) {
   }, [])
 
   // intro=1: draw the line leg by leg through the handle (no React re-render per frame).
+  // With ctl=1 the package's own intro (G3) runs instead.
   useEffect(() => {
-    if (!params?.intro || params.rm) return
+    if (!params?.intro || params.rm || params.ctl) return
     const legs = stops.length - 1
     const t0 = performance.now()
     let raf = 0
@@ -90,26 +92,28 @@ export function GlobeDemo({ stops }: { stops: DemoStop[] }) {
         <Globe
           ref={handle}
           stops={stops}
-          view={VIEW_PRESETS[preset]}
+          view={params.ctl ? undefined : VIEW_PRESETS[preset]}
           framing={framing}
           activeStop={active}
-          drawProgress={params.intro ? 0 : params.progress}
+          drawProgress={params.intro && !params.ctl ? 0 : params.progress}
           quality={params.quality}
           reducedMotion={params.rm}
-          onStopClick={(i) => setActive(i)}
+          controls={params.ctl ? (params.crop ? { anchor: { x: 0.4, y: 0.5 } } : true) : undefined}
+          intro={params.ctl && params.intro}
+          onStopClick={(i) => { setActive(i); if (params.ctl) void handle.current?.focusStop(i) }}
           onStopHover={setHover}
         />
       </section>
       <div className="absolute inset-x-0 top-0 flex flex-wrap items-center gap-1.5 p-3">
         <span className="mr-2 font-mono text-[11px] uppercase tracking-[0.08em] text-[#7C828C]">/dev/globe</span>
         {stops.map((s, i) => (
-          <button key={s.id} type="button" className={btn} aria-pressed={i === active} onClick={() => setActive(i)} title={s.name}>
+          <button key={s.id} type="button" className={btn} aria-pressed={i === active} onClick={() => { setActive(i); if (params.ctl) void handle.current?.focusStop(i) }} title={s.name}>
             {String(i + 1).padStart(2, "0")}
           </button>
         ))}
         <span className="mx-1" />
         {PRESETS.map((p) => (
-          <button key={p} type="button" className={btn} aria-pressed={p === preset} onClick={() => setPreset(p)}>
+          <button key={p} type="button" className={btn} aria-pressed={p === preset} onClick={() => { setPreset(p); if (params.ctl) void handle.current?.flyToPreset(p) }}>
             {p}
           </button>
         ))}

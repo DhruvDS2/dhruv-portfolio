@@ -1,7 +1,7 @@
 "use client"
 import dynamic from "next/dynamic"
-import { useEffect, useState } from "react"
-import type { CityProps, ProjectStation, SectionDef, SectionId } from "@dhruv/city"
+import { useEffect, useState, type Ref } from "react"
+import type { CityApi, CityProps, ProjectStation, SectionDef, SectionId } from "@dhruv/city"
 import { ZONES } from "@dhruv/city/constants"
 
 const City = dynamic<CityProps>(
@@ -68,17 +68,20 @@ export interface CityHeroProps {
   showReset: boolean
   onSectionOpen: (id: SectionId) => void
   onProjectOpen: (slug: string) => void
+  /** The scene's CityApi (React 19 ref-as-prop through next/dynamic), owned by <CityStage> (lane T2). */
+  cityRef?: Ref<CityApi>
 }
 
 // The constants are imported by the (server) layout and passed down as props, so this client island
 // never imports "@dhruv/city" by value; the scene (three.js) stays in the lazy chunk above.
-export function CityHero({ layerGap, verticalScale, projects, focus, paused, showReset, onSectionOpen, onProjectOpen }: CityHeroProps) {
+export function CityHero({ layerGap, verticalScale, projects, focus, paused, showReset, onSectionOpen, onProjectOpen, cityRef }: CityHeroProps) {
   const rm = useReducedMotion()
   const zoomed = useViewZoomed()
   const gap = useGapOverride()
   return (
     <div className="absolute inset-0 overflow-hidden">
       <City
+        ref={cityRef}
         data={DATA}
         sections={SECTIONS}
         focus={focus}

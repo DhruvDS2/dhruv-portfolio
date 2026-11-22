@@ -125,10 +125,40 @@ if (outside > 0) failures.push(`${outside}/${verts.length} subway vertices outsi
 // 5. Buildings inside their own borough (city.bin CTY2: stride from the header, field 8 =
 // borough code). Older 7-field files have no borough code; the check is skipped for them.
 const BUILDING_TOL = 150 // scene units ≈ metres (piers past the shoreline; see the header)
+const binFail = (msg) => { failures.push(msg); console.log(`  ✗ ${msg}`) }
 const bin = await readFile(path.join(DATA, "city.bin"))
+const binMagic = bin.toString("latin1", 0, 4)
+if (binMagic !== "CTY2" && binMagic !== "CTY3") binFail(`city.bin: bad magic "${binMagic}"`)
 const count = bin.readUInt32LE(4)
 const stride = bin.readUInt8(8)
 const city = new Float32Array(bin.buffer.slice(bin.byteOffset + 12, bin.byteOffset + 12 + count * stride * 4))
+// CTY3's META trailer (part 6, PERF-RUN item 1): the client trusts it instead of recomputing, so
+// it must equal a fresh computation from the records, to the bit.
+if (binMagic === "CTY3") {
+  const end = 12 + count * stride * 4
+  if (bin.toString("latin1", end, end + 4) !== "META") binFail("city.bin: CTY3 without its META trailer")
+  const meta = JSON.parse(bin.toString("utf8", end + 8, end + 8 + bin.readUInt32LE(end + 4)))
+  const hs = []
+  let cm = 0, sm = 0, ca = 0, sa = 0, minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity, maxH = 0
+  for (let i = 0; i < count; i++) {
+    const o = i * stride, area = city[o + 2] * city[o + 3], a = city[o + 4]
+    ca += area * Math.cos(4 * a); sa += area * Math.sin(4 * a)
+    if (city[o + 7] === 1) { cm += area * Math.cos(4 * a); sm += area * Math.sin(4 * a); hs.push(city[o + 5]) }
+    minX = Math.min(minX, city[o] - city[o + 2] * 0.5); maxX = Math.max(maxX, city[o] + city[o + 2] * 0.5)
+    minZ = Math.min(minZ, city[o + 1] - city[o + 3] * 0.5); maxZ = Math.max(maxZ, city[o + 1] + city[o + 3] * 0.5)
+    maxH = Math.max(maxH, city[o + 5])
+  }
+  const sorted = Float32Array.from(hs).sort()
+  const want = {
+    p90M: sorted[Math.min(sorted.length - 1, Math.floor(0.9 * (sorted.length - 1)))],
+    gridAngleManhattan: Math.atan2(sm, cm) / 4, gridAngleAll: Math.atan2(sa, ca) / 4,
+    minX, maxX, minZ, maxZ, maxHM: maxH,
+  }
+  const got = { p90M: meta.p90M, gridAngleManhattan: meta.gridAngleManhattan, gridAngleAll: meta.gridAngleAll, ...meta.bounds }
+  const off = Object.keys(want).filter(k => want[k] !== got[k])
+  if (off.length) binFail(`city.bin META differs from the records: ${off.map(k => `${k} ${got[k]} ≠ ${want[k]}`).join(", ")}`)
+  else console.log(`  ✓ city.bin META matches the records (p90 ${want.p90M.toFixed(2)} m, grid ${(want.gridAngleManhattan * 180 / Math.PI).toFixed(2)}°, bounds)`)
+}
 const NAMES = { 1: "Manhattan", 2: "Bronx", 3: "Brooklyn", 4: "Queens", 5: "Staten Island" }
 function distToBorough(x, z, list) {
   for (const r of list) if (x >= r.x0 && x <= r.x1 && z >= r.z0 && z <= r.z1 && pointInRing(x, z, r.ring)) return 0

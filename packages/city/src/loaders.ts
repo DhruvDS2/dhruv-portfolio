@@ -1,11 +1,17 @@
 import type { BuildingRecord, SubwayData, BoroughData } from "./types"
+// Pure parsing lives in workers/parse.ts so the loader worker can import it without this file
+// (which spawns that worker). Re-exported here for the existing readers.
+import { BOROUGH_CODE, CTY2_FIELD, parseCity, readWithProgress, type FetchProgress } from "./workers/parse"
+import { primeSubwayCaches, type RibbonBuffers, type RoutePaths } from "./scene/subwayBundle"
+import { primeTrainLines, type Line } from "./scene/trainLines"
+import { entranceStations } from "./scene/Entrances"
+export { BOROUGH_CODE, CTY2_FIELD, parseCity, readWithProgress, type FetchProgress }
 
-const CITY_MAGIC = "CTY2"
 
-// Parses the CTY2 binary: one oriented box per building.
+// Parses city.bin: one oriented box per building.
 // Returns the flat Float32Array (count × stride; the first 7 fields are cx,cz,w,d,angle,h,delay,
-// the 8th, when present, the borough code) plus a count, so the renderer can write instance
-// matrices without per-building object churn. Always index records with `stride`, never 7.
+// the 8th, when present, the borough code) plus a count, so the renderer can bind it as instance
+// attributes with no per-building work. Always index records with `stride`, never 7.
 export interface CityData {
   count: number
   stride: number       // floats per record, from the header (8 since v1 part 5; older files 7)
@@ -13,70 +19,90 @@ export interface CityData {
   // Borough code per record (CTY2 field 8; CITY-BUILD §2.4): 1 Manhattan, 2 Bronx,
   // 3 Brooklyn, 4 Queens, 5 Staten Island. null for 7-field files (all Manhattan then).
   borough: Uint8Array | null
+  /** CTY3's precomputed whole-city numbers; null for CTY2 files (readers then compute them). */
+  meta: CityMeta | null
+  /** Filled by the loader worker (workers/city.worker.ts): the per-building work the scene used
+   *  to do on the main thread at mount. Absent when the data was parsed on the main thread. */
+  derived?: CityDerived
 }
 
-/** CTY2 field indices (CITY-BUILD §2.4). Field 8 (BOROUGH) exists when stride ≥ 8. */
-export const CTY2_FIELD = { cx: 0, cz: 1, w: 2, d: 3, angle: 4, h: 5, delay: 6, borough: 7 } as const
-/** Borough codes in CTY2 field 8 (the first digit of the footprint's base_bbl). */
-export const BOROUGH_CODE = { manhattan: 1, bronx: 2, brooklyn: 3, queens: 4, statenIsland: 5 } as const
-
-// Progress callback: fraction 0..1 of the response body received, or null while the
-// total size is unknown (no content-length, or a compressed transfer whose
-// content-length doesn't match the decoded bytes).
-export type FetchProgress = (fraction: number | null) => void
-
-// Reads a response body as an ArrayBuffer, reporting progress when the size is knowable.
-async function readWithProgress(res: Response, onProgress?: FetchProgress): Promise<ArrayBuffer> {
-  const encoding = res.headers.get("content-encoding")
-  const lengthHeader = Number(res.headers.get("content-length"))
-  // With gzip/br the header counts compressed bytes while the stream yields decoded ones,
-  // so the ratio can overshoot; clamp below 1 and finish on completion.
-  const total = lengthHeader > 0 ? lengthHeader : 0
-  const encoded = !!encoding && encoding !== "identity"
-  if (!res.body || !onProgress) return res.arrayBuffer()
-
-  const reader = res.body.getReader()
-  const chunks: Uint8Array[] = []
-  let received = 0
-  for (;;) {
-    const { done, value } = await reader.read()
-    if (done) break
-    chunks.push(value)
-    received += value.byteLength
-    onProgress(total ? Math.min(received / total, encoded ? 0.99 : 1) : null)
-  }
-  const out = new Uint8Array(received)
-  let offset = 0
-  for (const c of chunks) { out.set(c, offset); offset += c.byteLength }
-  return out.buffer
+/** CTY3 META trailer (build-city.mjs computes it from the packed records with the client's formulas). */
+export interface CityMeta {
+  version: number
+  manhattanCount: number
+  p90M: number                // Manhattan's 90th-percentile roof, metres (Buildings.tsx tops)
+  gridAngleManhattan: number  // radians: area-weighted axial mean of the angles mod 90°, Manhattan only
+  gridAngleAll: number        // the same over every record (landmarks/sites.ts)
+  bounds: { minX: number; maxX: number; minZ: number; maxZ: number; maxHM: number }
 }
 
-export async function loadCity2(url: string, onProgress?: FetchProgress): Promise<CityData | null> {
+/** Per-record and per-landmark results computed off the main thread (transferable arrays). */
+export interface CityDerived {
+  /** landmarks/sites.ts `build()` minus the model specs (re-attached by id on the main thread). */
+  landmarks: LandmarkSceneData
+  /** Roof height (m) under each LANDMARKS entry, as labels/anchors.ts `roofAt` computes it. */
+  roofs: Record<string, { lat: number; lon: number; roofM: number }>
+}
+
+/** Plain-data form of landmarks/sites.ts LandmarkScene (no functions, so it can cross a worker). */
+export interface LandmarkSceneData {
+  models: {
+    id: string; index: number; record: number; match: "footprint" | "nearest"
+    centre: readonly [number, number]; theta: number; delay: number; footprint: { w: number; d: number }
+    hidden: number[]; triangles: number
+  }[]
+  hidden: Uint8Array
+  position: Float32Array
+  normal: Float32Array
+  face: Float32Array
+  site: Float32Array
+  style: Float32Array
+}
+
+/** Main-thread path (no Worker support, or the worker failed): fetch + parse here. */
+async function loadCityHere(url: string, onProgress?: FetchProgress): Promise<CityData | null> {
   try {
     const res = await fetch(url)
     if (!res.ok) return null
-    const buf = await readWithProgress(res, onProgress)
-    const view = new DataView(buf)
-
-    const magic = String.fromCharCode(
-      view.getUint8(0), view.getUint8(1), view.getUint8(2), view.getUint8(3)
-    )
-    if (magic !== CITY_MAGIC) return null
-
-    const count = view.getUint32(4, true)
-    const stride = view.getUint8(8) // 8 since v1 part 5 (7 before); any stride ≥ 7 reads
-    if (stride < 7) return null
-    // header is 12 bytes (4 magic + 4 count + 1 per_record + 3 pad)
-    const data = new Float32Array(buf, 12, count * stride)
-    let borough: Uint8Array | null = null
-    if (stride > CTY2_FIELD.borough) {
-      borough = new Uint8Array(count)
-      for (let i = 0; i < count; i++) borough[i] = data[i * stride + CTY2_FIELD.borough]
-    }
-    return { count, stride, data, borough }
+    return parseCity(await readWithProgress(res, onProgress))
   } catch {
     return null
   }
+}
+
+// Worker protocol (workers/city.worker.ts).
+export type CityWorkerRequest = { url: string }
+export type CityWorkerMessage =
+  | { type: "progress"; fraction: number | null }
+  | { type: "done"; city: CityData | null }
+  | { type: "failed" }
+
+/**
+ * Loads city.bin. PERF-RUN item 2 (part 6): the fetch, the parse and every per-building
+ * computation the scene needs at mount (landmark footprint matching + the merged model geometry,
+ * the label roofs) run in a module worker; the arrays come back transferred (no copy), so the
+ * main thread does no per-building work at all. Falls back to the main thread if a worker can't
+ * be created or fails.
+ */
+export async function loadCity2(url: string, onProgress?: FetchProgress): Promise<CityData | null> {
+  if (typeof Worker === "undefined") return loadCityHere(url, onProgress)
+  let worker: Worker
+  try {
+    worker = new Worker(new URL("./workers/city.worker.ts", import.meta.url), { type: "module" })
+  } catch {
+    return loadCityHere(url, onProgress)
+  }
+  const absolute = new URL(url, location.href).href
+  const viaWorker = await new Promise<CityData | null | undefined>(resolve => {
+    worker.onmessage = (e: MessageEvent<CityWorkerMessage>) => {
+      if (e.data.type === "progress") onProgress?.(e.data.fraction)
+      else resolve(e.data.type === "done" ? e.data.city : undefined)
+    }
+    worker.onerror = () => resolve(undefined)
+    worker.postMessage({ url: absolute } satisfies CityWorkerRequest)
+  })
+  worker.terminate()
+  return viaWorker === undefined ? loadCityHere(url, onProgress) : viaWorker
 }
 
 // Convenience: expand the flat buffer into typed records (used where ergonomics matter).
@@ -94,7 +120,43 @@ export function toBuildingRecords(city: CityData): BuildingRecord[] {
   return out
 }
 
+// Subway worker protocol (workers/subway.worker.ts).
+export type SubwayWorkerRequest = { url: string }
+export type SubwayWorkerMessage =
+  | { type: "failed" }
+  | { type: "done"; subway: null }
+  | { type: "done"; subway: SubwayData; ribbons: RibbonBuffers; paths: RoutePaths; lines: Line[]; entranceCount: number }
+
+/**
+ * Loads subway.json. PERF-RUN item 2 (part 6): the fetch, the parse, the ribbon bundling and the
+ * train lines run in a module worker and come back transferred; they are installed into the same
+ * caches SubwayLines / Trains / the ride read (primeSubwayCaches, primeTrainLines), so the main
+ * thread builds nothing. The train lines are only adopted if the worker's entrance-station set has
+ * the same size as Entrances.tsx's own; otherwise Trains rebuilds them here. Falls back to the
+ * main thread if a worker can't be created or fails.
+ */
 export async function loadSubway(url: string): Promise<SubwayData | null> {
+  if (typeof Worker === "undefined") return loadSubwayHere(url)
+  let worker: Worker
+  try {
+    worker = new Worker(new URL("./workers/subway.worker.ts", import.meta.url), { type: "module" })
+  } catch {
+    return loadSubwayHere(url)
+  }
+  const msg = await new Promise<SubwayWorkerMessage | undefined>(resolve => {
+    worker.onmessage = (e: MessageEvent<SubwayWorkerMessage>) => resolve(e.data)
+    worker.onerror = () => resolve(undefined)
+    worker.postMessage({ url: new URL(url, location.href).href } satisfies SubwayWorkerRequest)
+  })
+  worker.terminate()
+  if (!msg || msg.type === "failed") return loadSubwayHere(url)
+  if (!msg.subway) return null
+  primeSubwayCaches(msg.subway.routes, msg.ribbons, msg.paths)
+  if (msg.entranceCount === entranceStations(msg.subway.stations).length) primeTrainLines(msg.subway, msg.lines)
+  return msg.subway
+}
+
+async function loadSubwayHere(url: string): Promise<SubwayData | null> {
   try {
     const res = await fetch(url)
     if (!res.ok) return null

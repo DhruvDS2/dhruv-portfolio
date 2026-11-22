@@ -55,7 +55,7 @@ export const MARKER_STYLE = {
   liftPx: 5,              // marker centre above the roof point (its bottom edge 2px above the tip)
   renderOrder: 40,
   pulse: {
-    color: "#EE352E",     // 1 2 3 red; hard-edged ring, no glow
+    color: "#D82233",     // 1 2 3 red (GTFS); hard-edged ring, no glow
     periodS: 2,
     fromPx: 4,            // ring radius at the start of each loop …
     toPx: 15,             // … and at the end (eased out), while it fades 0.9 → 0

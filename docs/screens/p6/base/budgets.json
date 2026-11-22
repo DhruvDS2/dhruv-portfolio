@@ -1,0 +1,411 @@
+{
+ "suite": "budgets",
+ "base": "http://localhost:3266",
+ "gpu": "ANGLE (Apple, ANGLE Metal Renderer: Apple M2, Unspecified Version)",
+ "when": "2026-11-22T22:17:16.082Z",
+ "routes": {
+  "/ desktop": {
+   "settled": {
+    "frames": 121,
+    "drawnFrames": 121,
+    "drawCallsMedian": 26,
+    "drawCallsMax": 26,
+    "fps": 60,
+    "offscreenMax": 0
+   },
+   "wholeLoad": {
+    "frames": 462,
+    "drawnFrames": 446,
+    "drawCallsMedian": 26,
+    "drawCallsMax": 26,
+    "fps": 57.3,
+    "offscreenMax": 41
+   },
+   "errors": [],
+   "warnings": [
+    "THREE.Clock: This module has been deprecated. Please use THREE.Timer instead.",
+    "The resource http://localhost:3266/_next/static/chunks/01rm0g65-2dbo.css was preloaded using link preload but not used within a few seconds from the window's load event. Please make sure it has an appropriate `as` value and it is preloaded intentionally."
+   ],
+   "pageErrors": [],
+   "external": [],
+   "failed": []
+  },
+  "/ mobile": {
+   "settled": {
+    "frames": 116,
+    "drawnFrames": 116,
+    "drawCallsMedian": 26,
+    "drawCallsMax": 26,
+    "fps": 57.5,
+    "offscreenMax": 0
+   },
+   "wholeLoad": {
+    "frames": 464,
+    "drawnFrames": 450,
+    "drawCallsMedian": 26,
+    "drawCallsMax": 26,
+    "fps": 56.6,
+    "offscreenMax": 26
+   },
+   "errors": [],
+   "warnings": [
+    "THREE.Clock: This module has been deprecated. Please use THREE.Timer instead.",
+    "The resource http://localhost:3266/_next/static/chunks/01rm0g65-2dbo.css was preloaded using link preload but not used within a few seconds from the window's load event. Please make sure it has an appropriate `as` value and it is preloaded intentionally."
+   ],
+   "pageErrors": [],
+   "external": [],
+   "failed": []
+  },
+  "/about desktop": {
+   "settled": {
+    "frames": 121,
+    "drawnFrames": 121,
+    "drawCallsMedian": 26,
+    "drawCallsMax": 26,
+    "fps": 60,
+    "offscreenMax": 0
+   },
+   "wholeLoad": {
+    "frames": 417,
+    "drawnFrames": 397,
+    "drawCallsMedian": 26,
+    "drawCallsMax": 26,
+    "fps": 52,
+    "offscreenMax": 41
+   },
+   "errors": [],
+   "warnings": [
+    "THREE.Clock: This module has been deprecated. Please use THREE.Timer instead."
+   ],
+   "pageErrors": [],
+   "external": [],
+   "failed": []
+  },
+  "/about mobile": {
+   "settled": {
+    "frames": 121,
+    "drawnFrames": 121,
+    "drawCallsMedian": 26,
+    "drawCallsMax": 26,
+    "fps": 60,
+    "offscreenMax": 0
+   },
+   "wholeLoad": {
+    "frames": 461,
+    "drawnFrames": 447,
+    "drawCallsMedian": 26,
+    "drawCallsMax": 26,
+    "fps": 57.4,
+    "offscreenMax": 23
+   },
+   "errors": [],
+   "warnings": [
+    "THREE.Clock: This module has been deprecated. Please use THREE.Timer instead."
+   ],
+   "pageErrors": [],
+   "external": [],
+   "failed": []
+  },
+  "/projects desktop": {
+   "settled": {
+    "frames": 121,
+    "drawnFrames": 121,
+    "drawCallsMedian": 26,
+    "drawCallsMax": 26,
+    "fps": 60,
+    "offscreenMax": 0
+   },
+   "wholeLoad": {
+    "frames": 461,
+    "drawnFrames": 446,
+    "drawCallsMedian": 26,
+    "drawCallsMax": 26,
+    "fps": 57.1,
+    "offscreenMax": 41
+   },
+   "errors": [],
+   "warnings": [
+    "THREE.Clock: This module has been deprecated. Please use THREE.Timer instead."
+   ],
+   "pageErrors": [],
+   "external": [],
+   "failed": []
+  },
+  "/projects mobile": {
+   "settled": {
+    "frames": 121,
+    "drawnFrames": 121,
+    "drawCallsMedian": 26,
+    "drawCallsMax": 26,
+    "fps": 60,
+    "offscreenMax": 0
+   },
+   "wholeLoad": {
+    "frames": 451,
+    "drawnFrames": 434,
+    "drawCallsMedian": 26,
+    "drawCallsMax": 26,
+    "fps": 56,
+    "offscreenMax": 41
+   },
+   "errors": [],
+   "warnings": [
+    "THREE.Clock: This module has been deprecated. Please use THREE.Timer instead."
+   ],
+   "pageErrors": [],
+   "external": [],
+   "failed": []
+  },
+  "/experience desktop": {
+   "settled": {
+    "frames": 121,
+    "drawnFrames": 121,
+    "drawCallsMedian": 26,
+    "drawCallsMax": 26,
+    "fps": 60,
+    "offscreenMax": 0
+   },
+   "wholeLoad": {
+    "frames": 461,
+    "drawnFrames": 447,
+    "drawCallsMedian": 26,
+    "drawCallsMax": 26,
+    "fps": 57.1,
+    "offscreenMax": 41
+   },
+   "errors": [],
+   "warnings": [
+    "THREE.Clock: This module has been deprecated. Please use THREE.Timer instead."
+   ],
+   "pageErrors": [],
+   "external": [],
+   "failed": []
+  },
+  "/experience mobile": {
+   "settled": {
+    "frames": 117,
+    "drawnFrames": 117,
+    "drawCallsMedian": 26,
+    "drawCallsMax": 26,
+    "fps": 58,
+    "offscreenMax": 0
+   },
+   "wholeLoad": {
+    "frames": 470,
+    "drawnFrames": 457,
+    "drawCallsMedian": 26,
+    "drawCallsMax": 26,
+    "fps": 56.8,
+    "offscreenMax": 41
+   },
+   "errors": [],
+   "warnings": [
+    "THREE.Clock: This module has been deprecated. Please use THREE.Timer instead."
+   ],
+   "pageErrors": [],
+   "external": [],
+   "failed": []
+  },
+  "/interests desktop": {
+   "settled": {
+    "frames": 121,
+    "drawnFrames": 121,
+    "drawCallsMedian": 26,
+    "drawCallsMax": 26,
+    "fps": 60,
+    "offscreenMax": 0
+   },
+   "wholeLoad": {
+    "frames": 461,
+    "drawnFrames": 446,
+    "drawCallsMedian": 26,
+    "drawCallsMax": 26,
+    "fps": 57.1,
+    "offscreenMax": 26
+   },
+   "errors": [],
+   "warnings": [
+    "THREE.Clock: This module has been deprecated. Please use THREE.Timer instead."
+   ],
+   "pageErrors": [],
+   "external": [],
+   "failed": []
+  },
+  "/interests mobile": {
+   "settled": {
+    "frames": 121,
+    "drawnFrames": 121,
+    "drawCallsMedian": 26,
+    "drawCallsMax": 26,
+    "fps": 60,
+    "offscreenMax": 0
+   },
+   "wholeLoad": {
+    "frames": 359,
+    "drawnFrames": 335,
+    "drawCallsMedian": 26,
+    "drawCallsMax": 26,
+    "fps": 44.8,
+    "offscreenMax": 29
+   },
+   "errors": [],
+   "warnings": [
+    "THREE.Clock: This module has been deprecated. Please use THREE.Timer instead."
+   ],
+   "pageErrors": [],
+   "external": [],
+   "failed": []
+  },
+  "/life desktop": {
+   "settled": {
+    "frames": 121,
+    "drawnFrames": 121,
+    "drawCallsMedian": 26,
+    "drawCallsMax": 26,
+    "fps": 60,
+    "offscreenMax": 0
+   },
+   "wholeLoad": {
+    "frames": 460,
+    "drawnFrames": 446,
+    "drawCallsMedian": 26,
+    "drawCallsMax": 26,
+    "fps": 57,
+    "offscreenMax": 41
+   },
+   "errors": [],
+   "warnings": [
+    "THREE.Clock: This module has been deprecated. Please use THREE.Timer instead."
+   ],
+   "pageErrors": [],
+   "external": [],
+   "failed": []
+  },
+  "/life mobile": {
+   "settled": {
+    "frames": 118,
+    "drawnFrames": 118,
+    "drawCallsMedian": 26,
+    "drawCallsMax": 26,
+    "fps": 58.5,
+    "offscreenMax": 0
+   },
+   "wholeLoad": {
+    "frames": 455,
+    "drawnFrames": 440,
+    "drawCallsMedian": 26,
+    "drawCallsMax": 26,
+    "fps": 55.3,
+    "offscreenMax": 23
+   },
+   "errors": [],
+   "warnings": [
+    "THREE.Clock: This module has been deprecated. Please use THREE.Timer instead."
+   ],
+   "pageErrors": [],
+   "external": [],
+   "failed": []
+  },
+  "/say-hi desktop": {
+   "settled": {
+    "frames": 121,
+    "drawnFrames": 121,
+    "drawCallsMedian": 26,
+    "drawCallsMax": 26,
+    "fps": 60,
+    "offscreenMax": 0
+   },
+   "wholeLoad": {
+    "frames": 456,
+    "drawnFrames": 441,
+    "drawCallsMedian": 26,
+    "drawCallsMax": 26,
+    "fps": 56.6,
+    "offscreenMax": 34
+   },
+   "errors": [],
+   "warnings": [
+    "THREE.Clock: This module has been deprecated. Please use THREE.Timer instead."
+   ],
+   "pageErrors": [],
+   "external": [],
+   "failed": []
+  },
+  "/say-hi mobile": {
+   "settled": {
+    "frames": 109,
+    "drawnFrames": 109,
+    "drawCallsMedian": 26,
+    "drawCallsMax": 26,
+    "fps": 54,
+    "offscreenMax": 0
+   },
+   "wholeLoad": {
+    "frames": 440,
+    "drawnFrames": 426,
+    "drawCallsMedian": 26,
+    "drawCallsMax": 26,
+    "fps": 52.3,
+    "offscreenMax": 41
+   },
+   "errors": [],
+   "warnings": [
+    "THREE.Clock: This module has been deprecated. Please use THREE.Timer instead."
+   ],
+   "pageErrors": [],
+   "external": [],
+   "failed": []
+  },
+  "/projects/faxtract desktop": {
+   "settled": {
+    "frames": 120,
+    "drawnFrames": 120,
+    "drawCallsMedian": 26,
+    "drawCallsMax": 26,
+    "fps": 59.5,
+    "offscreenMax": 0
+   },
+   "wholeLoad": {
+    "frames": 455,
+    "drawnFrames": 439,
+    "drawCallsMedian": 26,
+    "drawCallsMax": 26,
+    "fps": 56.2,
+    "offscreenMax": 41
+   },
+   "errors": [],
+   "warnings": [
+    "THREE.Clock: This module has been deprecated. Please use THREE.Timer instead."
+   ],
+   "pageErrors": [],
+   "external": [],
+   "failed": []
+  },
+  "/projects/faxtract mobile": {
+   "settled": {
+    "frames": 121,
+    "drawnFrames": 121,
+    "drawCallsMedian": 26,
+    "drawCallsMax": 26,
+    "fps": 60,
+    "offscreenMax": 0
+   },
+   "wholeLoad": {
+    "frames": 451,
+    "drawnFrames": 434,
+    "drawCallsMedian": 26,
+    "drawCallsMax": 26,
+    "fps": 55.9,
+    "offscreenMax": 47
+   },
+   "errors": [],
+   "warnings": [
+    "THREE.Clock: This module has been deprecated. Please use THREE.Timer instead."
+   ],
+   "pageErrors": [],
+   "external": [],
+   "failed": []
+  }
+ },
+ "seconds": 159.7
+}

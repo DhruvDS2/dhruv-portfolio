@@ -1,0 +1,374 @@
+{
+ "suite": "closeups",
+ "base": "http://localhost:3266",
+ "gpu": "ANGLE (Apple, ANGLE Metal Renderer: Apple M2, Unspecified Version)",
+ "when": "2026-11-22T22:40:26.428Z",
+ "captures": {
+  "windows-midtown desktop": {
+   "q": "cam=-73.9800,40.7540,3",
+   "png": "closeup-windows-midtown-desktop.png",
+   "frames": 61,
+   "drawnFrames": 61,
+   "drawCallsMedian": 24,
+   "drawCallsMax": 24,
+   "fps": 60,
+   "offscreenMax": 0,
+   "errors": [],
+   "warnings": [
+    "THREE.Clock: This module has been deprecated. Please use THREE.Timer instead.",
+    "The resource http://localhost:3266/_next/static/chunks/01rm0g65-2dbo.css was preloaded using link preload but not used within a few seconds from the window's load event. Please make sure it has an appropriate `as` value and it is preloaded intentionally."
+   ],
+   "pageErrors": [],
+   "external": [],
+   "failed": []
+  },
+  "windows-fidi desktop": {
+   "q": "cam=-74.0000,40.7060,2.5",
+   "png": "closeup-windows-fidi-desktop.png",
+   "frames": 61,
+   "drawnFrames": 61,
+   "drawCallsMedian": 23,
+   "drawCallsMax": 23,
+   "fps": 60,
+   "offscreenMax": 0,
+   "errors": [],
+   "warnings": [
+    "THREE.Clock: This module has been deprecated. Please use THREE.Timer instead.",
+    "The resource http://localhost:3266/_next/static/chunks/01rm0g65-2dbo.css was preloaded using link preload but not used within a few seconds from the window's load event. Please make sure it has an appropriate `as` value and it is preloaded intentionally."
+   ],
+   "pageErrors": [],
+   "external": [],
+   "failed": []
+  },
+  "esb desktop": {
+   "q": "cam=-73.9856,40.7483,5,220",
+   "png": "closeup-esb-desktop.png",
+   "frames": 61,
+   "drawnFrames": 61,
+   "drawCallsMedian": 21,
+   "drawCallsMax": 21,
+   "fps": 60,
+   "offscreenMax": 0,
+   "errors": [],
+   "warnings": [
+    "THREE.Clock: This module has been deprecated. Please use THREE.Timer instead.",
+    "The resource http://localhost:3266/_next/static/chunks/01rm0g65-2dbo.css was preloaded using link preload but not used within a few seconds from the window's load event. Please make sure it has an appropriate `as` value and it is preloaded intentionally."
+   ],
+   "pageErrors": [],
+   "external": [],
+   "failed": []
+  },
+  "owtc desktop": {
+   "q": "cam=-74.0133,40.7131,4.5,270",
+   "png": "closeup-owtc-desktop.png",
+   "frames": 61,
+   "drawnFrames": 61,
+   "drawCallsMedian": 22,
+   "drawCallsMax": 22,
+   "fps": 60,
+   "offscreenMax": 0,
+   "errors": [],
+   "warnings": [
+    "THREE.Clock: This module has been deprecated. Please use THREE.Timer instead.",
+    "The resource http://localhost:3266/_next/static/chunks/01rm0g65-2dbo.css was preloaded using link preload but not used within a few seconds from the window's load event. Please make sure it has an appropriate `as` value and it is preloaded intentionally."
+   ],
+   "pageErrors": [],
+   "external": [],
+   "failed": []
+  },
+  "vanderbilt desktop": {
+   "q": "cam=-73.9785,40.7530,6,213",
+   "png": "closeup-vanderbilt-desktop.png",
+   "frames": 56,
+   "drawnFrames": 56,
+   "drawCallsMedian": 23,
+   "drawCallsMax": 23,
+   "fps": 55,
+   "offscreenMax": 0,
+   "errors": [],
+   "warnings": [
+    "THREE.Clock: This module has been deprecated. Please use THREE.Timer instead.",
+    "The resource http://localhost:3266/_next/static/chunks/01rm0g65-2dbo.css was preloaded using link preload but not used within a few seconds from the window's load event. Please make sure it has an appropriate `as` value and it is preloaded intentionally."
+   ],
+   "pageErrors": [],
+   "external": [],
+   "failed": []
+  },
+  "chrysler desktop": {
+   "q": "cam=-73.9753,40.7517,6,160",
+   "png": "closeup-chrysler-desktop.png",
+   "frames": 61,
+   "drawnFrames": 61,
+   "drawCallsMedian": 21,
+   "drawCallsMax": 21,
+   "fps": 60,
+   "offscreenMax": 0,
+   "errors": [],
+   "warnings": [
+    "THREE.Clock: This module has been deprecated. Please use THREE.Timer instead.",
+    "The resource http://localhost:3266/_next/static/chunks/01rm0g65-2dbo.css was preloaded using link preload but not used within a few seconds from the window's load event. Please make sure it has an appropriate `as` value and it is preloaded intentionally."
+   ],
+   "pageErrors": [],
+   "external": [],
+   "failed": []
+  },
+  "432park desktop": {
+   "q": "cam=-73.9719,40.7617,6,213",
+   "png": "closeup-432park-desktop.png",
+   "frames": 61,
+   "drawnFrames": 61,
+   "drawCallsMedian": 22,
+   "drawCallsMax": 22,
+   "fps": 60,
+   "offscreenMax": 0,
+   "errors": [],
+   "warnings": [
+    "THREE.Clock: This module has been deprecated. Please use THREE.Timer instead.",
+    "The resource http://localhost:3266/_next/static/chunks/01rm0g65-2dbo.css was preloaded using link preload but not used within a few seconds from the window's load event. Please make sure it has an appropriate `as` value and it is preloaded intentionally."
+   ],
+   "pageErrors": [],
+   "external": [],
+   "failed": []
+  },
+  "270park desktop": {
+   "q": "cam=-73.9760,40.7560,6,211",
+   "png": "closeup-270park-desktop.png",
+   "frames": 61,
+   "drawnFrames": 61,
+   "drawCallsMedian": 23,
+   "drawCallsMax": 23,
+   "fps": 60,
+   "offscreenMax": 0,
+   "errors": [],
+   "warnings": [
+    "THREE.Clock: This module has been deprecated. Please use THREE.Timer instead.",
+    "The resource http://localhost:3266/_next/static/chunks/01rm0g65-2dbo.css was preloaded using link preload but not used within a few seconds from the window's load event. Please make sure it has an appropriate `as` value and it is preloaded intentionally."
+   ],
+   "pageErrors": [],
+   "external": [],
+   "failed": []
+  },
+  "flatiron desktop": {
+   "q": "cam=-73.9897,40.7411,6,47",
+   "png": "closeup-flatiron-desktop.png",
+   "frames": 61,
+   "drawnFrames": 61,
+   "drawCallsMedian": 22,
+   "drawCallsMax": 22,
+   "fps": 60,
+   "offscreenMax": 0,
+   "errors": [],
+   "warnings": [
+    "THREE.Clock: This module has been deprecated. Please use THREE.Timer instead.",
+    "The resource http://localhost:3266/_next/static/chunks/01rm0g65-2dbo.css was preloaded using link preload but not used within a few seconds from the window's load event. Please make sure it has an appropriate `as` value and it is preloaded intentionally."
+   ],
+   "pageErrors": [],
+   "external": [],
+   "failed": []
+  },
+  "windows-midtown mobile": {
+   "q": "cam=-73.9800,40.7540,3",
+   "png": "closeup-windows-midtown-mobile.png",
+   "frames": 34,
+   "drawnFrames": 34,
+   "drawCallsMedian": 23,
+   "drawCallsMax": 23,
+   "fps": 39.6,
+   "offscreenMax": 0,
+   "errors": [],
+   "warnings": [
+    "THREE.Clock: This module has been deprecated. Please use THREE.Timer instead.",
+    "The resource http://localhost:3266/_next/static/chunks/01rm0g65-2dbo.css was preloaded using link preload but not used within a few seconds from the window's load event. Please make sure it has an appropriate `as` value and it is preloaded intentionally."
+   ],
+   "pageErrors": [],
+   "external": [],
+   "failed": []
+  },
+  "windows-fidi mobile": {
+   "q": "cam=-74.0000,40.7060,2.5",
+   "png": "closeup-windows-fidi-mobile.png",
+   "frames": 52,
+   "drawnFrames": 52,
+   "drawCallsMedian": 23,
+   "drawCallsMax": 23,
+   "fps": 51,
+   "offscreenMax": 0,
+   "errors": [],
+   "warnings": [
+    "THREE.Clock: This module has been deprecated. Please use THREE.Timer instead.",
+    "The resource http://localhost:3266/_next/static/chunks/01rm0g65-2dbo.css was preloaded using link preload but not used within a few seconds from the window's load event. Please make sure it has an appropriate `as` value and it is preloaded intentionally."
+   ],
+   "pageErrors": [],
+   "external": [],
+   "failed": []
+  },
+  "esb mobile": {
+   "q": "cam=-73.9856,40.7483,5,220",
+   "png": "closeup-esb-mobile.png",
+   "frames": 32,
+   "drawnFrames": 32,
+   "drawCallsMedian": 23,
+   "drawCallsMax": 23,
+   "fps": 31.5,
+   "offscreenMax": 47,
+   "errors": [],
+   "warnings": [
+    "THREE.Clock: This module has been deprecated. Please use THREE.Timer instead."
+   ],
+   "pageErrors": [],
+   "external": [],
+   "failed": []
+  },
+  "owtc mobile": {
+   "q": "cam=-74.0133,40.7131,4.5,270",
+   "png": "closeup-owtc-mobile.png",
+   "frames": 61,
+   "drawnFrames": 61,
+   "drawCallsMedian": 23,
+   "drawCallsMax": 23,
+   "fps": 60,
+   "offscreenMax": 0,
+   "errors": [],
+   "warnings": [
+    "THREE.Clock: This module has been deprecated. Please use THREE.Timer instead.",
+    "The resource http://localhost:3266/_next/static/chunks/01rm0g65-2dbo.css was preloaded using link preload but not used within a few seconds from the window's load event. Please make sure it has an appropriate `as` value and it is preloaded intentionally."
+   ],
+   "pageErrors": [],
+   "external": [],
+   "failed": []
+  },
+  "vanderbilt mobile": {
+   "q": "cam=-73.9785,40.7530,6,213",
+   "png": "closeup-vanderbilt-mobile.png",
+   "frames": 61,
+   "drawnFrames": 61,
+   "drawCallsMedian": 21,
+   "drawCallsMax": 21,
+   "fps": 60,
+   "offscreenMax": 0,
+   "errors": [],
+   "warnings": [
+    "THREE.Clock: This module has been deprecated. Please use THREE.Timer instead.",
+    "The resource http://localhost:3266/_next/static/chunks/01rm0g65-2dbo.css was preloaded using link preload but not used within a few seconds from the window's load event. Please make sure it has an appropriate `as` value and it is preloaded intentionally."
+   ],
+   "pageErrors": [],
+   "external": [],
+   "failed": []
+  },
+  "chrysler mobile": {
+   "q": "cam=-73.9753,40.7517,6,160",
+   "png": "closeup-chrysler-mobile.png",
+   "frames": 61,
+   "drawnFrames": 61,
+   "drawCallsMedian": 21,
+   "drawCallsMax": 21,
+   "fps": 60.1,
+   "offscreenMax": 0,
+   "errors": [],
+   "warnings": [
+    "THREE.Clock: This module has been deprecated. Please use THREE.Timer instead.",
+    "The resource http://localhost:3266/_next/static/chunks/01rm0g65-2dbo.css was preloaded using link preload but not used within a few seconds from the window's load event. Please make sure it has an appropriate `as` value and it is preloaded intentionally."
+   ],
+   "pageErrors": [],
+   "external": [],
+   "failed": []
+  },
+  "432park mobile": {
+   "q": "cam=-73.9719,40.7617,6,213",
+   "png": "closeup-432park-mobile.png",
+   "frames": 61,
+   "drawnFrames": 61,
+   "drawCallsMedian": 21,
+   "drawCallsMax": 21,
+   "fps": 60,
+   "offscreenMax": 0,
+   "errors": [],
+   "warnings": [
+    "THREE.Clock: This module has been deprecated. Please use THREE.Timer instead.",
+    "The resource http://localhost:3266/_next/static/chunks/01rm0g65-2dbo.css was preloaded using link preload but not used within a few seconds from the window's load event. Please make sure it has an appropriate `as` value and it is preloaded intentionally."
+   ],
+   "pageErrors": [],
+   "external": [],
+   "failed": []
+  },
+  "270park mobile": {
+   "q": "cam=-73.9760,40.7560,6,211",
+   "png": "closeup-270park-mobile.png",
+   "frames": 61,
+   "drawnFrames": 61,
+   "drawCallsMedian": 21,
+   "drawCallsMax": 21,
+   "fps": 60,
+   "offscreenMax": 0,
+   "errors": [],
+   "warnings": [
+    "THREE.Clock: This module has been deprecated. Please use THREE.Timer instead.",
+    "The resource http://localhost:3266/_next/static/chunks/01rm0g65-2dbo.css was preloaded using link preload but not used within a few seconds from the window's load event. Please make sure it has an appropriate `as` value and it is preloaded intentionally."
+   ],
+   "pageErrors": [],
+   "external": [],
+   "failed": []
+  },
+  "flatiron mobile": {
+   "q": "cam=-73.9897,40.7411,6,47",
+   "png": "closeup-flatiron-mobile.png",
+   "frames": 61,
+   "drawnFrames": 61,
+   "drawCallsMedian": 22,
+   "drawCallsMax": 22,
+   "fps": 60,
+   "offscreenMax": 0,
+   "errors": [],
+   "warnings": [
+    "THREE.Clock: This module has been deprecated. Please use THREE.Timer instead.",
+    "The resource http://localhost:3266/_next/static/chunks/01rm0g65-2dbo.css was preloaded using link preload but not used within a few seconds from the window's load event. Please make sure it has an appropriate `as` value and it is preloaded intentionally."
+   ],
+   "pageErrors": [],
+   "external": [],
+   "failed": []
+  },
+  "windows-midtown desktop rm": {
+   "q": "cam=-73.9800,40.7540,3",
+   "pngs": [
+    "closeup-windows-midtown-rm-t4s.png",
+    "closeup-windows-midtown-rm-t6.5s.png"
+   ],
+   "diff": {
+    "width": 1440,
+    "height": 900,
+    "diffPixels": 0,
+    "changedPixels": 0
+   },
+   "errors": [],
+   "warnings": [
+    "THREE.Clock: This module has been deprecated. Please use THREE.Timer instead.",
+    "The resource http://localhost:3266/_next/static/chunks/01rm0g65-2dbo.css was preloaded using link preload but not used within a few seconds from the window's load event. Please make sure it has an appropriate `as` value and it is preloaded intentionally."
+   ],
+   "pageErrors": [],
+   "external": [],
+   "failed": []
+  },
+  "esb desktop rm": {
+   "q": "cam=-73.9856,40.7483,5,220",
+   "pngs": [
+    "closeup-esb-rm-t4s.png",
+    "closeup-esb-rm-t6.5s.png"
+   ],
+   "diff": {
+    "width": 1440,
+    "height": 900,
+    "diffPixels": 0,
+    "changedPixels": 0
+   },
+   "errors": [],
+   "warnings": [
+    "THREE.Clock: This module has been deprecated. Please use THREE.Timer instead.",
+    "The resource http://localhost:3266/_next/static/chunks/01rm0g65-2dbo.css was preloaded using link preload but not used within a few seconds from the window's load event. Please make sure it has an appropriate `as` value and it is preloaded intentionally."
+   ],
+   "pageErrors": [],
+   "external": [],
+   "failed": []
+  }
+ },
+ "seconds": 152.7
+}

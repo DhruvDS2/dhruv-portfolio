@@ -26,6 +26,7 @@ import { FRAMING, INTRO } from "../constants"
 import { loadSubway } from "../loaders"
 import { ribbonWidth, type RibbonWidth } from "../scene/SubwayLines"
 import { LABEL_STYLE as L } from "../scene/labels/config"
+import { createKeepOutProbe } from "../scene/labels/keepout"
 import { broadwayPath, layoutStations, type LinePath, type StationLayout } from "./path"
 import { createLineMesh, LINE_STYLE } from "./line"
 import { createStationMesh, stationPx, STATION_STYLE } from "./stations"
@@ -243,6 +244,8 @@ function Line({ path, stations, reducedMotion, onOpen, mountAt }: {
   }
 
   const widthScratch = useMemo<RibbonWidth>(() => ({ scale: 1, core: 1, gap: 1, spacing: 1 }), [])
+  // Same phone keep-out band as the landmark labels: the hero copy's measured fade (p6-to-i #2).
+  const keepOutProbe = useMemo(createKeepOutProbe, [])
 
   useFrame((state, delta) => {
     const group = groupRef.current
@@ -305,7 +308,7 @@ function Line({ path, stations, reducedMotion, onOpen, mountAt }: {
     const fontPx = mobile ? L.mobileFontPx : L.fontPx
     const ks = fontPx / L.fontPx
     const keepOut: Box = mobile
-      ? [-Infinity, height * (1 - FRAMING.mobileCopyFrac), Infinity, Infinity]
+      ? [-Infinity, height - keepOutProbe.topBandPx(state.gl.domElement), Infinity, Infinity]
       : [-Infinity, -Infinity, FRAMING.desktopCopyPx, Infinity]
     const cap = L.capEm * fontPx, desc = L.descentEm * fontPx
     const halfH = (cap + desc) / 2, stepPx = cap + desc + 2 * L.padPx + 1

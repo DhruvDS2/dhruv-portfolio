@@ -1,0 +1,128 @@
+{
+ "url": "/about",
+ "lighthouse": "13.6.0",
+ "formFactor": "mobile",
+ "throttling": "simulate",
+ "cpuSlowdown": 4,
+ "performance": 93,
+ "fcp": "0.9 s",
+ "lcp": "0.9 s",
+ "tbt": "320 ms",
+ "si": "1.7 s",
+ "cls": "0",
+ "tti": "5.9 s",
+ "longTasks": [
+  {
+   "url": "/_next/static/chunks/39_j1bdzreq0m.js",
+   "start": 5724,
+   "duration": 193
+  },
+  {
+   "url": "/_next/static/chunks/39_j1bdzreq0m.js",
+   "start": 2705,
+   "duration": 175
+  },
+  {
+   "url": "/_next/static/chunks/2p-2co6jra26d.js",
+   "start": 5566,
+   "duration": 158
+  },
+  {
+   "url": "/_next/static/chunks/2p-2co6jra26d.js",
+   "start": 6057,
+   "duration": 137
+  },
+  {
+   "url": "/about",
+   "start": 737,
+   "duration": 131
+  },
+  {
+   "url": "/_next/static/chunks/2p-2co6jra26d.js",
+   "start": 5984,
+   "duration": 73
+  },
+  {
+   "url": "/_next/static/chunks/2p-2co6jra26d.js",
+   "start": 5917,
+   "duration": 67
+  },
+  {
+   "url": "/about",
+   "start": 676,
+   "duration": 61
+  },
+  {
+   "url": "/_next/static/chunks/2p-2co6jra26d.js",
+   "start": 6194,
+   "duration": 57
+  },
+  {
+   "url": "/about",
+   "start": 625,
+   "duration": 51
+  }
+ ],
+ "mainThread": [
+  [
+   "Script Evaluation",
+   2045
+  ],
+  [
+   "Other",
+   490
+  ],
+  [
+   "Style & Layout",
+   327
+  ],
+  [
+   "Script Parsing & Compilation",
+   95
+  ],
+  [
+   "Rendering",
+   61
+  ],
+  [
+   "Garbage Collection",
+   36
+  ],
+  [
+   "Parse HTML & CSS",
+   35
+  ]
+ ],
+ "bootup": [
+  {
+   "url": "/_next/static/chunks/2p-2co6jra26d.js",
+   "total": 1664,
+   "scripting": 1386,
+   "parse": 51
+  },
+  {
+   "url": "/_next/static/chunks/39_j1bdzreq0m.js",
+   "total": 516,
+   "scripting": 482,
+   "parse": 12
+  },
+  {
+   "url": "/about",
+   "total": 488,
+   "scripting": 60,
+   "parse": 9
+  },
+  {
+   "url": "Unattributable",
+   "total": 259,
+   "scripting": 13,
+   "parse": 0
+  },
+  {
+   "url": "/_next/static/chunks/1r4tpu9kyu516.js",
+   "total": 72,
+   "scripting": 55,
+   "parse": 8
+  }
+ ]
+}

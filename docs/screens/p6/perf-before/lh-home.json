@@ -1,0 +1,124 @@
+{
+ "url": "/",
+ "lighthouse": "13.6.0",
+ "formFactor": "mobile",
+ "throttling": "simulate",
+ "cpuSlowdown": 4,
+ "performance": 67,
+ "fcp": "0.9 s",
+ "lcp": "0.9 s",
+ "tbt": "5,000 ms",
+ "si": "4.5 s",
+ "cls": "0",
+ "tti": "10.8 s",
+ "longTasks": [
+  {
+   "url": "/_next/static/chunks/2p-2co6jra26d.js",
+   "start": 6389,
+   "duration": 1492
+  },
+  {
+   "url": "/_next/static/chunks/2p-2co6jra26d.js",
+   "start": 8928,
+   "duration": 1331
+  },
+  {
+   "url": "/_next/static/chunks/39_j1bdzreq0m.js",
+   "start": 7881,
+   "duration": 1047
+  },
+  {
+   "url": "/",
+   "start": 721,
+   "duration": 883
+  },
+  {
+   "url": "/_next/static/chunks/2p-2co6jra26d.js",
+   "start": 10259,
+   "duration": 526
+  },
+  {
+   "url": "/",
+   "start": 1644,
+   "duration": 180
+  },
+  {
+   "url": "/_next/static/chunks/turbopack-2u1d16houkiyo.js",
+   "start": 2478,
+   "duration": 97
+  },
+  {
+   "url": "Unattributable",
+   "start": 604,
+   "duration": 71
+  }
+ ],
+ "mainThread": [
+  [
+   "Script Evaluation",
+   7295
+  ],
+  [
+   "Other",
+   486
+  ],
+  [
+   "Style & Layout",
+   346
+  ],
+  [
+   "Script Parsing & Compilation",
+   92
+  ],
+  [
+   "Parse HTML & CSS",
+   79
+  ],
+  [
+   "Garbage Collection",
+   53
+  ],
+  [
+   "Rendering",
+   45
+  ]
+ ],
+ "bootup": [
+  {
+   "url": "/_next/static/chunks/2p-2co6jra26d.js",
+   "total": 5289,
+   "scripting": 5113,
+   "parse": 52
+  },
+  {
+   "url": "/",
+   "total": 1355,
+   "scripting": 890,
+   "parse": 6
+  },
+  {
+   "url": "/_next/static/chunks/39_j1bdzreq0m.js",
+   "total": 1201,
+   "scripting": 1104,
+   "parse": 13
+  },
+  {
+   "url": "Unattributable",
+   "total": 301,
+   "scripting": 14,
+   "parse": 0
+  },
+  {
+   "url": "/_next/static/chunks/turbopack-2u1d16houkiyo.js",
+   "total": 98,
+   "scripting": 93,
+   "parse": 1
+  },
+  {
+   "url": "/_next/static/chunks/1r4tpu9kyu516.js",
+   "total": 82,
+   "scripting": 66,
+   "parse": 8
+  }
+ ]
+}

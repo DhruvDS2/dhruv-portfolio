@@ -1,0 +1,77 @@
+{
+ "suite": "nowebgl",
+ "base": "http://localhost:3266",
+ "gpu": "ANGLE (Apple, ANGLE Metal Renderer: Apple M2, Unspecified Version)",
+ "when": "2026-11-22T22:39:56.046Z",
+ "routes": {
+  "/ desktop": {
+   "webgl2": false,
+   "webgl": false,
+   "h1": "DhruvSharma",
+   "h1Visible": true,
+   "canvasCount": 0,
+   "appError": false,
+   "textLength": 2198,
+   "links": 31,
+   "png": "nowebgl-home-desktop.png",
+   "errors": [],
+   "warnings": [
+    "The resource http://localhost:3266/_next/static/chunks/01rm0g65-2dbo.css was preloaded using link preload but not used within a few seconds from the window's load event. Please make sure it has an appropriate `as` value and it is preloaded intentionally."
+   ],
+   "pageErrors": [],
+   "external": [],
+   "failed": []
+  },
+  "/ mobile": {
+   "webgl2": false,
+   "webgl": false,
+   "h1": "DhruvSharma",
+   "h1Visible": true,
+   "canvasCount": 0,
+   "appError": false,
+   "textLength": 2185,
+   "links": 31,
+   "png": "nowebgl-home-mobile.png",
+   "errors": [],
+   "warnings": [
+    "The resource http://localhost:3266/_next/static/chunks/01rm0g65-2dbo.css was preloaded using link preload but not used within a few seconds from the window's load event. Please make sure it has an appropriate `as` value and it is preloaded intentionally."
+   ],
+   "pageErrors": [],
+   "external": [],
+   "failed": []
+  },
+  "/about desktop": {
+   "webgl2": false,
+   "webgl": false,
+   "h1": "About,A",
+   "h1Visible": true,
+   "canvasCount": 0,
+   "appError": false,
+   "textLength": 2226,
+   "links": 31,
+   "png": "nowebgl-about-desktop.png",
+   "errors": [],
+   "warnings": [],
+   "pageErrors": [],
+   "external": [],
+   "failed": []
+  },
+  "/about mobile": {
+   "webgl2": false,
+   "webgl": false,
+   "h1": "About,A",
+   "h1Visible": true,
+   "canvasCount": 0,
+   "appError": false,
+   "textLength": 2224,
+   "links": 31,
+   "png": "nowebgl-about-mobile.png",
+   "errors": [],
+   "warnings": [],
+   "pageErrors": [],
+   "external": [],
+   "failed": []
+  }
+ },
+ "seconds": 30.4
+}

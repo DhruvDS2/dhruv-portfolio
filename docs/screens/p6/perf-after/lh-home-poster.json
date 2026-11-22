@@ -1,0 +1,139 @@
+{
+ "url": "/",
+ "lighthouse": "13.6.0",
+ "formFactor": "mobile",
+ "throttling": "simulate",
+ "cpuSlowdown": 4,
+ "performance": 92,
+ "fcp": "0.9 s",
+ "lcp": "0.9 s",
+ "tbt": "340 ms",
+ "si": "1.9 s",
+ "cls": "0",
+ "tti": "6.0 s",
+ "longTasks": [
+  {
+   "url": "/_next/static/chunks/39_j1bdzreq0m.js",
+   "start": 5795,
+   "duration": 197
+  },
+  {
+   "url": "/_next/static/chunks/2p-2co6jra26d.js",
+   "start": 5643,
+   "duration": 152
+  },
+  {
+   "url": "/_next/static/chunks/2p-2co6jra26d.js",
+   "start": 6256,
+   "duration": 146
+  },
+  {
+   "url": "/_next/static/chunks/2p-2co6jra26d.js",
+   "start": 5992,
+   "duration": 145
+  },
+  {
+   "url": "/",
+   "start": 862,
+   "duration": 134
+  },
+  {
+   "url": "/",
+   "start": 774,
+   "duration": 88
+  },
+  {
+   "url": "/",
+   "start": 996,
+   "duration": 83
+  },
+  {
+   "url": "/_next/static/chunks/turbopack-2u1d16houkiyo.js",
+   "start": 2992,
+   "duration": 83
+  },
+  {
+   "url": "/_next/static/chunks/2p-2co6jra26d.js",
+   "start": 6178,
+   "duration": 78
+  },
+  {
+   "url": "Unattributable",
+   "start": 602,
+   "duration": 72
+  },
+  {
+   "url": "Unattributable",
+   "start": 674,
+   "duration": 66
+  }
+ ],
+ "mainThread": [
+  [
+   "Script Evaluation",
+   1959
+  ],
+  [
+   "Other",
+   543
+  ],
+  [
+   "Style & Layout",
+   294
+  ],
+  [
+   "Script Parsing & Compilation",
+   88
+  ],
+  [
+   "Rendering",
+   56
+  ],
+  [
+   "Parse HTML & CSS",
+   56
+  ],
+  [
+   "Garbage Collection",
+   25
+  ]
+ ],
+ "bootup": [
+  {
+   "url": "/_next/static/chunks/2p-2co6jra26d.js",
+   "total": 1642,
+   "scripting": 1378,
+   "parse": 50
+  },
+  {
+   "url": "/",
+   "total": 489,
+   "scripting": 93,
+   "parse": 5
+  },
+  {
+   "url": "/_next/static/chunks/39_j1bdzreq0m.js",
+   "total": 354,
+   "scripting": 321,
+   "parse": 11
+  },
+  {
+   "url": "Unattributable",
+   "total": 308,
+   "scripting": 9,
+   "parse": 0
+  },
+  {
+   "url": "/_next/static/chunks/turbopack-2u1d16houkiyo.js",
+   "total": 84,
+   "scripting": 80,
+   "parse": 1
+  },
+  {
+   "url": "/_next/static/chunks/1r4tpu9kyu516.js",
+   "total": 67,
+   "scripting": 50,
+   "parse": 8
+  }
+ ]
+}

@@ -146,6 +146,7 @@ export interface CityApi {               // exposed by <City> via ref, used by p
 
 ### 2.4 Data formats (owned by Lane D)
 - `city2.bin`, CTY2: header `"CTY2"`, u32 count, u8 fieldsPerRecord, 3 padding bytes, then count × N float32 values.
+- **city.bin is CTY3 (part 6, Nov 22):** magic `CTY3` (readers also accept `CTY2`), uint32 count, uint8 stride (8), 3 pad, then count × 8 float32 `[cx, cz, w, d, angle, hM, delay, borough]` (unchanged, same order), then a trailer `META` + uint32 length + UTF-8 JSON `{version, manhattanCount, p90M, gridAngleManhattan, gridAngleAll, bounds{minX,maxX,minZ,maxZ,maxHM}}`, computed by build-city.mjs from the packed records and verified bit-for-bit by check-orientation.mjs. The records are the GPU instance buffer: Buildings.tsx binds them directly and places boxes in the vertex shader. `CityData` gained `meta` (null for CTY2) and optional `derived` (worker results).
   - Fields: `cx, cz, w, d, angle, hM, delay, borough`. **Height is stored in metres; scaling happens in the shader** (`verticalScale`).
   - **Field 8, `borough` (v1 part 5, fieldsPerRecord 7 → 8):** the borough code as a float, from the footprint's `base_bbl` first digit (1 Manhattan, 2 Bronx, 3 Brooklyn, 4 Queens, 5 Staten Island; the same numbering as gthc-hcne's `borocode`). Readers index records with the header's stride, never `i * 7` (`loaders.ts`, `City.tsx`, `Buildings.tsx`, `stats.mjs`, `check-orientation.mjs`); `CityData.borough` is a `Uint8Array` (null for old 7-field files) and `CTY2_FIELD`/`BOROUGH_CODE` name the indices. Manhattan comes first in the file; `delay` is normalised to Manhattan's farthest record (clamped to 1), so adding scenery doesn't change Manhattan's rise.
 - `subway.json`: `{ routes: [{ id, color, polylines: [[x,z][]] }], stations: [{ id, name, x, z, routes: string[] }] }`
@@ -258,7 +259,7 @@ Lanes can run in parallel unless a "depends on" says otherwise.
 - drei `<Text>`, JetBrains Mono `.ttf` from `/fonts/`, 11–12px equivalent at the default zoom. Labels are offset up and to the right and kept upright by billboarding.
 - Tier 1 is visible at the core view; tier 2 when zoom > 1.6×.
 - Collision avoidance: hide lower-priority labels that overlap, using a screen-space check each frame with refs only.
-- The "Times Square" marker doubles as the "You are here" pulse (a red `#EE352E` ring, 2s loop, off under reduced motion).
+- The "Times Square" marker doubles as the "You are here" pulse (a red `#D82233` ring, 2s loop, off under reduced motion).
 
 **B5. Iconic models** (Phase 2; depends on B1)
 - Hide each matched box with an instance attribute `aHidden = 1` and replace it with a hand-built low-poly model, using the same three-tone shader:

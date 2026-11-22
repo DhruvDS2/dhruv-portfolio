@@ -13,9 +13,10 @@ import styles from "./poster.module.css"
  *   section routes  fixed, so the page band shows it like it shows the map
  *   anything else   hidden
  *
- * Decorative only (aria-hidden): the HTML copy is the content. The image is a CSS background that
- * exists only under [data-webgl="off"], so nothing is fetched while WebGL works. Without
- * JavaScript the <noscript> copy shows it (no JS means no map either).
+ * Decorative only (aria-hidden): the HTML copy is the content. With WebGL it is also the loading
+ * state (PERF-RUN item 3, part 6): it covers the canvas until the scene first draws its buildings
+ * (html[data-city="drawn"], set by @dhruv/city's Buildings), then fades out. Without JavaScript the
+ * <noscript> copy shows it (no JS means no map either).
  */
 export function PosterFallback() {
   const pathname = usePathname()

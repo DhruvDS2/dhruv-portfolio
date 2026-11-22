@@ -1,4 +1,4 @@
-# Unattended queue, Nov 22, 2026 (Dhruv away ~45 min from ~16:55)
+# Unattended queue, Nov 22, 2026 (Dhruv away ~45 min from ~16:44)
 
 Saved verbatim from Dhruv's message, so a crash can't lose it (the Nov 21 queue lived only in the session).
 
@@ -26,7 +26,7 @@ Saved verbatim from Dhruv's message, so a crash can't lose it (the Nov 21 queue 
 > - the command to preview next locally
 
 ## Orchestrator plan (Lane I)
-- Running at ~16:55: T2 ride camera, P6 part 6 perf (expanded by PERF-RUN.md), G34 globe camera + UI. One free slot → the P2 pages lane now (no P1 lane is unblocked yet).
+- Running at ~16:44: T2 ride camera, P6 part 6 perf (expanded by PERF-RUN.md), G34 globe camera + UI. One free slot → the P2 pages lane now (no P1 lane is unblocked yet).
 - When T2 merges: start S1 + T4 together. If no second slot is free, pause the lowest-priority lane (P2 pages: commit WIP, stop) and resume it later.
 - When P6's audit confirms window lights + iconic buildings: start zones Lane E (decision 30).
 - When S1 + T4 are merged: end-to-end wiring (nav/zone click → ride → dive → fold → page → back), by resuming T4 on the merged code.
@@ -34,4 +34,7 @@ Saved verbatim from Dhruv's message, so a crash can't lose it (the Nov 21 queue 
 - Lane status lives in this file's log below and in docs/gates/decisions.md.
 
 ## Log
-- 16:55 queue saved.
+- 16:44 queue saved.
+- 16:49 T2 merged (8c6ff79, + t2-to-i). P2 pages lane paused after its audit (wip 5c44fa1; plan in its p2-to-i.md). S1 (dive camera) + T4 (ride wiring) started together. P6 verdict for decision 13: PASS (docs/gates/part6-1646.md on lane/p6-perf-safety) → Lane E cleared, waits for the next free slot. P6 now also owns SubwayLines/subwayStyle/Trains; City.tsx build order waits for S1.
+- 17:12 G34 (globe G3+G4) merged; Lane E started in its slot. Running: P6, S1, T4, E. Paused: P2 pages.
+- 17:16 P6 merged (Lighthouse mobile 92/92). Running: S1, T4, E. Free slot → resume P2 pages.

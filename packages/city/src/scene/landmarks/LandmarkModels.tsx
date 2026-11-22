@@ -2,27 +2,35 @@
 // Iconic landmark models (Lane B, B5): every hand-built model in ONE merged, non-indexed
 // geometry and ONE ShaderMaterial, so all of them cost a single draw call. The instanced boxes
 // they replace are collapsed by CityBuildings (aHidden, from the same cached landmarkScene()).
-import { useEffect, useLayoutEffect, useMemo, useRef } from "react"
-import { useFrame } from "@react-three/fiber"
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
+import { useFrame, useThree } from "@react-three/fiber"
 import * as THREE from "three"
 import type { CityData } from "../../loaders"
 import { COLORS, INTRO, UNITS_PER_METRE, VERTICAL, WINDOWS } from "../../constants"
-import { outerMask, percentile, sideLight } from "../Buildings"
+import { cityLight, manhattanP90 } from "../Buildings"
 import { createWindowUniforms, updateWindowUniforms } from "../shaders/windows"
 import { landmarkFragmentShader, landmarkVertexShader } from "./modelShader"
 import { landmarkScene } from "./sites"
+import { sceneState, whenIdle } from "./state"
 
 const srgb = (hex: string) => new THREE.Color(hex).convertLinearToSRGB()
 
-export function LandmarkModels({
-  city,
-  reducedMotion = false,
-  verticalScale = VERTICAL.scaleDefault,
-}: {
+interface LandmarkModelsProps {
   city: CityData
   reducedMotion?: boolean
   verticalScale?: number
-}) {
+}
+
+// PERF-RUN item 4 (part 6): the models are not needed for the first frames (the blocks they
+// replace stand in for them until they are drawn, landmarks/state.ts), so they mount when the
+// main thread is first idle after the scene appears, and compile their program off the main thread.
+export function LandmarkModels(props: LandmarkModelsProps) {
+  const [go, setGo] = useState(false)
+  useEffect(() => whenIdle(() => setGo(true), 1000), [])
+  return go ? <Models {...props} /> : null
+}
+
+function Models({ city, reducedMotion = false, verticalScale = VERTICAL.scaleDefault }: LandmarkModelsProps) {
   const meshRef = useRef<THREE.Mesh>(null)
   const riseStart = useRef<number | null>(null)
   const time = useRef(0)
@@ -37,16 +45,8 @@ export function LandmarkModels({
     geo.setAttribute("aSite", new THREE.BufferAttribute(scene.site, 4))
     geo.setAttribute("aStyle", new THREE.BufferAttribute(scene.style, 2))
     // Same tone references as CityBuildings: Manhattan's p90 and street-grid light (part 5's
-    // outer-borough scenery is left out of both, exactly as Buildings.tsx does).
-    const { count, stride, data } = city
-    const outer = outerMask(city)
-    const heights: number[] = []
-    for (let i = 0; i < count; i++) if (!outer[i]) heights.push(data[i * stride + 5])
-    return {
-      geometry: geo,
-      p90: Math.max(percentile(Float32Array.from(heights), 0.9), 1e-3),
-      light: sideLight(data, count, stride, outer),
-    }
+    // outer-borough scenery is left out of both), precomputed in CTY3's META since part 6.
+    return { geometry: geo, p90: manhattanP90(city), light: cityLight(city) }
   }, [city, scene])
 
   // Dev: per-model triangle counts and the boxes each model replaced.
@@ -95,15 +95,31 @@ export function LandmarkModels({
     return () => { mesh.onBeforeRender = () => {} }
   }, [win, geometry, material])
 
-  // Rise intro: the same timing as CityBuildings (INTRO.riseMs, from mount).
+  // Non-blocking compile, then draw and let CityBuildings drop the boxes it was standing in with.
+  const { gl, camera, scene: root } = useThree()
+  useLayoutEffect(() => {
+    const mesh = meshRef.current
+    if (!mesh) return
+    let live = true
+    mesh.visible = true // compile() only visits visible objects
+    const done = gl.compileAsync(mesh, camera, root)
+    mesh.visible = false
+    done.catch(() => {}).then(() => { if (live) { mesh.visible = true; sceneState(city).modelsShown = true } })
+    return () => { live = false; sceneState(city).modelsShown = false }
+  }, [gl, camera, root, geometry, material, city])
+
+  // Rise intro: on CityBuildings' clock (landmarks/state.ts), so a late mount still rises with
+  // the blocks around it; until the buildings start, hold at 0.
   useFrame(({ clock }) => {
     time.current = reducedMotion ? 0 : clock.elapsedTime
     const u = material.uniforms.uRise
     if (reducedMotion || u.value >= 1) return
-    if (riseStart.current === null) riseStart.current = clock.elapsedTime
-    u.value = Math.min((clock.elapsedTime - riseStart.current) / (INTRO.riseMs / 1000), 1)
+    const start = sceneState(city).riseStart
+    if (start === null) return
+    riseStart.current = start
+    u.value = Math.min((clock.elapsedTime - start) / (INTRO.riseMs / 1000), 1)
   })
 
   if (scene.models.length === 0) return null
-  return <mesh ref={meshRef} geometry={geometry} material={material} frustumCulled={false} />
+  return <mesh ref={meshRef} geometry={geometry} material={material} frustumCulled={false} visible={false} />
 }

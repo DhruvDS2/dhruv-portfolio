@@ -1,0 +1,73 @@
+{
+  "mode": "chromium new-headless (ANGLE/Metal GPU)",
+  "base": "http://localhost:3240",
+  "when": "2026-11-22T23:09:37.500Z",
+  "viewports": {
+    "desktop": {
+      "canvasBeforeScroll": 0,
+      "spin": {
+        "rafFps": 60,
+        "globeFramesPerS": 60.5,
+        "drawCallsMedian": 6,
+        "drawCallsMax": 6
+      },
+      "afterFlightIdle": {
+        "rafFps": 60,
+        "globeFramesPerS": 61,
+        "drawCallsMedian": 6,
+        "drawCallsMax": 6
+      },
+      "offscreen": {
+        "rafFps": 60,
+        "globeFramesPerS": 0,
+        "drawCallsMedian": 0,
+        "drawCallsMax": 0
+      },
+      "errors": []
+    },
+    "mobile": {
+      "canvasBeforeScroll": 0,
+      "spin": {
+        "rafFps": 60,
+        "globeFramesPerS": 60.5,
+        "drawCallsMedian": 6,
+        "drawCallsMax": 6
+      },
+      "afterFlightIdle": {
+        "rafFps": 60,
+        "globeFramesPerS": 61,
+        "drawCallsMedian": 6,
+        "drawCallsMax": 6
+      },
+      "offscreen": {
+        "rafFps": 60,
+        "globeFramesPerS": 0,
+        "drawCallsMedian": 0,
+        "drawCallsMax": 0
+      },
+      "errors": []
+    }
+  },
+  "keyboard": {
+    "current": "04Bangalore",
+    "live": "Stop 4 of 10: Bangalore",
+    "focused": "#chapter-bangalore",
+    "chapterActive": "chapter-bangalore"
+  },
+  "reducedMotion": {
+    "errors": []
+  },
+  "noWebGL": {
+    "stage": false,
+    "stripLinks": 10,
+    "card": true,
+    "errors": [
+      "Cannot read properties of null (reading 'canvas')"
+    ]
+  },
+  "noJS": {
+    "stageVisible": false,
+    "stripLinks": 10,
+    "card": 1
+  }
+}

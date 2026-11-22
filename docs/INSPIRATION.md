@@ -112,3 +112,14 @@ The sheet itself is the signage band (DESIGN.md §4, `.sg-band`) turned upside d
 | White Desert (white-desert-ebba29) | Map, Scroll Animations | A single route drawn over a dark grayscale map, base + drawn progress | `drawProgress` / `uProgress` in `journey.ts` |
 | Iceberg (icebergdoc-9rmhp1) | 3D, Portfolio | Grayscale markers with one active marker in colour; list ↔ globe sync (for G4) | `activeStop` (`journey.ts` dot size, `labels.ts`) |
 | Horizonte Village (horizonte-village-xlynia) | Map, Card Hover | Numbered places in a strip synced with the pins; small uppercase mono labels (for G4) | `labels.ts` numbers; G4 strip |
+
+### Globe v2 G3 + G4 (Lane G34, 2026-11-22)
+| Site | Category | What we took | Where in the code |
+|---|---|---|---|
+| Seasats (details: seasats-b51c6c) | 3D globe | Drag inertia: ×0.9/frame → τ 0.16 s coast; release velocity from the last 100 ms | `packages/globe/src/controls.ts` (inertia), `constants.ts` CONTROLS |
+| Dub (dub-95cc6f) | 3D globe | Idle auto-rotate that stops once the visitor takes over; the section crop | `controls.ts` (idle spin), `components/globe/index.tsx` FRAMING |
+| Flabbergast / World (flabbergast-unvlpn) | 3D globe | Select = stop the spin + a ~1 s camera tween to the place | `controls.ts` focusStop / fly |
+| Iceberg (icebergdoc-9rmhp1) | 3D, Portfolio | List ↔ globe sync with one active marker | `components/globe/index.tsx` (select, chapter observer) |
+| Horizonte Village (horizonte-village-xlynia) | Map | Numbered strip of places under the map, active in full ink | `components/globe/index.tsx` (strip) |
+| Heidelberg Materials (heidelbergmaterials-yh1qyp) | 3D | ctrl+wheel as the zoom modifier; a plain wheel stays the page's | `controls.ts` onWheel |
+| Alexandre Araujo, About (alexandre-araujo-a4950e) | List, About | Scroll-driven active entry in full ink with a small date badge, the rest gray | chapter sync (`data-active`), strip active stop, `GlobeCard` "03 / 10" |

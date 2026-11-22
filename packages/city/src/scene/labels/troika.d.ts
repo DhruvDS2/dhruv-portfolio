@@ -19,4 +19,9 @@ declare module "troika-three-text" {
     addText(text: Text): void
     removeText(text: Text): void
   }
+  /** Loads a font and builds the SDFs of `characters` into the shared glyph atlas (labels/preload.ts). */
+  export function preloadFont(
+    options: { font?: string; characters?: string | string[]; sdfGlyphSize?: number },
+    callback: () => void,
+  ): void
 }

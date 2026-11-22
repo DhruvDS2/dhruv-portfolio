@@ -1,8 +1,4 @@
-import type { CSSProperties } from "react"
 import type { Metadata } from "next"
-// Constants-only subpath: importing the "@dhruv/city" index would pull the client <City> and
-// three.js (~247 KB gz) into the eager JS for "/" (docs/handoffs/f-to-i.md).
-import { FRAMING } from "@dhruv/city/constants"
 import { HeroCopy } from "@/components/hero/HeroCopy"
 import { HomeSections } from "@/components/home/HomeSections"
 import { PersonJsonLd } from "@/components/seo/PersonJsonLd"
@@ -16,10 +12,9 @@ export const metadata: Metadata = HOME_METADATA
 // plain-HTML section index. The hero is click-through (pointer-events none) so the map under it
 // stays interactive; only the index below takes pointer events.
 export default function Home() {
-  const heroVars = { "--copy-frac": FRAMING.mobileCopyFrac } as CSSProperties
   return (
     <main id="top" className="pointer-events-none">
-      <section className="relative h-svh w-full overflow-hidden" style={heroVars}>
+      <section className="relative h-svh w-full overflow-hidden">
         <div className="sg-hero-fade" aria-hidden="true" />
         <HeroCopy />
       </section>

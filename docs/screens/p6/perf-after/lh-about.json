@@ -1,0 +1,129 @@
+{
+ "url": "/about",
+ "lighthouse": "13.6.0",
+ "formFactor": "mobile",
+ "throttling": "simulate",
+ "cpuSlowdown": 4,
+ "performance": 93,
+ "fcp": "0.9 s",
+ "lcp": "0.9 s",
+ "tbt": "320 ms",
+ "si": "1.7 s",
+ "cls": "0",
+ "tti": "5.7 s",
+ "longTasks": [
+  {
+   "url": "/about",
+   "start": 715,
+   "duration": 219
+  },
+  {
+   "url": "/_next/static/chunks/39_j1bdzreq0m.js",
+   "start": 5430,
+   "duration": 190
+  },
+  {
+   "url": "/_next/static/chunks/2p-2co6jra26d.js",
+   "start": 5259,
+   "duration": 171
+  },
+  {
+   "url": "/_next/static/chunks/2p-2co6jra26d.js",
+   "start": 5785,
+   "duration": 104
+  },
+  {
+   "url": "/_next/static/chunks/turbopack-2u1d16houkiyo.js",
+   "start": 2254,
+   "duration": 103
+  },
+  {
+   "url": "/_next/static/chunks/2p-2co6jra26d.js",
+   "start": 5620,
+   "duration": 103
+  },
+  {
+   "url": "/about",
+   "start": 617,
+   "duration": 98
+  },
+  {
+   "url": "/_next/static/chunks/2p-2co6jra26d.js",
+   "start": 5889,
+   "duration": 81
+  },
+  {
+   "url": "/_next/static/chunks/2p-2co6jra26d.js",
+   "start": 5723,
+   "duration": 62
+  }
+ ],
+ "mainThread": [
+  [
+   "Script Evaluation",
+   1837
+  ],
+  [
+   "Style & Layout",
+   422
+  ],
+  [
+   "Other",
+   380
+  ],
+  [
+   "Script Parsing & Compilation",
+   93
+  ],
+  [
+   "Rendering",
+   48
+  ],
+  [
+   "Garbage Collection",
+   34
+  ],
+  [
+   "Parse HTML & CSS",
+   34
+  ]
+ ],
+ "bootup": [
+  {
+   "url": "/_next/static/chunks/2p-2co6jra26d.js",
+   "total": 1399,
+   "scripting": 1210,
+   "parse": 52
+  },
+  {
+   "url": "/about",
+   "total": 606,
+   "scripting": 106,
+   "parse": 8
+  },
+  {
+   "url": "/_next/static/chunks/39_j1bdzreq0m.js",
+   "total": 340,
+   "scripting": 313,
+   "parse": 11
+  },
+  {
+   "url": "Unattributable",
+   "total": 238,
+   "scripting": 9,
+   "parse": 0
+  },
+  {
+   "url": "/_next/static/chunks/turbopack-2u1d16houkiyo.js",
+   "total": 104,
+   "scripting": 98,
+   "parse": 1
+  },
+  {
+   "url": "/_next/static/chunks/1r4tpu9kyu516.js",
+   "total": 68,
+   "scripting": 51,
+   "parse": 8
+  }
+ ]
+}

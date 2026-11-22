@@ -1,5 +1,9 @@
 export { Globe } from "./Globe"
-export type { GlobeProps, GlobeView, GlobeFraming, GlobeHandle, GlobeStop, GlobeQuality } from "./types"
+export type {
+  GlobeProps, GlobeView, GlobeFraming, GlobeHandle, GlobeStop, GlobeQuality, GlobeControlsOptions, GlobeFlightOptions,
+} from "./types"
+export { GlobeControls } from "./controls"
+export { cubicBezier } from "./ease"
 export { loadGlobeBin, parseGlobeBin, latticePositions, GLOBE_BIN_MAGIC, GLOBE_BIN_VERSION } from "./globebin"
 export type { GlobeBin, GlobeBinStop, LandLattice } from "./globebin"
 export { buildLeg, decodeLattice, fibonacciUnit, ARC, LATTICE_ID } from "./geo.mjs"

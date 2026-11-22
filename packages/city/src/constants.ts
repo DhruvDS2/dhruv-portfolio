@@ -47,7 +47,8 @@ export const FRAMING = {
   cityWidthFrac: 0.64,    // the core fills ~64% of the canvas width
   cityCenterFrac: 0.66,   // horizontal screen position of the core's centre
   mobileBreakpointPx: 768,
-  mobileCopyFrac: 0.45,   // below the breakpoint: top 45% is copy, the city fits the remaining 55%
+  /** @deprecated Nov 22 (part 6): labels measure the hero copy's real fade (scene/labels/keepout.ts); nothing reads this. */
+  mobileCopyFrac: 0.45,
 } as const
 
 export const INTRO = { planesMs: 600, linesMs: 1800, separateMs: 1600, entrancesMs: 800, riseMs: 1800, labelsMs: 700 } as const
