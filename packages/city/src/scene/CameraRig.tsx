@@ -2,105 +2,137 @@ import { useThree, useFrame } from "@react-three/fiber"
 import { useEffect, useRef } from "react"
 import * as THREE from "three"
 import type { OrthographicCamera } from "three"
-import type { CityBounds } from "../types"
+import { CAMERA, FRAMING, ZOOM } from "../constants"
 
 const DEG = Math.PI / 180
 // Correction 1: the mock's tilt=56° is measured from straight down, i.e. 34°
-// below horizontal, so the X rotation is -34° (NOT -56°). Yaw -32° (the mock's).
-// With the corrected (un-mirrored) projection this views from the south looking
-// north — FiDi in front, north up, east on the right.
-const BASE_TILT = -34 * DEG
-const BASE_YAW = -32 * DEG
+// below horizontal, so the X rotation is CAMERA.pitchDeg = -34° (NOT -56°), yaw -32°.
+// With the un-mirrored projection this views from the south looking north:
+// FiDi in front, north up, east on the right.
 const DIST = 3000
-const FIT_MARGIN = 1.08
-const CITY_WIDTH_FRAC = 0.64   // the city fills the right portion; left ~36% is for HeroCopy
-const CITY_CENTER_FRAC = 0.66  // horizontal screen position of the core's centre
-const ZOOM_MAX = 6             // 6× the core view
+const DEPTH = 60000            // ortho near/far half-range: whole subway extent + tall towers
+const FIT_MARGIN = 1 + ZOOM.marginPct
 const WHEEL_STEP = 1.0015      // per wheel-delta unit
 
-function place(camera: THREE.Camera, target: THREE.Vector3, tilt: number, yaw: number) {
-  camera.quaternion.setFromEuler(new THREE.Euler(tilt, yaw, 0, "YXZ"))
-  const dir = new THREE.Vector3(0, 0, 1).applyQuaternion(camera.quaternion)
-  camera.position.copy(target).add(dir.multiplyScalar(DIST))
+// Screen rectangle (CSS px, y down) the default view fits the core into.
+// Desktop: the right ~64% of the canvas, never left of the hero-copy column.
+// Mobile (< breakpoint): full width, inside the bottom (1 − mobileCopyFrac); the top is copy.
+export interface FrameRect { x0: number; x1: number; y0: number; y1: number }
+export function framingRect(width: number, height: number): FrameRect {
+  if (width < FRAMING.mobileBreakpointPx) {
+    return { x0: 0, x1: width, y0: height * FRAMING.mobileCopyFrac, y1: height }
+  }
+  const cx = FRAMING.cityCenterFrac * width
+  const half = (FRAMING.cityWidthFrac * width) / 2
+  return { x0: Math.max(cx - half, FRAMING.desktopCopyPx), x1: Math.min(cx + half, width), y0: 0, y1: height }
 }
 
-// Camera-space span of a box's 8 corners (translation-invariant → fine for fit).
-function boxSpan(camera: THREE.Camera, b: CityBounds) {
-  camera.updateMatrixWorld(true)
-  camera.matrixWorldInverse.copy(camera.matrixWorld).invert()
-  const inv = camera.matrixWorldInverse
+// Reused scratch objects (no per-frame allocation).
+const _euler = new THREE.Euler(0, 0, 0, "YXZ")
+const _q = new THREE.Quaternion()
+const _right = new THREE.Vector3()
+const _up = new THREE.Vector3()
+const _dir = new THREE.Vector3()
+const _look = new THREE.Vector3()
+
+function basis(pitch: number, yaw: number) {
+  _euler.set(pitch, yaw, 0, "YXZ")
+  _q.setFromEuler(_euler)
+  _right.set(1, 0, 0).applyQuaternion(_q)
+  _up.set(0, 1, 0).applyQuaternion(_q)
+  _dir.set(0, 0, 1).applyQuaternion(_q)
+}
+
+// Camera-plane extent (u = right, v = up) of a flat xyz point list.
+function extent(points: Float32Array) {
   let minU = Infinity, maxU = -Infinity, minV = Infinity, maxV = -Infinity
-  const v = new THREE.Vector3()
-  for (const x of [b.minX, b.maxX]) for (const y of [0, b.maxY]) for (const z of [b.minZ, b.maxZ]) {
-    v.set(x, y, z).applyMatrix4(inv)
-    if (v.x < minU) minU = v.x
-    if (v.x > maxU) maxU = v.x
-    if (v.y < minV) minV = v.y
-    if (v.y > maxV) maxV = v.y
+  for (let i = 0; i < points.length; i += 3) {
+    const x = points[i], y = points[i + 1], z = points[i + 2]
+    const u = x * _right.x + y * _right.y + z * _right.z
+    const v = x * _up.x + y * _up.y + z * _up.z
+    if (u < minU) minU = u
+    if (u > maxU) maxU = u
+    if (v < minV) minV = v
+    if (v > maxV) maxV = v
   }
-  return { spanX: maxU - minU, spanY: maxV - minV }
+  return { minU, maxU, minV, maxV }
 }
 
 export function CameraRig({
   reducedMotion,
-  bounds,
-  focusBox,
+  pitchDeg = CAMERA.pitchDeg,
+  yawDeg = CAMERA.yawDeg,
+  fitPoints,
+  islandPoints,
+  pivot,
 }: {
   reducedMotion: boolean
-  bounds: CityBounds | null
-  focusBox: CityBounds | null
+  pitchDeg?: number
+  yawDeg?: number
+  fitPoints: Float32Array | null     // must be fully visible in the default view (core, both layers, towers)
+  islandPoints: Float32Array | null  // zoom-out floor: the whole island
+  pivot: [number, number, number]    // rotation centre for parallax (core centre, mid-gap)
 }) {
   const { camera, gl, size } = useThree()
-  const target = useRef(new THREE.Vector3())
-  const baseTarget = useRef(new THREE.Vector3())
+  // `focus` is the world point drawn at the framing rect's centre (`anchor`, px from the
+  // canvas centre). The camera looks at focus − anchor/zoom, so parallax rotates the city
+  // in place and zoom-to-cursor keeps the point under the cursor fixed.
+  const focus = useRef(new THREE.Vector3())
+  const baseFocus = useRef(new THREE.Vector3())
+  const anchor = useRef({ x: 0, y: 0 })
   const fitZoom = useRef(1)
   const userZoom = useRef(1)
   const minFactor = useRef(1) // zoom factor that shows the whole island
   const parallax = useRef({ yaw: 0, tilt: 0, tYaw: 0, tTilt: 0 })
+  const pitch = pitchDeg * DEG
+  const yaw = yawDeg * DEG
 
   const effZoom = () => fitZoom.current * userZoom.current
   const emitState = () => {
-    const atDefault = Math.abs(userZoom.current - 1) < 1e-3 && target.current.distanceTo(baseTarget.current) < 1
+    const atDefault = Math.abs(userZoom.current - 1) < 1e-3 && focus.current.distanceTo(baseFocus.current) < 1
     window.dispatchEvent(new CustomEvent("city:viewstate", { detail: { atDefault } }))
   }
   const reset = () => {
     userZoom.current = 1
-    target.current.copy(baseTarget.current)
+    focus.current.copy(baseFocus.current)
     emitState()
   }
 
-  // Frame the core box in the right portion of the screen, on bounds/size change.
+  // Fit the default view: zoom so `fitPoints` fill the framing rect (with ZOOM.marginPct),
+  // and put their centre at the rect's centre. Recomputed on resize, gap, vs, pitch/yaw.
   useEffect(() => {
     const ortho = camera as OrthographicCamera
-    ortho.near = -20000
-    ortho.far = 20000
-    const box = focusBox ?? bounds
-    if (!box) { camera.updateProjectionMatrix(); return }
+    ortho.near = -DEPTH
+    ortho.far = DEPTH
+    ortho.updateProjectionMatrix()
+    if (!fitPoints || !size.width || !size.height) return
 
-    baseTarget.current.set((box.minX + box.maxX) / 2, box.maxY * 0.2, (box.minZ + box.maxZ) / 2)
-    place(camera, baseTarget.current, BASE_TILT, BASE_YAW)
+    basis(pitch, yaw)
+    const r = framingRect(size.width, size.height)
+    const rw = r.x1 - r.x0, rh = r.y1 - r.y0
+    const e = extent(fitPoints)
+    const zoom = Math.min(rw / ((e.maxU - e.minU) * FIT_MARGIN), rh / ((e.maxV - e.minV) * FIT_MARGIN))
+    fitZoom.current = zoom
 
-    const core = boxSpan(camera, box)
-    fitZoom.current = Math.min((size.width * CITY_WIDTH_FRAC) / (core.spanX * FIT_MARGIN), size.height / (core.spanY * FIT_MARGIN))
-
-    // Zoom-out floor = whole-island fit (as a factor of the core fit).
-    if (bounds) {
-      const isl = boxSpan(camera, bounds)
-      const islandZoom = Math.min((size.width * CITY_WIDTH_FRAC) / (isl.spanX * FIT_MARGIN), size.height / (isl.spanY * FIT_MARGIN))
-      minFactor.current = Math.min(1, islandZoom / fitZoom.current)
+    if (islandPoints) {
+      const isl = extent(islandPoints)
+      const islandZoom = Math.min(rw / ((isl.maxU - isl.minU) * FIT_MARGIN), rh / ((isl.maxV - isl.minV) * FIT_MARGIN))
+      minFactor.current = Math.min(1, islandZoom / zoom)
     }
 
-    // Shift the core's centre to CITY_CENTER_FRAC of the screen width.
-    const right = new THREE.Vector3(1, 0, 0).applyQuaternion(camera.quaternion)
-    const shiftPx = (CITY_CENTER_FRAC - 0.5) * size.width
-    baseTarget.current.addScaledVector(right, -shiftPx / fitZoom.current)
-    target.current.copy(baseTarget.current)
+    // Focus = the content's camera-plane centre, placed at the pivot's depth.
+    const [px, py, pz] = pivot
+    const uP = px * _right.x + py * _right.y + pz * _right.z
+    const vP = px * _up.x + py * _up.y + pz * _up.z
+    const uc = (e.minU + e.maxU) / 2, vc = (e.minV + e.maxV) / 2
+    baseFocus.current.set(px, py, pz).addScaledVector(_right, uc - uP).addScaledVector(_up, vc - vP)
+    anchor.current = { x: (r.x0 + r.x1) / 2 - size.width / 2, y: (r.y0 + r.y1) / 2 - size.height / 2 }
+    focus.current.copy(baseFocus.current)
     userZoom.current = 1
-    camera.updateProjectionMatrix()
     emitState()
-  }, [camera, size, bounds, focusBox]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [camera, size, fitPoints, islandPoints, pivot, pitch, yaw]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Zoom / pan / reset input on the canvas.
+  // Zoom / pan / reset input on the canvas (A4; unchanged behaviour).
   useEffect(() => {
     const el = gl.domElement
     const right = () => new THREE.Vector3(1, 0, 0).applyQuaternion(camera.quaternion)
@@ -109,14 +141,14 @@ export function CameraRig({
     // Keep the world point under the cursor fixed while zooming.
     const zoomAt = (clientX: number, clientY: number, factor: number) => {
       const rect = el.getBoundingClientRect()
-      const ox = clientX - rect.left - rect.width / 2
-      const oy = clientY - rect.top - rect.height / 2
+      const ox = clientX - rect.left - rect.width / 2 - anchor.current.x
+      const oy = clientY - rect.top - rect.height / 2 - anchor.current.y
       const oldZ = effZoom()
-      const next = Math.min(ZOOM_MAX, Math.max(minFactor.current, userZoom.current * factor))
+      const next = Math.min(ZOOM.maxOverCore, Math.max(minFactor.current, userZoom.current * factor))
       userZoom.current = next
       const newZ = effZoom()
       const k = 1 / oldZ - 1 / newZ
-      target.current.addScaledVector(right(), ox * k).addScaledVector(up(), -oy * k)
+      focus.current.addScaledVector(right(), ox * k).addScaledVector(up(), -oy * k)
       emitState()
     }
 
@@ -139,7 +171,7 @@ export function CameraRig({
       const dx = e.clientX - lastX, dy = e.clientY - lastY
       lastX = e.clientX; lastY = e.clientY
       const z = effZoom()
-      target.current.addScaledVector(right(), -dx / z).addScaledVector(up(), dy / z)
+      focus.current.addScaledVector(right(), -dx / z).addScaledVector(up(), dy / z)
     }
     const onPointerUp = (e: PointerEvent) => {
       dragging = false
@@ -166,30 +198,37 @@ export function CameraRig({
     }
   }, [camera, gl]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Mouse parallax targets (disabled under reduced motion).
+  // Mouse parallax targets. Off under reduced motion: the view snaps back to rest.
   useEffect(() => {
-    if (reducedMotion) return
+    const p = parallax.current
+    if (reducedMotion) { p.yaw = p.tilt = p.tYaw = p.tTilt = 0; return }
     const onMove = (e: MouseEvent) => {
       const nx = (e.clientX / window.innerWidth) * 2 - 1
       const ny = (e.clientY / window.innerHeight) * 2 - 1
-      parallax.current.tYaw = nx * 14 * DEG
-      parallax.current.tTilt = -ny * 6 * DEG
+      p.tYaw = nx * CAMERA.parallaxYawDeg * DEG
+      p.tTilt = -ny * CAMERA.parallaxPitchDeg * DEG
     }
     window.addEventListener("mousemove", onMove)
     return () => window.removeEventListener("mousemove", onMove)
   }, [reducedMotion])
 
-  // Apply zoom + placement (+ eased parallax) every frame.
+  // Apply zoom + placement (+ eased parallax) every frame. Refs only, no React state.
   useFrame(() => {
     const ortho = camera as OrthographicCamera
-    const z = Math.min(ZOOM_MAX * fitZoom.current, Math.max(minFactor.current * fitZoom.current, effZoom()))
+    const z = Math.min(ZOOM.maxOverCore * fitZoom.current, Math.max(minFactor.current * fitZoom.current, effZoom()))
     if (Math.abs(ortho.zoom - z) > 1e-4) { ortho.zoom = z; ortho.updateProjectionMatrix() }
     const p = parallax.current
     if (!reducedMotion) {
-      p.yaw += (p.tYaw - p.yaw) * 0.05
-      p.tilt += (p.tTilt - p.tilt) * 0.05
+      p.yaw += (p.tYaw - p.yaw) * CAMERA.lerp
+      p.tilt += (p.tTilt - p.tilt) * CAMERA.lerp
     }
-    place(camera, target.current, BASE_TILT + p.tilt, BASE_YAW + p.yaw)
+    basis(pitch + p.tilt, yaw + p.yaw)
+    camera.quaternion.copy(_q)
+    // Look point: offset from focus so focus lands on the framing rect's centre.
+    _look.copy(focus.current)
+      .addScaledVector(_right, -anchor.current.x / z)
+      .addScaledVector(_up, anchor.current.y / z)
+    camera.position.copy(_look).addScaledVector(_dir, DIST)
   })
 
   return null
