@@ -23,10 +23,9 @@ import type { TuneValues } from "./controls/TunePanel"
 // production bundle has no reference to it.
 const TunePanel = process.env.NODE_ENV !== "production" ? lazy(() => import("./controls/TunePanel")) : null
 
-// Plane-edge alphas, from the mock (preview.html: L1 0.16, L2 0.18; DESIGN.md
-// --layer-line 0.16–0.22). Not in COLORS yet: requested in docs/handoffs/a-to-i.md.
-const PLANE_EDGE_L1 = 0.16
-const PLANE_EDGE_L2 = 0.18
+// Plane-edge alphas: COLORS.planeEdgeL1/L2 (preview.html; DESIGN.md --layer-line).
+const PLANE_EDGE_L1 = COLORS.planeEdgeL1
+const PLANE_EDGE_L2 = COLORS.planeEdgeL2
 const PLANE_PAD = 0.075   // each side → planes are the data bounds + 15% (CITY-BUILD A3)
 const GRID_STEP = 250     // scene units (metres) between grid lines; ~25px at the desktop core fit
 

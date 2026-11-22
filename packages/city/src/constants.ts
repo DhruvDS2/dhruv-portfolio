@@ -14,6 +14,7 @@ export const COLORS = {
   planeFill: "#0C0E10", planeFillOpacity: 0.42, // brief: planeL2 "rgba(12,14,16,0.42)"; split for three.js materials
   gridL2: 0.035, gridL1: 0.045,
   boroughFill: 0.045, boroughLine: 0.22, boroughLineL1: 0.12, njLine: 0.08,
+  planeEdgeL1: 0.16, planeEdgeL2: 0.18, // plane outlines (preview.html; DESIGN.md --layer-line)
   top: "#3A3F47", topTall: "#4A505A", sideA: "#22262B", sideB: "#1A1D21",
   landmarkTop: "#4A505A", edge: 0.08,
   slab: "#2E6E5E", slabHover: "#3B8F79", marker: "#4FD1B5",

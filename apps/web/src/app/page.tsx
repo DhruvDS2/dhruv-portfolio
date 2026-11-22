@@ -1,8 +1,7 @@
 import type { CSSProperties } from "react"
-// The frozen contract file, imported directly: "@dhruv/city" only exports its index, which re-exports
-// the client <City> and made three.js (~247 KB gz) eager on "/". Switch to "@dhruv/city/constants"
-// once Lane I adds that subpath export (docs/handoffs/f-to-i.md).
-import { FRAMING, LAYERS, VERTICAL } from "../../../../packages/city/src/constants"
+// Constants-only subpath: importing the "@dhruv/city" index would pull the client <City> and
+// three.js (~247 KB gz) into the eager JS for "/" (docs/handoffs/f-to-i.md).
+import { FRAMING, LAYERS, VERTICAL } from "@dhruv/city/constants"
 import { Nav } from "@/components/Nav"
 import { CityHero } from "@/components/hero/CityHero"
 import { HeroCopy } from "@/components/hero/HeroCopy"
