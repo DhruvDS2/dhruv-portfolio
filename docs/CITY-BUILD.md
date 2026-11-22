@@ -265,12 +265,12 @@ Lanes can run in parallel unless a "depends on" says otherwise.
 ### Lane C: subway
 **Owns:** `scene/SubwayLines.tsx`, `scene/Entrances.tsx`, `scene/Trains.tsx`, `scripts/data/build-subway.mjs`, `scripts/data/build-corridors.mjs`.
 
-**C1. Ribbons, one mesh** — ✅ (`225cc1b`); Phase 1 polish against dark-subway-map.png
+**C1. Ribbons, one mesh** — ✅ (`225cc1b`); ✅ Phase 1 polish (lane/c-c1c2-c4): screen-space extrusion in the vertex shader (constant px in every direction), miter joins + round caps at real termini only, rounded bends (≤100 m quadratic corners), 3.5px core × √(zoom/default zoom) (× √(width/1440), floor 0.6, on narrow canvases), still 1 draw call. Crisp at 6×: `docs/screens/c-phase1/variants.png`
 - Build a single BufferGeometry of quads for all routes. The width is computed in the vertex shader from the screen-space width (3.5px at the default zoom, scaled with √zoom so lines don't get fat), with rounded joins (miter limit, then round caps).
 - Vertex colors come from `routes.txt`. One draw call.
 - Acceptance: lines are clearly visible in MTA colors at the core view and crisp at 6× zoom.
 
-**C2. Bundling** — ✅ at runtime (`225cc1b`), no `build-corridors.mjs`/`corridors.json` yet; Phase 1 polish: 1px dark gap, stable route order
+**C2. Bundling** — ✅ at runtime (`225cc1b`); ✅ Phase 1 polish (lane/c-c1c2-c4): 1px `COLORS.lineGap` between lanes (fragment shader, same mesh), stable ROUTE_ORDER (6X→6, 7X→7, FX→F; GS/FS/H = S; SI last), per-route common direction so lanes never swap sides, spatially smoothed merges/splits. Still runtime in `SubwayLines.tsx` (~130 ms once on load), no `corridors.json`
 - `build-corridors.mjs`: detect where routes share a corridor (polylines within 30 m for more than 300 m).
 - Assign each route a lane index within its corridor, ordered by a stable route order (1 2 3 | 4 5 6 | 7 | A C E | B D F M | G | J Z | L | N Q R W | S).
 - Offset each route by `laneIndex × (ribbonWidth + gap)` perpendicular to the corridor, with a 1px dark gap (`#141516`) between lanes, like `docs/reference/dark-subway-map.png`.
@@ -281,7 +281,7 @@ Lanes can run in parallel unless a "depends on" says otherwise.
 - White dots with a black outline (instanced billboards) at stations on L1. Show the major interchanges at the default zoom (Times Sq, Grand Central, Union Sq, Fulton, Atlantic Av, 59 St–Columbus Circle, 34 St–Herald Sq, Jay St, Court Sq, Jackson Hts), and all stations when zoomed > 2×.
 - Station names in mono on hover only.
 
-**C4. Entrances**
+**C4. Entrances** — ✅ (lane/c-c1c2-c4), except the intro wiring: lines + caps = 2 draw calls; 3px/3px screen-space dash; 6×4px caps; `progress` prop (0..1, draws down from L2) for Lane A's intro; stations = `CORE_BOUNDS_LATLON` + 500 m
 - One merged dashed lineSegments, amber `#E8A33D` at 75% opacity, rising from each station on L1 to L2.
 - The dash pattern scales with zoom.
 - Small amber caps (6×4px) at the L2 end.
