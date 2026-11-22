@@ -1,0 +1,52 @@
+{
+  "task": "wave1-page-say-hi",
+  "when": "2026-11-22T22:00:57.515Z",
+  "browser": "chromium new-headless (ANGLE/Metal GPU)",
+  "url": "http://localhost:3200/say-hi",
+  "app": {
+    "desktop": {
+      "files": [
+        {
+          "t": 2,
+          "file": "docs/screens/wave1-page-say-hi/app-desktop-t2s.png"
+        }
+      ],
+      "perf": {
+        "drawCallsMedian": 26,
+        "drawCallsMax": 26,
+        "trianglesMedian": 692346,
+        "fps": 60,
+        "renderedFrames": 120,
+        "offscreenDrawCallsMax": 0,
+        "gpu": "ANGLE (Apple, ANGLE Metal Renderer: Apple M2, Unspecified Version)",
+        "cityPerf": null
+      },
+      "errors": []
+    },
+    "mobile": {
+      "files": [
+        {
+          "t": 2,
+          "file": "docs/screens/wave1-page-say-hi/app-mobile-t2s.png"
+        }
+      ],
+      "perf": {
+        "drawCallsMedian": 26,
+        "drawCallsMax": 26,
+        "trianglesMedian": 692010,
+        "fps": 60,
+        "renderedFrames": 120,
+        "offscreenDrawCallsMax": 0,
+        "gpu": "ANGLE (Apple, ANGLE Metal Renderer: Apple M2, Unspecified Version)",
+        "cityPerf": null
+      },
+      "errors": []
+    }
+  },
+  "preview": {},
+  "variants": {},
+  "data": {
+    "cityBinRawBytes": 1387244,
+    "cityBinGzipBytes": 1119235
+  }
+}

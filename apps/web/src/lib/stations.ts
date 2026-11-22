@@ -18,11 +18,15 @@ export interface StationMeta {
   section: SectionId
   /** Plain section name, e.g. "About". Shown in the mono line and read with the h1. */
   sectionLabel: string
-  /** The station name on the sign, e.g. "Times Sq", or a project's name on /projects/[slug]. */
+  /** The big name on the sign: the section name ("About"), or a project's name on /projects/[slug].
+   *  Dhruv, Nov 21 status check: page signs show the line bullet + section name only; real station
+   *  names ("Times Sq") appear only in the ride HUD (see `stopName`). */
   name: string
+  /** The section's real GTFS station (RIDE_STATIONS), for the ride HUD only. Never on the sign. */
+  stopName?: string
   /** Optional second mono line item, e.g. "End of the line" (Say hi). */
   subtitle?: string
-  /** For a nested station: the parent section's station name, e.g. "Union Sq". */
+  /** For a nested station: the parent section's station name, e.g. "Union Sq" (HUD only, never on the sign). */
   parentName?: string
   bullets: readonly RouteBulletMeta[]
   /** Canonical route of the station, e.g. "/about" or "/projects/faxtract". */
@@ -46,7 +50,8 @@ function station(id: SectionId): StationMeta {
   return {
     section: id,
     sectionLabel: zone.label,
-    name,
+    name: zone.label,
+    stopName: name,
     ...(subtitle ? { subtitle } : {}),
     bullets: [{ letter: zone.letter, accent: zone.accent }],
     href: `/${id}`,

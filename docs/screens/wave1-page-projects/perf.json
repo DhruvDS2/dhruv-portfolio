@@ -1,0 +1,52 @@
+{
+  "task": "wave1-page-projects",
+  "when": "2026-11-22T21:59:29.282Z",
+  "browser": "chromium new-headless (ANGLE/Metal GPU)",
+  "url": "http://localhost:3200/projects",
+  "app": {
+    "desktop": {
+      "files": [
+        {
+          "t": 2,
+          "file": "docs/screens/wave1-page-projects/app-desktop-t2s.png"
+        }
+      ],
+      "perf": {
+        "drawCallsMedian": 26,
+        "drawCallsMax": 26,
+        "trianglesMedian": 692346,
+        "fps": 57.6,
+        "renderedFrames": 118,
+        "offscreenDrawCallsMax": 0,
+        "gpu": "ANGLE (Apple, ANGLE Metal Renderer: Apple M2, Unspecified Version)",
+        "cityPerf": null
+      },
+      "errors": []
+    },
+    "mobile": {
+      "files": [
+        {
+          "t": 2,
+          "file": "docs/screens/wave1-page-projects/app-mobile-t2s.png"
+        }
+      ],
+      "perf": {
+        "drawCallsMedian": 26,
+        "drawCallsMax": 26,
+        "trianglesMedian": 692010,
+        "fps": 60,
+        "renderedFrames": 119,
+        "offscreenDrawCallsMax": 0,
+        "gpu": "ANGLE (Apple, ANGLE Metal Renderer: Apple M2, Unspecified Version)",
+        "cityPerf": null
+      },
+      "errors": []
+    }
+  },
+  "preview": {},
+  "variants": {},
+  "data": {
+    "cityBinRawBytes": 1387244,
+    "cityBinGzipBytes": 1119235
+  }
+}

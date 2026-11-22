@@ -1,0 +1,136 @@
+{
+  "task": "merge-wave1",
+  "when": "2026-11-22T21:57:53.347Z",
+  "browser": "chromium new-headless (ANGLE/Metal GPU)",
+  "url": "http://localhost:3200/",
+  "app": {
+    "desktop": {
+      "files": [
+        {
+          "t": 0.5,
+          "file": "docs/screens/merge-wave1/app-desktop-t0.5s.png"
+        },
+        {
+          "t": 2,
+          "file": "docs/screens/merge-wave1/app-desktop-t2s.png"
+        },
+        {
+          "t": 5,
+          "file": "docs/screens/merge-wave1/app-desktop-t5s.png"
+        }
+      ],
+      "perf": {
+        "drawCallsMedian": 26,
+        "drawCallsMax": 26,
+        "trianglesMedian": 692346,
+        "fps": 60,
+        "renderedFrames": 120,
+        "offscreenDrawCallsMax": 0,
+        "gpu": "ANGLE (Apple, ANGLE Metal Renderer: Apple M2, Unspecified Version)",
+        "cityPerf": null
+      },
+      "errors": []
+    },
+    "mobile": {
+      "files": [
+        {
+          "t": 0.5,
+          "file": "docs/screens/merge-wave1/app-mobile-t0.5s.png"
+        },
+        {
+          "t": 2,
+          "file": "docs/screens/merge-wave1/app-mobile-t2s.png"
+        },
+        {
+          "t": 5,
+          "file": "docs/screens/merge-wave1/app-mobile-t5s.png"
+        }
+      ],
+      "perf": {
+        "drawCallsMedian": 26,
+        "drawCallsMax": 26,
+        "trianglesMedian": 692010,
+        "fps": 59,
+        "renderedFrames": 121,
+        "offscreenDrawCallsMax": 0,
+        "gpu": "ANGLE (Apple, ANGLE Metal Renderer: Apple M2, Unspecified Version)",
+        "cityPerf": null
+      },
+      "errors": []
+    }
+  },
+  "preview": {
+    "desktop": {
+      "files": [
+        {
+          "t": 0.5,
+          "file": "docs/screens/merge-wave1/preview-desktop-t0.5s.png"
+        },
+        {
+          "t": 2,
+          "file": "docs/screens/merge-wave1/preview-desktop-t2s.png"
+        },
+        {
+          "t": 5,
+          "file": "docs/screens/merge-wave1/preview-desktop-t5s.png"
+        }
+      ],
+      "perf": {
+        "drawCallsMedian": 0,
+        "drawCallsMax": 0,
+        "trianglesMedian": 0,
+        "fps": 60,
+        "renderedFrames": 0,
+        "offscreenDrawCallsMax": 0,
+        "gpu": "ANGLE (Apple, ANGLE Metal Renderer: Apple M2, Unspecified Version)",
+        "cityPerf": null
+      },
+      "errors": [
+        "Failed to load resource: the server responded with a status of 404 (Not Found)"
+      ]
+    },
+    "mobile": {
+      "files": [
+        {
+          "t": 0.5,
+          "file": "docs/screens/merge-wave1/preview-mobile-t0.5s.png"
+        },
+        {
+          "t": 2,
+          "file": "docs/screens/merge-wave1/preview-mobile-t2s.png"
+        },
+        {
+          "t": 5,
+          "file": "docs/screens/merge-wave1/preview-mobile-t5s.png"
+        }
+      ],
+      "perf": {
+        "drawCallsMedian": 0,
+        "drawCallsMax": 0,
+        "trianglesMedian": 0,
+        "fps": 60,
+        "renderedFrames": 0,
+        "offscreenDrawCallsMax": 0,
+        "gpu": "ANGLE (Apple, ANGLE Metal Renderer: Apple M2, Unspecified Version)",
+        "cityPerf": null
+      },
+      "errors": []
+    }
+  },
+  "variants": {},
+  "compare": {
+    "prev": "i-1122-base",
+    "pairs": [
+      "app-desktop-t0.5s.png",
+      "app-desktop-t2s.png",
+      "app-desktop-t5s.png",
+      "app-mobile-t0.5s.png",
+      "app-mobile-t2s.png",
+      "app-mobile-t5s.png"
+    ]
+  },
+  "data": {
+    "cityBinRawBytes": 1387244,
+    "cityBinGzipBytes": 1119235
+  }
+}

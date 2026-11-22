@@ -3,13 +3,14 @@ import type { StationMeta } from "@/lib/stations"
 import { STATION_H1_ID } from "@/components/page-shell/contract"
 
 // MTA-style station sign (DESIGN.md §4): a black signage band with a thin white rule, the
-// station name in white Helvetica, the section's route bullet(s) in its accent colour, and a
-// small mono line with the section name. Server-safe (no hooks); also used by the client
+// section name (or a project's name) in white Helvetica, the section's route bullet(s) in its
+// accent colour, and a small mono line (the parent section on nested pages, a subtitle like
+// "End of the line"). Station names ("Times Sq") are for the ride HUD only (Dhruv, Nov 21). Server-safe (no hooks); also used by the client
 // <RouteSign> island in the (sections) layout.
 //
 // THE SIGN RENDERS THE PAGE'S ONLY <h1>. Section pages under app/(sections)/ must not render
 // another <h1>; start their own headings at <h2>. The h1 reads "<station>, <section>"
-// ("Times Sq, About"); bullets are decorative. `as="h2" | "h3"` is for previews only
+// ("About"; "Faxtract, Projects" on a nested page); bullets are decorative. `as="h2" | "h3"` is for previews only
 // (dev-shell): no id, not focusable.
 //
 // details.so: Eladio Dieste (hairline rule with small labels set right under it, one big name),
@@ -17,7 +18,8 @@ import { STATION_H1_ID } from "@/components/page-shell/contract"
 export function StationSign({ station, as = "h1" }: { station: StationMeta; as?: "h1" | "h2" | "h3" }) {
   const Heading = as
   const isPageHeading = as === "h1"
-  const line = [station.sectionLabel, station.parentName, station.subtitle].filter(Boolean).join(" · ")
+  const nested = station.name !== station.sectionLabel
+  const line = [nested ? station.sectionLabel : null, station.subtitle].filter(Boolean).join(" · ")
   return (
     <SignageBand as="div" innerClassName="pt-5 md:pt-6">
       <Heading
@@ -36,9 +38,11 @@ export function StationSign({ station, as = "h1" }: { station: StationMeta; as?:
             ))}
           </span>
         </span>
-        <span className="mt-4 block font-mono text-[12px] font-medium uppercase leading-[1.4] tracking-[0.08em] text-[var(--sg-ink-2)] md:mt-5 md:text-[13px]">
-          {line}
-        </span>
+        {line && (
+          <span className="mt-4 block font-mono text-[12px] font-medium uppercase leading-[1.4] tracking-[0.08em] text-[var(--sg-ink-2)] md:mt-5 md:text-[13px]">
+            <span className="sr-only">, </span>{line}
+          </span>
+        )}
       </Heading>
     </SignageBand>
   )
