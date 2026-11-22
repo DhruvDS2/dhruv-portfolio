@@ -70,11 +70,23 @@ Ordered backlog for the NYC 3D direction (Nov 20, 2026). Work top to bottom. Che
 - [ ] Mobile: a simplified city with tap-to-section. Panels go full-screen.
 - [ ] Use the details.so MCP for panel transitions and the loading screen. Start from the saved references in docs/INSPIRATION.md.
 
+## v1 runs (Nov 21–22, GO WIDE; status in docs/gates/)
+- [x] Map polish parts 1–5 (subway balance, window lights, iconic buildings, train lights, labels + outer boroughs)
+- [x] Staten Island as land + SIR + towers ≥ 30 m (lane SI)
+- [ ] Map polish part 6: perf + safety check (lane P6)
+- [x] Zones v2: content model (H), zone data (D), project line (C), nav + persistent map + keyboard (F)
+- [ ] Zones v2 Lane E: zone rendering (held for part 6, decision 13)
+- [x] Section pages: shell (S3), page layer (S2), /about /life /say-hi (PA), /projects /projects/[slug] /experience /interests (PB), phone nav (S5)
+- [x] Ride T1: routes (`travel.json`, 30 pairs)
+- [ ] Ride T2 camera, T3 HUD, T4 wiring (absorbs S4); then S1 camera dive
+- [ ] Globe v2: G1 data + G2 render, then G3 camera + G4 UI
+- [ ] No-WebGL fallback, tests + `npm run verify`, SEO, accessibility pass, deploy prep (no deploy)
+
 ## M3: Launch
 - [ ] Fill every ❓ in docs/CONTENT.md, or make sure placeholders aren't visible on the public build
 - [ ] Loading screen: segmented percentage counter (Ford M-Sport Raptor reference)
 - [ ] OG image: a still of the city with my name
-- [ ] Favicon: an A-bullet or a single building
+- [x] Favicon: an A-bullet or a single building (`app/icon.svg`, the About A-bullet; Nov 22)
 - [ ] Lighthouse on mobile: Performance ≥ 85, Accessibility ≥ 95, Best Practices ≥ 95, SEO ≥ 95
 - [ ] Domain, Vercel deploy and Vercel Analytics
 - [ ] Delete the legacy v0.2 code (`packages/skyline`, old sections) in one PR
