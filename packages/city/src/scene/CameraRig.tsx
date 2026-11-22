@@ -115,7 +115,7 @@ export function CameraRig({
   pitchDeg?: number
   yawDeg?: number
   fitPoints: Float32Array | null     // must be fully visible in the default view (core, both layers, towers)
-  islandPoints: Float32Array | null  // zoom-out floor: the whole island
+  islandPoints: Float32Array | null  // zoom-out floor: the whole land (all 5 boroughs)
   pivot: [number, number, number]    // rotation centre for parallax (core centre, mid-gap)
   startView?: { x: number; y: number; z: number; zoom: number } | null // ?cam= review close-up
 }) {
@@ -128,7 +128,7 @@ export function CameraRig({
   const anchor = useRef({ x: 0, y: 0 })
   const fitZoom = useRef(1)
   const userZoom = useRef(1)
-  const minFactor = useRef(1) // zoom factor that shows the whole island
+  const minFactor = useRef(1) // zoom factor that shows the whole land (all 5 boroughs)
   const parallax = useRef({ yaw: 0, tilt: 0, tYaw: 0, tTilt: 0 })
   // Touch: pan / pinch / double tap (hooks/useTouchGestures). The input effect below fills the api.
   const touchApi = useRef<TouchGestureApi | null>(null)

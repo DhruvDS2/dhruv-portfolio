@@ -2,7 +2,7 @@ import { useMemo } from "react"
 import * as THREE from "three"
 
 // Axis-aligned rectangle on the XZ plane (scene units). Sized by <City> from the
-// data bounds + 15% (CITY-BUILD A3); the planes, grids and the borough fade share it.
+// land bounds (every borough ring, lane SI) + 15% (CITY-BUILD A3); the planes, grids and the borough fade share it.
 export interface PlaneRect { minX: number; maxX: number; minZ: number; maxZ: number }
 
 // One translucent layer: a fill plane (1 draw call) plus the grid AND the plane's
