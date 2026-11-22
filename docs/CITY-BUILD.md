@@ -227,14 +227,14 @@ Lanes can run in parallel unless a "depends on" says otherwise.
 ### Lane B: buildings and landmarks
 **Owns:** `scene/Buildings.tsx`, `scene/shaders/*`, `scene/Landmarks.tsx`, `scene/landmarks/*` (models), `src/data/landmarks.ts`.
 
-**B1. Height diagnosis and fix** (do first; blocks Gate 1)
+**B1. Height diagnosis and fix** (do first; blocks Gate 1) — ✅ (`5c9f393`, lane/b-b1-b2)
 - Print stats: count, min/median/p90/max height in metres, and the height of the building matched to each landmark's lat/lon (the nearest building whose footprint contains the point, or else the nearest center within 60 m).
 - Expected: ESB about 443, One WTC about 541, 432 Park about 426. If they're about 0 or missing, ask Lane D to fix the parsing (handoff).
 - Confirm `uRise` reaches 1.0 and holds there.
 - The shader uses `hM × verticalScale`. Remove `HEIGHT_SCALE` from the data (it's a Lane D handoff).
 - Acceptance: tall towers clearly read as towers at the core framing.
 
-**B2. Look tuning**
+**B2. Look tuning** — ⏳ shader done (`5c9f393`, `9ef0d66`); the third tone is only a thin sliver at the base yaw (docs/handoffs/b-to-i.md)
 - Tops: lerp `top` → `topTall` by height, with p90 and above at `topTall`. Sides stay `sideA`/`sideB`, keyed off each face's normal after the instance rotation.
 - Add a very faint vertical darkening at the base of each building (the last 15% of height, −8%). It gives a contact-shadow feel without full ambient occlusion yet.
 - Acceptance: every block shows three distinct values at the core framing, and the palette matches the mock.

@@ -12,6 +12,15 @@ Newest first. One line per meaningful change; link PRs once the repo is on GitHu
 - **A2/A3/A5 + A1 mobile** (lane/a-a2-a3-a5): borough rings merged into one dashed lineSegments per layer, with screen-px dashes and a fade beyond the plane. Planes/grids are data bounds + 15% with mock-style edges, plus an L2 land tint. **Draw calls 88→16 desktop, 106→17 mobile**, 60 fps (M2 headless). Fit-to-rect framing: the core in the right 64% on desktop and the full width of the bottom 55% on mobile; the fit includes the gap and the real tower tops in the core. `?gap/?vs/?perf/?tune` (Leva, dev-only lazy chunk, absent from the prod bundle). `onProgress` streams city.bin; `onReady` fires after the first full frame. `paused` falls back to an IntersectionObserver. Reduced motion turns parallax off. Shots: `docs/screens/a-phase1{,-perf}/`.
 
 ## Lane B
+- **B1 + B2 (lane/b-b1-b2):**
+  - The shader draws `aHeight × uVScale` (verticalScale × UNITS_PER_METRE, default VERTICAL.scaleDefault); height is no longer in the instance matrix.
+  - uRise holds at 1 and is 1 immediately under reduced motion (verified by frame diff).
+  - Tops lerp top → topTall up to a data-derived p90 (46.3 m on current data).
+  - Sides are sideB (camera-facing front) and sideA (oblique face), keyed off the world normal and a light direction at 45° to the data's street grid.
+  - Base darkening: −8% fading to 0 over the bottom 15%.
+  - Landmarks follow the §2.5 list in `src/data/landmarks.ts`; ESB longitude fixed.
+  - Shots: `docs/screens/b2`, plus `b1-vs2/vs4/vs6` (final-equivalent options).
+  - 88 draw calls desktop / 106 mobile (unchanged; buildings are still 1 call).
 
 ## Lane C
 
