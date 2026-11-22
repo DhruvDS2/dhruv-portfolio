@@ -98,9 +98,54 @@ export const QUALITY = { mobileMaxCssPx: 640 } as const
 /** Default view: over the North Atlantic, where all ten stops and nine legs are in view. */
 export const DEFAULT_VIEW = { lat: 38, lon: -30, zoom: 1 } as const
 
-/** Suggested presets for G3 (World/USA chips); G3 owns the final numbers. */
+/**
+ * View presets (the World / USA chips), as view centres. Two sets, because the framing changes
+ * what is in frame (searched over all stops + leg samples, docs/GLOBE.md "G3"):
+ * - VIEW_PRESETS: the Dub-style crop (desktop: radius 0.62, offsetY 0.3; the lower third of the
+ *   disc is cut by the section and the chapter card sits top-right). World looks down from 58°N
+ *   so India and California are both on the front and above the crop; USA is tilted (centre
+ *   14°N, so the six US stops sit high on the disc with the curve of the Earth under them).
+ * - VIEW_PRESETS_WHOLE: the whole disc (phones: radius 0.44, no crop).
+ */
 export const VIEW_PRESETS = {
-  world: { lat: 38, lon: -30, zoom: 1 },
-  usa: { lat: 34, lon: -92, zoom: 2.6 },
+  world: { lat: 58, lon: -12, zoom: 1 },
+  usa: { lat: 14, lon: -91, zoom: 2.2 },
   india: { lat: 19, lon: 76, zoom: 2.4 },
+} as const
+
+export const VIEW_PRESETS_WHOLE = {
+  world: { lat: 60, lon: -10, zoom: 1 },
+  usa: { lat: 29, lon: -98, zoom: 2.4 },
+  india: { lat: 19, lon: 76, zoom: 2.4 },
+} as const
+
+/** Camera + interaction (G3, GLOBE-RUN.md INTERACTION; measured references in docs/GLOBE.md). */
+export const CONTROLS = {
+  flightS: 1.1,                       // stop + preset flights
+  ease: [0.76, 0, 0.24, 1] as const,  // cubic-bezier
+  flightDip: 0.35,                    // long flights zoom out by up to this (× sin π·e) …
+  flightDipFromDeg: 30,               // … starting at this many degrees of travel,
+  flightDipFullDeg: 150,              // … fully at this many
+  introLegS: 0.25,                    // the first view draws the line leg by leg
+  introFollowTauS: 0.35,              // camera follow of the line's head (exponential smoothing)
+  introFollowLat: [-30, 55] as const, // the follow never tilts further than this (legs cross the Arctic)
+  introVisible: 0.35,                 // the intro starts once this much of the canvas is in view
+  autoRotateDegS: 2,                  // idle spin (view longitude decreases, like the Earth's turn)
+  autoRotateDelayS: 1.5,              // after the intro settles; stops for good on the first interaction
+  zoomMin: 1,                         // the whole globe …
+  zoomMax: 4.5,                       // … to about a city region (desktop: 1° ≈ 25 px)
+  stopZoom: 1.8,                      // zoom of a stop flight
+  latMin: -75,
+  latMax: 80,
+  zoomTauS: 0.08,                     // ctrl/⌘+wheel zoom eases toward its target
+  wheelK: 0.01,                       // zoom × e^(−k·deltaY), deltaY clamped to ±60 px per event
+  // Drag: the surface follows the pointer (1 px = 1/R rad at the centre). Inertia: Seasats decays
+  // ×0.9 per 60 fps frame, i.e. τ = 0.16 s; it starts only if the pointer was still moving.
+  inertiaTauS: 0.16,
+  inertiaMinDegS: 1.5,
+  inertiaSampleMs: 100,               // release velocity from the last 100 ms of samples …
+  inertiaStaleMs: 80,                 // … and none if the pointer rested longer than this
+  slopMousePx: 3,                     // a mouse drag starts after 3 px …
+  slopTouchPx: 8,                     // … a touch decides after 8 px:
+  horizontalBias: 1.2,                // rotate only if |dx| > 1.2·|dy|, else the page scrolls
 } as const

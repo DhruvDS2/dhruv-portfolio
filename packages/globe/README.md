@@ -15,13 +15,32 @@ const Globe = dynamic(() => import("@dhruv/globe").then((m) => m.Globe), { ssr: 
   onStopHover={(i) => …}        // index or null
   view={{ lat, lon, zoom }}     // default DEFAULT_VIEW
   framing={{ radius, offsetY }} // radius = fraction of the shorter side; offsetY = crop (down)
+  controls={{ anchor, stopZoom, autoRotate, zoomRange, presets }} // G3; `true` = defaults
+  intro                         // first view: line draws leg by leg, camera follows, settles on now
+  onInteract={() => …}          // a drag or zoom on the canvas started
   ref={handle}                  // GlobeHandle: setView / setFraming / setDrawProgress /
-                                //   setActiveStop / getStopScreen / getCanvas / invalidate
+                                //   setActiveStop / getStopScreen / getCanvas / invalidate /
+                                //   flyTo / flyToPreset / focusStop / playIntro / stopAutoRotate
 />
 ```
 
+## Camera + interaction (G3, `src/controls.ts`)
+
+On when `controls` is set (off by default: a static globe, as in G2). Numbers in
+`constants.ts` `CONTROLS`; spec and references in docs/GLOBE.md "G3 + G4".
+- Drag to rotate (surface under the pointer) with inertia (τ 0.16 s); pinch, Safari gesture
+  events or ctrl/⌘ + wheel to zoom, clamped [1, 4.5]. A plain wheel always scrolls the page.
+- Idle spin 2°/s that stops for good on the first interaction (or any flight the app starts).
+- `flyTo(view)`, `flyToPreset("world" | "usa" | "india")`: 1.1 s, ease [.76,0,.24,1].
+  Presets follow the framing: `VIEW_PRESETS` (crop) or `VIEW_PRESETS_WHOLE` (whole disc).
+- `focusStop(i)`: the stop lands on `controls.anchor`; the lit part of the line sweeps to it and
+  the legs after it stay at 30%. Called before the data is in, it cuts to the stop once it is.
+- `intro`: plays once at ≥ 35% in view. Reduced motion: no intro, flights, spin or inertia.
+- **Phones:** the canvas sets `touch-action: pan-y`; a one-finger touch turns the globe only if
+  its first 8 px are mostly sideways (|dx| > 1.2·|dy|), so a vertical swipe always scrolls the page.
+
 - 6 draw calls: rim, land, journey ribbon, stop dots (+ "now" rings), labels (troika BatchedText:
-  a 2 px knockout outline pass + the fill pass).
+  a 2 px knockout outline pass + the fill pass). The controls add none.
 - `frameloop="demand"`; frames only while the pulse, cursor trail or a label fade runs, and only
   while the canvas is on screen (IntersectionObserver, 160 px margin) and the tab is visible.
 - Reduced motion (prop or media query): no pulse, no cursor lift, instant label fades.
