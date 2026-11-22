@@ -41,8 +41,8 @@ Ordered backlog for the NYC 3D direction (Nov 20, 2026). Work top to bottom. Che
   - show `city-poster.webp` as a fallback (no WebGL, Save-Data)
   - pause when off-screen
   - respect reduced motion
-- [ ] Hero copy overlay (HeroCopy.tsx): the UNDER CONSTRUCTION badge, name, roles and intro (copy is in CONTENT.md)
-- [ ] Nav signage band with the A P E T I S route bullets
+- [x] Hero copy overlay (HeroCopy.tsx): the UNDER CONSTRUCTION badge, name, roles and intro (copy is in CONTENT.md) (F1, lane/f-f1)
+- [x] Nav signage band with the A P E T I S route bullets (F1, lane/f-f1; hash + active state only, fly-to is E2)
 - [ ] Check performance: fewer than 50 draw calls, 60fps on a MacBook Air, city.bin under about 3 MB gzipped
 
 ## M2: Sections and fly-to

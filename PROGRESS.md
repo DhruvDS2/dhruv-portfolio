@@ -26,6 +26,7 @@ Newest first. One line per meaningful change; link PRs once the repo is on GitHu
 - **C1/C2/C4 polish (lane/c-c1c2-c4):** subway ribbons are extruded in screen space, with a 1px `COLORS.lineGap` between lanes, a stable route order (6X/7X/FX fold into 6/7/F) and lanes that never swap sides; joins and bends are rounded, and width is 3.5px × √(zoom/default). Lexington 4/5/6 reads as three green lines (x-ray + 6× shots). Entrances are screen-space 3/3px dashes with 6×4px caps, a `progress` drop hook and a `CORE_BOUNDS_LATLON` + 500 m station filter. 89 draw calls desktop / 107 mobile (+1 for the caps). Shots: `docs/screens/c-phase1/`.
 
 ## Lane F
+- **F1 hero composition** (`lane/f-f1`): signage nav band (A P E T I S bullets → URL hash, `aria-current`, back/forward), HeroCopy from `content/site.ts` (preview.html type; left 80 / top ~30%; mobile in the top 45%), left fade (top fade on mobile), dark-only page with two typefaces, `RouteBullet`/`SignageBand`/`NoticeBadge` in `@dhruv/ui`; constants imported by path to keep three.js out of the eager JS (182 KB gz); 88/106 draw calls (unchanged), 60 fps; refs Monolith Studio, Michael Aust, Segerman, Ecopia AI; handoffs in `docs/handoffs/f-to-i.md`.
 
 ## Lane G
 

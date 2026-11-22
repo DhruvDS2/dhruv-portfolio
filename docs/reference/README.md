@@ -29,4 +29,7 @@ Log each reference used: date · name · category · what we took.
 
 | Date | Reference | Category | Took |
 | --- | --- | --- | --- |
-| | | | |
+| 2026-11-21 | [Monolith Studio](https://www.details.so/inspo/monolith-jjnkzw) (monolith.nyc) | Navigation / Drawer | F1 nav: one quiet row on black (wordmark left, small items right, dim index + bright label). No drawer, no live clock. |
+| 2026-11-21 | [Michael Aust](https://www.details.so/inspo/michael-aust-d9yew6) (michael-aust.com) | Navigation | F1 nav: thick underline marks the current section (`aria-current`); lighter underline on hover. Not the 25% sibling dimming. |
+| 2026-11-21 | [Segerman](https://www.details.so/inspo/segerman-5d0696) (segerman.dev) | Hero / Portfolio | F1 hero: name block + one tight supporting line, narrow measure, visual on the right. Not the type, ink cursor or carousel. |
+| 2026-11-21 | [Ecopia AI](https://www.details.so/inspo/ecopiatech-1415b1) (ecopiatech.com) | Hero | F1 hero: headline set directly on the 3D building map, no card; a quiet zone (our left fade) instead. Not the colors, imagery or CTA. |
