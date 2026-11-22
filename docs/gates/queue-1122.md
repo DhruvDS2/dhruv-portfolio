@@ -37,3 +37,4 @@ Saved verbatim from Dhruv's message, so a crash can't lose it (the Nov 21 queue 
 - 16:44 queue saved.
 - 16:49 T2 merged (8c6ff79, + t2-to-i). P2 pages lane paused after its audit (wip 5c44fa1; plan in its p2-to-i.md). S1 (dive camera) + T4 (ride wiring) started together. P6 verdict for decision 13: PASS (docs/gates/part6-1646.md on lane/p6-perf-safety) → Lane E cleared, waits for the next free slot. P6 now also owns SubwayLines/subwayStyle/Trains; City.tsx build order waits for S1.
 - 17:12 G34 (globe G3+G4) merged; Lane E started in its slot. Running: P6, S1, T4, E. Paused: P2 pages.
+- 17:16 P6 merged (Lighthouse mobile 92/92). Running: S1, T4, E. Free slot → resume P2 pages.

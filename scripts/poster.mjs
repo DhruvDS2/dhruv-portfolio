@@ -241,13 +241,17 @@ async function webglOn(shots) {
         attr: document.documentElement.getAttribute("data-webgl"),
         canvases: document.querySelectorAll("canvas").length,
         posterDisplay: (() => { const el = document.querySelector("[data-poster]"); return el ? getComputedStyle(el).display : null })(),
+        posterHidden: (() => { const el = document.querySelector("[data-poster]"); if (!el) return true; const cs = getComputedStyle(el); return cs.display === "none" || cs.visibility === "hidden" || Number(cs.opacity) === 0 })(),
+        drawn: document.documentElement.getAttribute("data-city"),
       }))
       if (shots) await page.screenshot({ path: path.join(SHOTS_DIR, `webgl-${vp.name}.png`) })
       if (vp.name === "desktop") await page.locator('nav[aria-label="Sections"] a[href="/about"]').click()
       else await page.locator('nav[aria-label="Stations"] a[href="/about"]').first().click()
       await page.waitForURL("**/about", { timeout: 15000 })
       await page.waitForTimeout(2500)
-      const ok = state.attr === null && state.canvases > 0 && state.posterDisplay === "none" && w.posterRequests.length === 0
+      // Since PERF-RUN item 3 the poster is the loading state with WebGL on too: it may be fetched, but
+      // must be hidden once the scene has drawn (html[data-city="drawn"], set by @dhruv/city).
+      const ok = state.attr === null && state.canvases > 0 && state.drawn === "drawn" && state.posterHidden
       results.push({ viewport: vp.name, ok, state, posterRequests: w.posterRequests, errors: w.errors })
       await ctx.close()
     }

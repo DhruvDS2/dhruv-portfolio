@@ -1,4 +1,5 @@
-// Runs before `next build`. Writes weekly contribution totals for the GitHub skyline.
+// Run by hand: `npm run data:github` (no longer a prebuild step: builds never hit the network,
+// Nov 22 decision 38; the committed content/generated/github.json is what builds use). Writes weekly contribution totals for the GitHub skyline.
 // Needs GITHUB_TOKEN (classic or fine-grained, read:user). Without it, writes an empty file
 // and the section shows a "connect GitHub" state. Never fails the build.
 import { writeFileSync, mkdirSync } from "node:fs";
