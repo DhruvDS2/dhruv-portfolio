@@ -29,8 +29,8 @@ export default function TunePanel({ initial, onChange }: { initial: TuneValues; 
     planeColor: initial.planeColor,
     planeOpacity: { value: initial.planeOpacity, min: 0, max: 1, step: 0.01 },
     gridColor: initial.gridColor,
-    gridL1: { value: initial.gridL1, min: 0, max: 0.3, step: 0.005 },
-    gridL2: { value: initial.gridL2, min: 0, max: 0.3, step: 0.005 },
+    gridL1: { value: initial.gridL1, min: 0, max: 0.3, step: 0.001 },
+    gridL2: { value: initial.gridL2, min: 0, max: 0.3, step: 0.001 },
     boroughLineL1: { value: initial.boroughLineL1, min: 0, max: 0.6, step: 0.01 },
     boroughLine: { value: initial.boroughLine, min: 0, max: 0.6, step: 0.01 },
   })

@@ -14,6 +14,7 @@ import { SectionSlabs } from "./scene/SectionSlabs"
 import { CAMERA, COLORS, CORE_BOUNDS_LATLON, LAYERS, UNITS_PER_METRE, VERTICAL } from "./constants"
 import { useDevParams } from "./hooks/useDevParams"
 import { useCityData } from "./hooks/useCityData"
+import { useOnScreen } from "./hooks/useOnScreen"
 import { PerfOverlay, PerfProbe } from "./controls/Perf"
 import type { TuneValues } from "./controls/TunePanel"
 
@@ -95,6 +96,14 @@ function boxPoints(b: CityBounds): Float32Array {
   return new Float32Array(pts)
 }
 
+// ?perf only: lifecycle trace for the harness/debugging (progress samples, ready time).
+declare global {
+  interface Window { __cityLifecycle?: { progress: number[]; readyAt: number | null } }
+}
+function lifecycleLog() {
+  return (window.__cityLifecycle ??= { progress: [], readyAt: null })
+}
+
 // Fires onReady after the first frame that rendered with all data settled.
 function ReadyProbe({ ready, onReady }: { ready: boolean; onReady: () => void }) {
   const frames = useRef(0)
@@ -115,13 +124,22 @@ export function City({
   layerGap = LAYERS.gapDefault,
   verticalScale = VERTICAL.scaleDefault,
   reducedMotion = false,
-  paused = false,
+  paused: pausedProp,
   onReady,
   onProgress,
 }: CityProps) {
   const dev = useDevParams()
   const [tune, setTune] = useState<TuneValues | null>(null)
-  const { city: cityData, subway: subwayData, boroughs: boroughData, settled } = useCityData(data, onProgress)
+  const wrapRef = useRef<HTMLDivElement>(null)
+  // `paused` from the page wins; without it, City pauses itself when scrolled off-screen.
+  const onScreen = useOnScreen(wrapRef, pausedProp === undefined)
+  const paused = pausedProp ?? !onScreen
+
+  const progress = useCallback((p: number) => {
+    if (dev.perf) lifecycleLog().progress.push(Math.round(p * 1000) / 1000)
+    onProgress?.(p)
+  }, [dev.perf, onProgress])
+  const { city: cityData, subway: subwayData, boroughs: boroughData, settled } = useCityData(data, progress)
 
   // Precedence: live ?tune panel > URL (?gap, ?vs) > props > defaults.
   const gap = tune?.layerGap ?? dev.gap ?? layerGap
@@ -154,8 +172,9 @@ export function City({
   const fireReady = useCallback(() => {
     if (readyFired.current) return
     readyFired.current = true
+    if (dev.perf) lifecycleLog().readyAt = Math.round(performance.now())
     onReadyRef.current?.()
-  }, [])
+  }, [dev.perf])
   // Paused (off-screen) at load: no frame will render, so don't hold the loader hostage.
   useEffect(() => { if (settled && paused) fireReady() }, [settled, paused, fireReady])
 
@@ -163,7 +182,7 @@ export function City({
   const tuneInitial: TuneValues = { verticalScale: vs, layerGap: gap, pitchDeg, yawDeg, ...look }
 
   return (
-    <div style={{ position: "relative", width: "100%", height: "100%" }}>
+    <div ref={wrapRef} style={{ position: "relative", width: "100%", height: "100%" }}>
       <Canvas
         orthographic
         frameloop={paused ? "never" : "always"}
