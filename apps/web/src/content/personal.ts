@@ -103,3 +103,66 @@ export const sf = {
   note: "[Your thank-you to San Francisco, in your words. A few sentences on what it changed.]",
   signoff: "— Dhruv",
 };
+
+/* ── Zones v2 Lane H: interests + life entries (Nov 21, 2026). All [PLACEHOLDER] until Dhruv fills them. ── */
+
+/** Hiking tile on /interests. */
+export const hiking = {
+  favoriteTrail: "[PLACEHOLDER]",
+  bestHike: "[PLACEHOLDER]",
+  photo: null as string | null,
+};
+
+/** /interests (Upper West Side zone): tile summaries + "My NYC line". */
+export const interests = {
+  summaries: {
+    basketball: "[PLACEHOLDER]",
+    hiking: "[PLACEHOLDER]",
+    music: "[PLACEHOLDER]",
+    shows: "[PLACEHOLDER]",
+  },
+  nycLine: {
+    intro: "[PLACEHOLDER]",
+    /** Favorite spots, in ride order. Add lat/lon (coords) so each stop can deep-link into the 3D map. */
+    stops: [
+      { id: "spot-1", name: "[PLACEHOLDER]", kind: "Best slice", note: "[PLACEHOLDER]", coords: null },
+      { id: "spot-2", name: "[PLACEHOLDER]", kind: "Best slice", note: "[PLACEHOLDER]", coords: null },
+      { id: "spot-3", name: "[PLACEHOLDER]", kind: "Best view", note: "[PLACEHOLDER]", coords: null },
+      { id: "spot-4", name: "[PLACEHOLDER]", kind: "Best view", note: "[PLACEHOLDER]", coords: null },
+      { id: "spot-5", name: "[PLACEHOLDER]", kind: "Neighborhoods", note: "[PLACEHOLDER]", coords: null },
+      { id: "spot-6", name: "[PLACEHOLDER]", kind: "Neighborhoods", note: "[PLACEHOLDER]", coords: null },
+      { id: "spot-7", name: "[PLACEHOLDER]", kind: "2am", note: "[PLACEHOLDER]", coords: null },
+      { id: "spot-8", name: "[PLACEHOLDER]", kind: "2am", note: "[PLACEHOLDER]", coords: null },
+    ] as { id: string; name: string; kind: string; note: string; coords: { lat: number; lon: number } | null }[],
+  },
+};
+
+/** /life (Upper East Side zone, "Cooking, and everything else"). */
+export const life = {
+  cooking: {
+    intro: "[PLACEHOLDER]",
+    /** Drop photos in apps/web/public/photos/cooking/ and set src. */
+    photos: Array.from({ length: 6 }, () => ({ src: null as string | null, alt: "[PLACEHOLDER]", caption: "[PLACEHOLDER]" })),
+  },
+  notes: [
+    { id: "note-1", title: "[PLACEHOLDER]", body: "[PLACEHOLDER]" },
+    { id: "note-2", title: "[PLACEHOLDER]", body: "[PLACEHOLDER]" },
+    { id: "note-3", title: "[PLACEHOLDER]", body: "[PLACEHOLDER]" },
+  ],
+};
+
+/** /about: what's next and the extra short-version fields. */
+export const aboutExtras = {
+  photo: null as string | null,
+  /** 3–4 casual first-person sentences. Dhruv writes these (an agent may only draft them, marked [DRAFT]). */
+  sentences: ["[PLACEHOLDER]"],
+  motto: "[PLACEHOLDER]",
+  watching: ["[PLACEHOLDER]"],
+  nearTerm: "[PLACEHOLDER]",
+  longTerm: "[PLACEHOLDER]",
+};
+
+/** /say-hi */
+export const sayHi = {
+  lookingFor: "[PLACEHOLDER]",
+};

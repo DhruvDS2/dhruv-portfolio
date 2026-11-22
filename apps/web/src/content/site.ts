@@ -114,25 +114,25 @@ export const clocks = [
 
 export const experience: Experience[] = [
   {
-    kind: "industry", org: "Koyal AI · YC F25", role: "Software Engineering Intern",
+    id: "koyal-ai", kind: "industry", org: "Koyal AI · YC F25", role: "Software Engineering Intern",
     start: "May 2026", end: "Aug 2026",
     metric: "80%", metricLabel: "bugs reproduced before any fix",
     summary: "Built a self-improving bug-fixing harness: Slack and Jira reports to fixes via Claude Code or Codex, with a gate that makes the agent reproduce a bug before fixing it.",
   },
   {
-    kind: "research", org: "UT Dallas · Prof. Rishabh Iyer", role: "ML Researcher",
+    id: "iyer-lab", kind: "research", org: "UT Dallas · Prof. Rishabh Iyer", role: "ML Researcher",
     start: "Oct 2026", end: "Present", current: true,
     metric: "[—]", metricLabel: "in-context memory for LLMs",
     summary: "Context optimization: summarizing chat history and condensing knowledge bases into context.",
   },
   {
-    kind: "industry", org: "Resolution Industry Trust", role: "Product & API Docs Intern",
+    id: "resolution", kind: "industry", org: "Resolution Industry Trust", role: "Product & API Docs Intern",
     start: "May 2026", end: "Aug 2026",
     metric: "15", metricLabel: "API endpoints documented",
     summary: "Interactive, testable API docs in Mintlify used by engineers and product managers, plus engineering design docs.",
   },
   {
-    kind: "research", org: "UT Dallas · CUR decomposition", role: "Undergraduate Researcher",
+    id: "cur-research", kind: "research", org: "UT Dallas · CUR decomposition", role: "Undergraduate Researcher",
     start: "Sep 2025", end: "May 2026",
     metric: "~25%", metricLabel: "tighter error bounds",
     summary: "Deterministic CUR algorithm 15% faster than full SVD; error bounds tightened via spectral-radius parameterization.",
