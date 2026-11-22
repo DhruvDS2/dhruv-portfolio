@@ -29,6 +29,8 @@
  *   --no-preview         skip preview.html
  *   --reduced-motion     emulate prefers-reduced-motion: reduce in every capture context
  *   --mobile-only / --desktop-only
+ *   --reduced-motion     app captures (and the warm-up) emulate prefers-reduced-motion: reduce
+ *                        (Playwright `reducedMotion`); without it nothing is emulated
  *
  * Rendering uses Chromium's new headless mode with ANGLE/Metal, so it runs on the real
  * GPU (FPS numbers mean something). Falls back to the SwiftShader headless shell.
@@ -260,7 +262,7 @@ try {
   // Warm-up: compile the route and fetch the data once so t=0.5s means a warm load.
   for (const f of ["/data/city.bin", "/data/subway.json", "/data/boroughs.json"]) { try { await fetch(base + f) } catch {} }
   {
-    const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } })
+    const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, ...MOTION })
     const p = await ctx.newPage()
     await p.goto(appUrl, { waitUntil: "load", timeout: 180000 })
     await p.waitForTimeout(4000)

@@ -7,6 +7,7 @@ import { CameraRig } from "./scene/CameraRig"
 import { project } from "./projection"
 import { GridPlane, type PlaneRect } from "./scene/GridPlane"
 import { SubwayLines } from "./scene/SubwayLines"
+import { Trains } from "./scene/Trains"
 import { CityBuildings } from "./scene/Buildings"
 import { Boroughs } from "./scene/Boroughs"
 import { Entrances } from "./scene/Entrances"
@@ -216,6 +217,7 @@ export function City({
               gridColor={look.gridColor} gridOpacity={look.gridL1} edgeOpacity={PLANE_EDGE_L1} />
             {boroughData && <Boroughs data={boroughData} rect={plane} y={-1} order={-8} lineOpacity={look.boroughLineL1} />}
             {subwayData && <SubwayLines routes={subwayData.routes} />}
+            {subwayData && <Trains subway={subwayData} reducedMotion={reducedMotion} />}
           </group>
           {subwayData && <Entrances stations={subwayData.stations} layerGap={gap} />}
           {/* L2 — street level */}

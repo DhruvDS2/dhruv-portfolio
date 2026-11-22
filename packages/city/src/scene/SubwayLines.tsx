@@ -30,6 +30,10 @@ import { SUBWAY_BRIGHTNESS, SUBWAY_FADE_GLSL, srgbOf } from "./subwayStyle"
 //      darken where lanes overlap). The dark gap colour is never dimmed or faded.
 //
 // Widths are pixels at the DEFAULT zoom and grow with √(zoom / default zoom).
+//
+// Shared with the train lights (Trains.tsx, v1 part 4): buildRoutePaths() returns
+// the exact centre lines + lane offsets the ribbon is drawn from (cached with the
+// bundling pass, so it runs once), and ribbonWidth() is the width rule above.
 
 // ── bundling (pure) ──────────────────────────────────────────────────────────
 type P2 = [number, number]
@@ -241,8 +245,27 @@ function dedupeRoute(shapes: P2[][]): P2[][] {
   return frags
 }
 
-export function buildRibbons(routes: SubwayRoute[]): RibbonBuffers {
-  const t0 = typeof performance !== "undefined" ? performance.now() : Date.now()
+// Everything the ribbon geometry and the train lights (Trains.tsx) share: per-route
+// fragments with their snapped centre lines and lane offsets. Computed once per
+// routes array (~130 ms) and cached, so <SubwayLines> and <Trains> reuse one pass.
+interface Bundle {
+  ids: string[]              // canonical route id per rank (ROUTE_ORDER)
+  colors: string[]           // hex per rank
+  frags: { route: number; pts: P2[] }[]
+  centre: P2[][]             // per fragment: snapped centre line (the ribbon's centre)
+  lane: Float32Array[]       // per fragment: lane offset per vertex, in lane units
+  capEnds: number[][]        // per fragment: vertex indices that get a round end cap
+  conflicts: number
+  maxLanes: number
+  ms: number
+}
+const bundles = new WeakMap<readonly SubwayRoute[], Bundle>()
+const now = () => (typeof performance !== "undefined" ? performance.now() : Date.now())
+
+function bundleRoutes(routes: readonly SubwayRoute[]): Bundle {
+  const cached = bundles.get(routes)
+  if (cached) return cached
+  const t0 = now()
 
   // 1. Group shapes by canonical route id, ranked by ROUTE_ORDER.
   const byId = new Map<string, { color: string; shapes: P2[][] }>()
@@ -420,7 +443,68 @@ export function buildRibbons(routes: SubwayRoute[]): RibbonBuffers {
   }
   const capEnds = frags.map((f, fi) => [0, f.pts.length - 1].filter(k => !isJoin(fi, k)))
 
-  // 6. Geometry: 3 vertices per sample (left, centre, right) + round end caps.
+  // 6. Snapped centre lines (float64, exactly what the geometry is built from).
+  const centre = frags.map((f, fi) => {
+    const s0 = S.start[fi]
+    return f.pts.map((p, k): P2 => {
+      const tx = S.TX[s0 + k], tz = S.TZ[s0 + k], sh = shift[s0 + k]
+      return [p[0] + tz * sh, p[1] - tx * sh]
+    })
+  })
+  const laneOf = frags.map((f, fi) => lane.subarray(S.start[fi], S.start[fi] + f.pts.length))
+
+  const b: Bundle = { ids, colors, frags, centre, lane: laneOf, capEnds, conflicts, maxLanes, ms: Math.round(now() - t0) }
+  bundles.set(routes, b)
+  return b
+}
+
+// ── path data (shared with Trains.tsx) ──────────────────────────────────────
+/**
+ * One ribbon fragment as a polyline: exactly the centre line and lane offsets the
+ * ribbon is drawn from. A point at arc length s sits at the interpolated (x, z),
+ * pushed sideways in SCREEN space by `lane × (core + gap) × scale` px along the
+ * right-hand normal of the path direction (increasing s) — see ribbonWidth().
+ */
+export interface RoutePath {
+  id: string                 // canonical route id (6X/7X/FX fold into 6/7/F)
+  rank: number               // index into ROUTE_ORDER-sorted ids / colours
+  color: string              // MTA hex
+  primary: boolean           // the route's longest GTFS shape, whole (dedupe keeps the first, longest shape intact)
+  x: Float64Array            // snapped centre line, scene units (L1, y = 0)
+  z: Float64Array
+  lane: Float32Array         // lane offset per vertex, in lane units
+  s: Float64Array            // cumulative arc length from vertex 0 (m)
+  length: number             // total arc length (m)
+}
+export interface RoutePaths { ids: string[]; colors: string[]; paths: RoutePath[] }
+
+const pathCache = new WeakMap<readonly SubwayRoute[], RoutePaths>()
+export function buildRoutePaths(routes: readonly SubwayRoute[]): RoutePaths {
+  const cached = pathCache.get(routes)
+  if (cached) return cached
+  const b = bundleRoutes(routes)
+  const seen = new Set<number>()
+  const paths = b.frags.map((f, fi): RoutePath => {
+    const c = b.centre[fi], n = c.length
+    const x = new Float64Array(n), z = new Float64Array(n), s = new Float64Array(n)
+    for (let k = 0; k < n; k++) {
+      x[k] = c[k][0]; z[k] = c[k][1]
+      if (k > 0) s[k] = s[k - 1] + Math.hypot(x[k] - x[k - 1], z[k] - z[k - 1])
+    }
+    const primary = !seen.has(f.route)
+    seen.add(f.route)
+    return { id: b.ids[f.route], rank: f.route, color: b.colors[f.route], primary, x, z, lane: b.lane[fi], s, length: s[n - 1] }
+  })
+  const out = { ids: b.ids, colors: b.colors, paths }
+  pathCache.set(routes, out)
+  return out
+}
+
+export function buildRibbons(routes: readonly SubwayRoute[]): RibbonBuffers {
+  const t0 = now()
+  const { ids, colors, frags, centre, lane: laneOf, capEnds, conflicts, maxLanes, ms } = bundleRoutes(routes)
+
+  // 7. Geometry: 3 vertices per sample (left, centre, right) + round end caps.
   let nv = 0, ni = 0
   frags.forEach((f, fi) => {
     nv += f.pts.length * 3 + capEnds[fi].length * (CAP_SEGS + 1)
@@ -437,16 +521,12 @@ export function buildRibbons(routes: SubwayRoute[]): RibbonBuffers {
     return v++
   }
   frags.forEach((f, fi) => {
-    const s0 = S.start[fi], n = f.pts.length
-    const P: P2[] = f.pts.map((p, k) => {
-      const tx = S.TX[s0 + k], tz = S.TZ[s0 + k], sh = shift[s0 + k]
-      return [p[0] + tz * sh, p[1] - tx * sh]
-    })
+    const n = f.pts.length, P = centre[fi], lane = laneOf[fi]
     const prevOf = (k: number): P2 => (k > 0 ? P[k - 1] : [2 * P[0][0] - P[1][0], 2 * P[0][1] - P[1][1]])
     const nextOf = (k: number): P2 => (k < n - 1 ? P[k + 1] : [2 * P[n - 1][0] - P[n - 2][0], 2 * P[n - 1][1] - P[n - 2][1]])
     const base = v
     for (let k = 0; k < n; k++) {
-      const [px, pz] = prevOf(k), [qx, qz] = nextOf(k), ln = lane[s0 + k]
+      const [px, pz] = prevOf(k), [qx, qz] = nextOf(k), ln = lane[k]
       put(P[k][0], P[k][1], px, pz, qx, qz, ln, -1, 0, 0, f.route)
       put(P[k][0], P[k][1], px, pz, qx, qz, ln, 0, 0, 0, f.route)
       put(P[k][0], P[k][1], px, pz, qx, qz, ln, 1, 0, 0, f.route)
@@ -457,7 +537,7 @@ export function buildRibbons(routes: SubwayRoute[]): RibbonBuffers {
       e += 12
     }
     for (const k of capEnds[fi]) {
-      const [px, pz] = prevOf(k), [qx, qz] = nextOf(k), ln = lane[s0 + k]
+      const [px, pz] = prevOf(k), [qx, qz] = nextOf(k), ln = lane[k]
       const c = put(P[k][0], P[k][1], px, pz, qx, qz, ln, 0, 0, 0, f.route)
       for (let j = 0; j < CAP_SEGS; j++) {
         const a = (j / CAP_SEGS) * Math.PI * 2
@@ -467,10 +547,9 @@ export function buildRibbons(routes: SubwayRoute[]): RibbonBuffers {
     }
   })
 
-  const t1 = typeof performance !== "undefined" ? performance.now() : Date.now()
   return {
     position, prev, next, lane: laneA, edge, route: routeA, index: idx, colors, ids,
-    stats: { fragments: frags.length, caps: capEnds.reduce((a, c) => a + c.length, 0), vertices: nv, triangles: ni / 3, conflicts, maxLanes, ms: Math.round(t1 - t0) },
+    stats: { fragments: frags.length, caps: capEnds.reduce((a, c) => a + c.length, 0), vertices: nv, triangles: ni / 3, conflicts, maxLanes, ms: ms + Math.round(now() - t0) },
   }
 }
 // ── end bundling ─────────────────────────────────────────────────────────────
@@ -482,6 +561,24 @@ const GAP_PX = 1             // dark gap between bundled lanes (and casing on a 
 const REF_WIDTH_PX = 1440
 const MIN_VIEWPORT_FACTOR = 0.6
 const MAX_ROUTES = 32
+// Depth lift of the topmost ribbon band (route rank 31, centre), in NDC × w; anything
+// drawn ON the ribbons (train lights) lifts above this.
+export const RIBBON_MAX_LIFT = 1.0e-4 + (MAX_ROUTES - 1) * 1.0e-5 + 5.0e-6
+
+/** Screen widths of the ribbon this frame (px). Lanes sit `spacing` px apart. */
+export interface RibbonWidth { scale: number; core: number; gap: number; spacing: number }
+/**
+ * The ribbon width rule, shared with Trains.tsx. zoomFactor = ortho zoom / default
+ * zoom; canvasWidth in CSS px. Colour core = CORE_PX × √(canvasWidth / 1440)
+ * (floored at 0.6), all widths × scale = √zoomFactor (clamped 0.7…3).
+ */
+export function ribbonWidth(zoomFactor: number, canvasWidth: number, out: RibbonWidth = { scale: 1, core: CORE_PX, gap: GAP_PX, spacing: CORE_PX + GAP_PX }): RibbonWidth {
+  out.scale = clamp(Math.sqrt(zoomFactor), 0.7, 3)
+  out.core = CORE_PX * clamp(Math.sqrt(canvasWidth / REF_WIDTH_PX), MIN_VIEWPORT_FACTOR, 1)
+  out.gap = GAP_PX
+  out.spacing = (out.core + out.gap) * out.scale
+  return out
+}
 
 const vertexShader = /* glsl */ `
   attribute vec2 aPrev;
@@ -557,7 +654,7 @@ const fragmentShader = /* glsl */ `
 // camera rig publishes it (handoff c-to-a.md); otherwise re-captures the camera
 // zoom on the first frame and whenever the rig reports the default view
 // ("city:viewstate" with atDefault, fired on fit, resize and reset).
-function useDefaultZoom() {
+export function useDefaultZoom() {
   const base = useRef<number | null>(null)
   const recapture = useRef(true)
   useEffect(() => {
@@ -579,7 +676,7 @@ function useDefaultZoom() {
 
 // Dev-only x-ray for the screenshot harness: `/?subwayXray=1` lifts the subway in
 // front of the buildings so bundling can be checked where L2 towers cover L1.
-function devXray(): boolean {
+export function devXray(): boolean {
   if (process.env.NODE_ENV === "production" || typeof window === "undefined") return false
   return new URLSearchParams(window.location.search).get("subwayXray") === "1"
 }
@@ -654,14 +751,15 @@ export function SubwayLines({ routes }: { routes: SubwayRoute[] }) {
 
   const defaultZoom = useDefaultZoom()
   useDevZoomProbe()
+  const width = useMemo(() => ribbonWidth(1, REF_WIDTH_PX), [])
   useFrame(({ camera, size }) => {
     const zoom = (camera as THREE.OrthographicCamera).zoom || 1
     const u = material.uniforms
+    const w = ribbonWidth(zoom / defaultZoom(camera), size.width, width)
     u.uViewport.value.set(size.width, size.height)
-    u.uScale.value = clamp(Math.sqrt(zoom / defaultZoom(camera)), 0.7, 3)
-    const core = CORE_PX * clamp(Math.sqrt(size.width / REF_WIDTH_PX), MIN_VIEWPORT_FACTOR, 1)
-    u.uCore.value = core
-    u.uCoreFrac.value = (core / 2) / (core / 2 + GAP_PX)
+    u.uScale.value = w.scale
+    u.uCore.value = w.core
+    u.uCoreFrac.value = (w.core / 2) / (w.core / 2 + w.gap)
   })
 
   return <mesh geometry={geometry} material={material} frustumCulled={false} />
