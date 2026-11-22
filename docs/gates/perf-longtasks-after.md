@@ -8,6 +8,8 @@ Same method, viewports and machine as `docs/gates/perf-longtasks-before.md` (pro
 | / | 67 → **89** | 5,000 → **440 ms** | 4.5 → 2.0 s | 10.8 → 5.9 s | 0.9 / 0.9 s | 8 tasks, 5,627 ms → 11 tasks, 1,229 ms (largest 191) |
 | /about | 71 → **93** | 2,600 → **320 ms** | 3.1 → 1.7 s | 9.1 → 5.7 s | 0.9 / 0.9 s | 8 tasks, 3,349 ms → 9 tasks, 1,131 ms |
 
+With the poster as the loading state (ce1d518, PERF-RUN item 3), median of 3 runs: **/ 92** (83, 92, 95; TBT 270–660 ms), **/about 92** (87, 92, 93; TBT 320–520 ms); LCP stays 0.9 s, CLS 0. Identical runs vary by ±6 points, so read single runs with care (`lh-home-poster.json`, `lh-about-poster.json` are one run each).
+
 The PRD target (mobile Performance ≥ 85) is met on both pages without the City.tsx steps.
 
 ## Every long task, "/", 4× CPU
