@@ -54,7 +54,9 @@ export interface TravelLeg {
   routeId: string            // GTFS route_id (e.g. "1", "6", "R")
   color: string              // "#RRGGBB", the route colour as drawn by SubwayLines
   stationNames: string[]     // GTFS stop_name of every stop on the leg, boarding stop first
+  stationM: number[]         // metres along `points` of each entry in stationNames (0 … lengthM), same order
   points: [number, number][] // the real GTFS track shape, scene [x, z] (shared projection), simplified ≈ 3 m
+  lengthM: number            // real metres along the leg (haversine on the unprojected shape)
 }
 /** A precomputed trip between two section stations (public/data/travel.json). */
 export interface TravelPath { from: SectionId; to: SectionId; legs: TravelLeg[]; lengthM: number }
