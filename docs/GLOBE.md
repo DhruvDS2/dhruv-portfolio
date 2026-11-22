@@ -62,7 +62,7 @@ reference's verified source (details evidence), not eyeballed.
 
 ## Chosen direction
 A dark, flat, diagram globe: about 40k pixel-sharp #3A3F47 squares on empty black, one 1 px
-#2A2F36 silhouette line, and the ten cities as ONE subway line in the About accent (#FCCC0A),
+#2A2F36 silhouette line, and the ten cities as ONE subway line in the About accent (#F6BC26),
 nine great-circle legs lifted in proportion to their length, white-ringed station dots with mono
 numbers, names only around the active stop. Motion is only the line drawing, a hard red ring
 pulse at Dallas and a subtle Heidelberg-style cursor lift; framing, flights and the strip are
@@ -70,9 +70,9 @@ G3/G4, which get clean props and an imperative handle.
 
 ## Fit check (DESIGN.md, RULES.md)
 - **Color only means something.** Grayscale land and rim; the journey is the About route color
-  (#FCCC0A, DESIGN.md §2 section accents; lane PA's TheLine already uses it for the same line);
-  "now" is the 1 2 3 red (#EE352E), the city's "you are here" mark. Nothing else has hue.
-  `accent` is a prop in case Dhruv prefers the Travel orange the Metro3D mock used (#FF6319).
+  (#F6BC26, the GTFS hex since decision 29; the About page's TheLine draws the same line in it);
+  "now" is the GTFS 1 2 3 red (#D82233), the city's "you are here" mark. Nothing else has hue.
+  `accent` stays a prop (the Metro3D mock used the Travel orange, now GTFS #EB6800).
 - **No glow, bloom or halos.** Normal alpha blending only, no additive blending, no blur. The
   pulse is a hard-edged 2 px ring that only grows (and fades out at the end of each loop so the
   loop doesn't pop, like the city's pulse). Points are opaque squares snapped to the pixel grid.
@@ -97,7 +97,7 @@ G3/G4, which get clean props and an imperative handle.
 | Cursor | Points within 8° of the cursor lift 2% off the surface and mix 45% toward #5A616B. The spot the cursor leaves (every 50 ms, or after a 2° move) joins an 11-sample trail and fades over 600 ms, so points ease back over 600 ms even after a jump. Off under reduced motion. |
 | Rim | A camera-facing quad; 1 device px #2A2F36 line exactly at the silhouette (what a fresnel term gives at n·v = 0). Ocean fill 0 (empty). |
 | Journey | One ribbon mesh for all 9 legs, extruded in screen space (miter joins, limit 2×), core 2 CSS px in the accent with a 1 px #050607 casing each side (the city's subway-ribbon technique). Leg lift: h(t) = 0.08·θ·sin(πt) (0.12 sent the longest leg, Bangalore → San Jose, out of the frame; at 0.08 it peaks at 0.18 R). Fragments behind the globe are discarded (ray–sphere test). `drawProgress` cuts the line at leg + t; legs after `activeStop` draw at 30%. |
-| Stops | One instanced quad mesh: radius 5 CSS px dot (6.5 active), 2 px white ring, #050607 centre. Dallas adds a static 2 px #EE352E ring (r 9) and a pulse ring (2 px, r 9 → 20 over 2 s, ease-out, fades out) — off under reduced motion. |
+| Stops | One instanced quad mesh: radius 5 CSS px dot (6.5 active), 2 px white ring, #050607 centre. Dallas adds a static 2 px #D82233 ring (r 9) and a pulse ring (2 px, r 9 → 20 over 2 s, ease-out, fades out) — off under reduced motion. |
 | Labels | troika BatchedText (two draw calls: a 2 px hard #050607 knockout outline, no blur, then the fill), JetBrains Mono 11 px: two-digit numbers on every visible stop (#7C828C), city names (#EDEDED active, #7C828C neighbours) for the active stop and its neighbours only; greedy collision (active first, always shown with its name), right side preferred. Never drei `<Html>`. |
 | Framing | Orthographic camera, globe radius = `framing.radius` × the container's shorter side (default 0.42), centre shifted by `framing.offsetY` × height (Dub-style crop: e.g. radius 0.62, offsetY 0.28). |
 | Render | `frameloop="demand"`; frames are requested only while something animates (pulse, cursor trail, label fades) and the canvas is on screen (IntersectionObserver) and the tab visible. DPR [1, 2]. |

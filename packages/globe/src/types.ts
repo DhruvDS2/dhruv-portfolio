@@ -53,7 +53,7 @@ export interface GlobeProps {
   onStopHover?: (index: number | null) => void
   quality?: GlobeQuality      // default "auto"
   reducedMotion?: boolean     // default: prefers-reduced-motion
-  accent?: string             // journey color (default GLOBE_COLORS.accent, About #FCCC0A)
+  accent?: string             // journey color (default GLOBE_COLORS.accent, About #F6BC26)
   className?: string
   style?: CSSProperties
   ariaLabel?: string          // copy comes from the app; without it the canvas is aria-hidden

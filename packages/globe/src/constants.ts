@@ -8,8 +8,9 @@ export const GLOBE_COLORS = {
   land: "#3A3F47",      // land points (--block-top)
   landNear: "#5A616B",  // land points near a stop, and the cursor brighten target
   rim: "#2A2F36",       // 1px silhouette line
-  accent: "#FCCC0A",    // the journey line: About's section accent (DESIGN.md §2, lane PA's TheLine)
-  now: "#EE352E",       // "now" ring + pulse (1 2 3 red, the city's "you are here")
+  accent: "#F6BC26",    // the journey line: About's section accent, GTFS hex (decision 29; same as
+                        // the About page's TheLine)
+  now: "#D82233",       // "now" ring + pulse: GTFS 1 2 3 red (decision 29)
   stopRing: "#FFFFFF",  // station dot ring
   label: "#EDEDED",     // --ink: active stop name
   label2: "#7C828C",    // --ink-2: numbers, neighbour names

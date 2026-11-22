@@ -73,20 +73,30 @@ Nothing here blocks G3/G4; they can start from this branch.
 
 ## 5. Doc fixes
 - **File(s):** `docs/GLOBE-RUN.md` (G1 line), `docs/CITY-BUILD.md` §3 Lane G
-- **Change:** G1's script is `scripts/data/globe.mjs` (next to the other data scripts), not
+- **Change:** GLOBE-RUN's "site accent" for the line is About's `#F6BC26` (decision 29). G1's script is `scripts/data/globe.mjs` (next to the other data scripts), not
   `scripts/globe.mjs`; land is a 1-bit-per-point mask over a Fibonacci lattice (15.8 KB gzip),
   not a Float32 position bin. `landmask.json` stays as the `quality="low"` / failure fallback.
 - **Blocking?** no.
 
-## 6. Open question for Dhruv
-- **Journey color.** GLOBE-RUN says "the site accent". I used About's accent `#FCCC0A` (the globe
-  lives on /about and lane PA's TheLine already draws the same line in it). The Metro3D mock used
-  the Travel orange `#FF6319`. It's one prop (`accent`) / one constant (`GLOBE_COLORS.accent`).
+## 6. Screenshots and perf (docs/screens/g-v2/perf.json)
+- `docs/screens/g-v2/grid.png`: `/dev/globe` at 1440×900 and 390×844, t = 0.5 / 2 / 5 s.
+  **6 draw calls (max 6), 60 fps** on both (Apple M2, ANGLE Metal, harness GPU mode). 0 console errors.
+- `docs/screens/g-v2/variants.png`: active stop 3 (legs after Mumbai at 30%), USA view + stop 8,
+  Dub-style crop, India view + stop 4, reduced motion (USA), half-drawn line (`progress=4.5`).
+  The India / reduced-motion / half-drawn variants report 0 draw calls while sampled: nothing
+  animates there (no visible pulse), so on-demand rendering draws no frames. That's the point.
+- `docs/screens/g-v2-interact/`: scripted pointer check (hover lift before / on / 250 ms / 950 ms
+  after leaving; hover → `onStopHover`; click → `onStopClick`).
 
-## 7. PROGRESS.md line (add under a Lane G v2 heading)
-- **G1 + G2 v2 (`lane/g-v2-g1-g2`):** `scripts/data/globe.mjs` samples NE 110m land (world-atlas 2.0.2) on a Fibonacci lattice with its own antimeridian/pole-aware point-in-polygon: 39,825 points (24,840 mobile), 99.06% agreement with the 1.25° global-land-mask grid; `globe.bin` 32 KB / 15.8 KB gz also carries the 10 stops and 9 lifted great-circle legs. `<Globe>` draws it in 6 draw calls: pixel-snapped #3A3F47 points (2 px desktop, 1 px phones) (lighter near stops, 8° cursor lift easing back over 600 ms), a 1px #2A2F36 rim, the line as an accent screen-space ribbon (draw progress, 30% dim after the active stop, hidden behind the globe), white-ringed numbered stops with a red "now" ring + pulse, troika labels for the active stop and neighbours; on-demand rendering, paused off-screen; `/dev/globe` (404 in prod). Shots: `docs/screens/g-v2*`.
+## 7. Palette (decision 29, resolved)
+- The journey is About's accent in the GTFS palette, `#F6BC26` (was `#FCCC0A`), matching the About
+  page's TheLine; the "now" ring + pulse are the GTFS 1 2 3 red `#D82233` (was `#EE352E`). Both in
+  `GLOBE_COLORS` (`packages/globe/src/constants.ts`); `accent` stays a prop.
 
-## 8. docs/INSPIRATION.md rows (new subsection under "Used in the build")
+## 8. PROGRESS.md line (add under a "Lane G v2" heading)
+- **G1 + G2 v2 (`lane/g-v2-g1-g2`):** `scripts/data/globe.mjs` samples NE 110m land (world-atlas 2.0.2) on a Fibonacci lattice with its own antimeridian/pole-aware point-in-polygon: 39,825 points (24,840 mobile), 99.06% agreement with the 1.25° global-land-mask grid; `globe.bin` 32 KB / 15.8 KB gz also carries the 10 stops and 9 great-circle legs lifted 0.08·θ. `<Globe>` draws it in 6 draw calls at 60 fps (1440×900 and 390×844): pixel-snapped #3A3F47 points (2 px desktop, 1 px phones; lighter near stops; 8° cursor lift easing back over 600 ms), a 1 px #2A2F36 rim, the line as a #F6BC26 screen-space ribbon (draw progress, 30% after the active stop, hidden behind the globe), white-ringed numbered stops with a #D82233 "now" ring + pulse, troika labels (knockout outline) for the active stop and its neighbours; on-demand rendering, paused off-screen; props + `GlobeHandle` for G3/G4; `/dev/globe` (404 in prod). Shots: `docs/screens/g-v2`, `docs/screens/g-v2-interact`.
+
+## 9. docs/INSPIRATION.md rows (new subsection under "Used in the build")
 ```md
 ### Globe v2 (Lane G v2, G1 + G2, 2026-11-22)
 | Site | Category | What we took | Where in the code |
