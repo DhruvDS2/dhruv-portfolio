@@ -13,7 +13,7 @@ import type { InterestTile, InterestsPage, NycSpot } from "@/content/types"
  * Server component, no client JS. Horizontal strip on md+, vertical on phones.
  */
 const SECTION = SECTIONS.find((s) => s.id === "interests")
-const ACCENT = SECTION?.accent ?? "#EE352E"
+const ACCENT = SECTION?.accent ?? "#D82233"
 const BULLET = SECTION?.bullet ?? "I"
 /** Map zoom for a spot deep link (`?cam` clamps to 0.25–6; 3 = the harness's close-up). */
 const CAM_ZOOM = 3

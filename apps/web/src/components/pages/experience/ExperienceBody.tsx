@@ -9,7 +9,7 @@ import type { ExperiencePage, ExperienceStop } from "@/content/types"
  * (dark-subway-map.png). Then "Also" and Education. Server component, no client JS.
  * Reference: Eladio Dieste timeline (thin spine, dates on the line, details.so).
  */
-const ACCENT = SECTIONS.find((s) => s.id === "experience")?.accent ?? "#0039A6"
+const ACCENT = SECTIONS.find((s) => s.id === "experience")?.accent ?? "#0062CF"
 /** Vertical offset of a stop's dot: the middle of the role heading's first line. */
 const DOT_Y = 15
 

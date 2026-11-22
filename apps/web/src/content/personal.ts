@@ -46,10 +46,10 @@ export const shelf: { kind: ShelfKind; title: string; by?: string; takeaway: str
 
 /** NYC guide drawn as subway lines. Each line = a category, each stop = a spot. */
 export const nycGuide = [
-  { line: "S", color: "#EE352E", name: "Best slice", stops: ["[SPOT]", "[SPOT]"] },
-  { line: "V", color: "#0039A6", name: "Best view", stops: ["[SPOT]", "[SPOT]"] },
-  { line: "N", color: "#FCCC0A", name: "Neighborhoods", stops: ["[NEIGHBORHOOD]", "[NEIGHBORHOOD]"] },
-  { line: "2", color: "#00933C", name: "2am", stops: ["[SPOT]", "[SPOT]"] },
+  { line: "S", color: "#D82233", name: "Best slice", stops: ["[SPOT]", "[SPOT]"] },
+  { line: "V", color: "#0062CF", name: "Best view", stops: ["[SPOT]", "[SPOT]"] },
+  { line: "N", color: "#F6BC26", name: "Neighborhoods", stops: ["[NEIGHBORHOOD]", "[NEIGHBORHOOD]"] },
+  { line: "2", color: "#009952", name: "2am", stops: ["[SPOT]", "[SPOT]"] },
 ];
 
 /** Draft principles. The first two come from real work; replace or keep. */

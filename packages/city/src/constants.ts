@@ -103,12 +103,12 @@ export const WINDOWS = {
 // Polygons live in public/data/zones.json (Lane D). Anchors are approximate (≈) street corners
 // from Dhruv's zone spec; Lane D checks them against the footprints at ?gap=0.
 export const ZONES: readonly ZoneDef[] = [
-  { id: "about",      label: "About",      subtitle: "Midtown · Times Square",       anchorLatLon: [40.7580, -73.9855], order: 1, navOrder: 0, letter: "A", accent: "#FCCC0A" },
-  { id: "projects",   label: "Projects",   subtitle: "Union Square",                 anchorLatLon: [40.7359, -73.9906], order: 2, navOrder: 1, letter: "P", accent: "#00933C" },
-  { id: "experience", label: "Experience", subtitle: "Wall Street",                  anchorLatLon: [40.7060, -74.0090], order: 3, navOrder: 2, letter: "E", accent: "#0039A6" },
-  { id: "interests",  label: "Interests",  subtitle: "Upper West Side",              anchorLatLon: [40.7836, -73.9800], order: 0, navOrder: 3, letter: "I", accent: "#EE352E" },
-  { id: "life",       label: "Life",       subtitle: "Cooking, and everything else", anchorLatLon: [40.7745, -73.9590], order: 0, navOrder: 4, letter: "L", accent: "#A7A9AC" },
-  { id: "say-hi",     label: "Say hi",     subtitle: "Battery · last stop",          anchorLatLon: [40.7033, -74.0170], order: 4, navOrder: 5, letter: "S", accent: "#808183" },
+  { id: "about",      label: "About",      subtitle: "Midtown · Times Square",       anchorLatLon: [40.7580, -73.9855], order: 1, navOrder: 0, letter: "A", accent: "#F6BC26" },
+  { id: "projects",   label: "Projects",   subtitle: "Union Square",                 anchorLatLon: [40.7359, -73.9906], order: 2, navOrder: 1, letter: "P", accent: "#009952" },
+  { id: "experience", label: "Experience", subtitle: "Wall Street",                  anchorLatLon: [40.7060, -74.0090], order: 3, navOrder: 2, letter: "E", accent: "#0062CF" },
+  { id: "interests",  label: "Interests",  subtitle: "Upper West Side",              anchorLatLon: [40.7836, -73.9800], order: 0, navOrder: 3, letter: "I", accent: "#D82233" },
+  { id: "life",       label: "Life",       subtitle: "Cooking, and everything else", anchorLatLon: [40.7745, -73.9590], order: 0, navOrder: 4, letter: "L", accent: "#7C858C" },
+  { id: "say-hi",     label: "Say hi",     subtitle: "Battery · last stop",          anchorLatLon: [40.7033, -74.0170], order: 4, navOrder: 5, letter: "S", accent: "#7C858C" },
 ] as const
 
 export const ZONE_STYLE = {

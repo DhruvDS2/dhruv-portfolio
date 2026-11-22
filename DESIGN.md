@@ -55,16 +55,16 @@ The map, the train lights and the ride HUD all draw the GTFS colours, so a bulle
 | SIR (Staten Island Railway) | `#08179C` | white |
 
 ### Section accents
-Each section's accent and nav bullet letter live in `ZONES` (`packages/city/src/constants.ts`); this table mirrors it. These accents still use MTA brand hexes, not the GTFS ones above (open question for Dhruv, Nov 22).
+Each section's accent and nav bullet letter live in `ZONES` (`packages/city/src/constants.ts`); this table mirrors it. Accents use the same GTFS hexes as the map, so a section's bullet matches its line (Dhruv, Nov 22: decision 29). GTFS gives the L and the S shuttle one grey, so Life and Say hi share `#7C858C` and are told apart by their letter.
 
 | Section | Accent | Bullet |
 |---|---|---|
-| About | `#FCCC0A`, with black text | A |
-| Projects | `#00933C` | P |
-| Experience | `#0039A6` | E |
-| Interests | `#EE352E` | I |
-| Life | `#A7A9AC` (the L train's grey; decision 3) | L |
-| Say hi | `#808183` | S |
+| About | `#F6BC26` (N Q R W), with black text | A |
+| Projects | `#009952` (4 5 6) | P |
+| Experience | `#0062CF` (A C E) | E |
+| Interests | `#D82233` (1 2 3) | I |
+| Life | `#7C858C` (L) | L |
+| Say hi | `#7C858C` (S) | S |
 
 Travel has no section of its own in zones v2: it lives in About as the globe of the 10 cities.
 

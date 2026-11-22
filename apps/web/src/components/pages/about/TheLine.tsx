@@ -5,7 +5,7 @@ import { INK2, LABEL, PhotoFrame, Txt } from "../shared/ui"
 
 // "The line": the About globe on top, then one chapter per lived-in city along a vertical
 // subway line (details.so: Eladio Dieste's single vertical spine with entries beside it).
-// The line is the About route color (#FCCC0A, DESIGN.md §2 section accent; the globe's journey
+// The line is the About route color (#F6BC26, DESIGN.md §2 section accent; the globe's journey
 // line uses the same accent, GLOBE-RUN). Station dots: white with a dark outline (dark-subway-map
 // reference). "Now" adds a flat 2px red ring, the same "you are here" mark as the map and globe
 // (no pulse, no glow). Each chapter is `#chapter-<city-slug>` so the globe (and plain links)
@@ -29,10 +29,10 @@ function ChapterStop({ c, first, last }: { c: Chapter; first: boolean; last: boo
           in a second grid row, so the rail spans both rows to keep the line unbroken. */}
       <span aria-hidden="true" className="relative row-span-2 md:row-span-1">
         <span
-          className={`absolute left-1/2 w-[3px] -translate-x-1/2 bg-[#FCCC0A] ${first ? "top-[16px]" : "top-0"} ${last ? "h-[16px]" : "bottom-0"}`}
+          className={`absolute left-1/2 w-[3px] -translate-x-1/2 bg-[#F6BC26] ${first ? "top-[16px]" : "top-0"} ${last ? "h-[16px]" : "bottom-0"}`}
         />
         <span
-          className={`absolute left-1/2 top-[8px] size-[16px] -translate-x-1/2 rounded-full border-[3px] border-[var(--sg-bg)] bg-white ${c.current ? "shadow-[0_0_0_2px_#EE352E]" : ""}`}
+          className={`absolute left-1/2 top-[8px] size-[16px] -translate-x-1/2 rounded-full border-[3px] border-[var(--sg-bg)] bg-white ${c.current ? "shadow-[0_0_0_2px_#D82233]" : ""}`}
         />
       </span>
 

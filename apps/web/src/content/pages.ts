@@ -144,12 +144,12 @@ export const aboutPage: AboutPage = {
 
 /** Category → MTA route bullet (HERO-NYC "Projects" table; colors from DESIGN.md). */
 export const CATEGORIES: readonly CategoryMeta[] = [
-  { id: "agents", label: "Agents", bullet: "4", color: "#00933C", ink: "#FFFFFF" },
-  { id: "ml-research", label: "ML research", bullet: "B", color: "#FF6319", ink: "#FFFFFF" },
-  { id: "infra", label: "Infra", bullet: "A", color: "#0039A6", ink: "#FFFFFF" },
-  { id: "product", label: "Product", bullet: "N", color: "#FCCC0A", ink: "#000000" },
-  { id: "graphics", label: "Graphics", bullet: "G", color: "#6CBE45", ink: "#FFFFFF" },
-  { id: "hackathon", label: "Hackathons", bullet: "7", color: "#B933AD", ink: "#FFFFFF" },
+  { id: "agents", label: "Agents", bullet: "4", color: "#009952", ink: "#FFFFFF" },
+  { id: "ml-research", label: "ML research", bullet: "B", color: "#EB6800", ink: "#FFFFFF" },
+  { id: "infra", label: "Infra", bullet: "A", color: "#0062CF", ink: "#FFFFFF" },
+  { id: "product", label: "Product", bullet: "N", color: "#F6BC26", ink: "#000000" },
+  { id: "graphics", label: "Graphics", bullet: "G", color: "#799534", ink: "#FFFFFF" },
+  { id: "hackathon", label: "Hackathons", bullet: "7", color: "#9A38A1", ink: "#FFFFFF" },
 ];
 
 export function categoryMeta(id: ProjectCategory): CategoryMeta {
