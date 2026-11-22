@@ -1,29 +1,97 @@
-// @dhruv/globe constants. Lane G owns this file (it is not the city's frozen constants.ts).
-// Values marked "mock" come from _drawGlobe in docs/reference/canvas-designs/Metro3D.dc.html.
+// @dhruv/globe constants: the whole look in one place (docs/GLOBE.md "Measured spec").
+// Lane G owns this file (it is not the city's frozen constants.ts).
 
-// Dark palette (DESIGN.md §2). Land dots are grayscale; the only color on the globe will be
-// the route arcs (#FF6319), added in G3.
+// Colors are sRGB hex, written to the framebuffer as-is (hexToRgb in materials.ts).
+// Grayscale except the journey (a route color) and "now" (the 1 2 3 red), DESIGN.md §2.
 export const GLOBE_COLORS = {
-  ink: "#EDEDED",          // --ink: land dots
-  oceanFillAlpha: 0.045,   // --layer-fill: white at 0.015–0.045, the sphere's disc
-  rimAlpha: 0.16,          // --layer-line: white at 0.16–0.22, 1px outline of the sphere
+  bg: "#050607",        // --bg: page and scene background, also the ribbon casing + dot fill
+  land: "#3A3F47",      // land points (--block-top)
+  landNear: "#5A616B",  // land points near a stop, and the cursor brighten target
+  rim: "#2A2F36",       // 1px silhouette line
+  accent: "#FCCC0A",    // the journey line: About's section accent (DESIGN.md §2, lane PA's TheLine)
+  now: "#EE352E",       // "now" ring + pulse (1 2 3 red, the city's "you are here")
+  stopRing: "#FFFFFF",  // station dot ring
+  label: "#EDEDED",     // --ink: active stop name
+  label2: "#7C828C",    // --ink-2: numbers, neighbour names
 } as const
 
-// Land dot size and alpha by facing (mock: alpha 0.12 + 0.55·f, size ds·(0.55 + 0.45·f),
-// ds = clamp(R / 150, 1, 3.2) with R the sphere radius in CSS px, f = facing 0..1).
-export const DOTS = {
-  alphaBase: 0.12,
-  alphaFacing: 0.55,
-  sizeBase: 0.55,
-  sizeFacing: 0.45,
-  radiusPxPerSize: 150,
-  sizeMin: 1,
-  sizeMax: 3.2,
+/** Land points (one THREE.Points). Sizes are CSS px, rounded to whole device px. */
+export const POINTS = {
+  sizeCss: 2,           // facing the camera
+  sizeLimbCss: 1.5,     // at the silhouette
+  limbAlpha: 0.45,      // opacity at the silhouette …
+  limbFadeFacing: 0.5,  // … reaching 1 at this facing (cos of the angle to the view axis ≈ 30° in)
+  nearInnerDeg: 2,      // fully #5A616B within this angle of a stop …
+  nearOuterDeg: 5,      // … back to #3A3F47 at this angle
 } as const
 
-// Screen framing (mock: R = W · 0.42 · zoom). We use the shorter side so non-square
-// containers still fit the whole sphere at zoom 1.
+/** Cursor lift (the Heidelberg feel, kept subtle). Off under reduced motion. */
+export const CURSOR = {
+  radiusDeg: 8,         // points within this angle react (smooth falloff to 0 at the edge)
+  lift: 0.02,           // fraction of the radius, at the centre
+  brighten: 0.45,       // mix toward GLOBE_COLORS.landNear, at the centre
+  easeMs: 600,          // a trail sample fades out over this
+  samples: 8,           // slot 0 = the cursor now; 1..7 = the trail
+  sampleMs: 75,         // one trail sample per this many ms of movement
+} as const
+
+/** Silhouette line. Ocean fill is 0: the ocean stays empty. */
+export const RIM = { widthCss: 1 } as const
+
+/** Journey ribbon: screen-space, constant width (the city's subway-ribbon technique). */
+export const RIBBON = {
+  coreCss: 2,           // accent core
+  casingCss: 1,         // GLOBE_COLORS.bg each side, so the line reads over the land points
+  dimAlpha: 0.3,        // legs after the active stop
+} as const
+
+/** Station dots (one instanced mesh with the "now" rings). CSS px. */
+export const STOPS = {
+  radius: 5,
+  activeRadius: 6.5,
+  ring: 2,              // white ring width
+  nowRing: 9,           // static red ring radius (centre of its 2px stroke)
+  nowRingWidth: 2,
+  hitPx: 12,            // click/hover radius
+  pulse: {              // hard-edged ring that only grows; fades at the end of each loop
+    periodS: 2,
+    fromPx: 9,
+    toPx: 20,
+    widthPx: 2,
+    peakAlpha: 0.9,
+  },
+} as const
+
+/** Labels: troika SDF text, self-hosted font (apps/web/public/fonts/README.md). */
+export const LABELS = {
+  fontUrl: "/fonts/JetBrainsMono-Medium.ttf",
+  fontPx: 11,
+  advanceEm: 0.6,       // JetBrains Mono: every glyph advances 0.6 em
+  capEm: 0.73,
+  descentEm: 0.3,
+  offsetPx: 6,          // gap between the dot's edge and the label
+  gapPx: 6,             // gap between the number and the name
+  padPx: 3,             // collision padding
+  fadeS: 0.15,
+  facingIn: 0.12,       // a label appears once its stop faces the camera this much …
+  facingOut: 0.02,      // … and stays until it drops below this (Cloudflare's hysteresis)
+} as const
+
+/** Draw order (all layers skip the depth buffer; occlusion is analytic). */
+export const ORDER = { rim: 0, land: 1, ribbon: 2, stops: 3, labels: 4 } as const
+
+/** Screen framing: the sphere's radius as a fraction of the container's shorter side. */
 export const FRAME = { radiusFrac: 0.42 } as const
 
-// Default view: the mock's opening view (lon 75, lat 18, over India) at zoom 1.
-export const DEFAULT_VIEW = { lon: 75, lat: 18, zoom: 1 } as const
+/** Below this canvas width (CSS px) "auto" quality uses the 25k-point mobile lattice. */
+export const QUALITY = { mobileMaxCssPx: 640 } as const
+
+/** Default view: over the North Atlantic, where all ten stops and nine legs are in view. */
+export const DEFAULT_VIEW = { lat: 38, lon: -30, zoom: 1 } as const
+
+/** Suggested presets for G3 (World/USA chips); G3 owns the final numbers. */
+export const VIEW_PRESETS = {
+  world: { lat: 38, lon: -30, zoom: 1 },
+  usa: { lat: 34, lon: -92, zoom: 2.6 },
+  india: { lat: 19, lon: 76, zoom: 2.4 },
+} as const

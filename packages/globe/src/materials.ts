@@ -1,77 +1,117 @@
-// three.js pieces of the globe, with no React: <Globe> wraps them in r3f, and anything else
-// (a plain three.js page, a test) can use them directly.
+// three.js pieces of the globe's land and rim, with no React: <Globe> wraps them in r3f, and
+// anything else (a plain three.js page, a test) can use them directly.
 //
-// Draw calls: the land is ONE THREE.Points (every land cell in one buffer); the optional
-// ocean disc is one quad. Neither glows: normal alpha blending, no additive blend, no bloom.
+// Land is ONE THREE.Points (every land point in one buffer, one draw call); the rim is one quad.
+// Neither glows: normal alpha blending, no additive blend, no bloom. Colors are sRGB values
+// written to the framebuffer as-is (no colorspace chunk), like the city's shaders.
 import * as THREE from "three"
-import { DOTS, GLOBE_COLORS } from "./constants"
-import type { LandPoints } from "./landmask"
+import { CURSOR, GLOBE_COLORS, POINTS, RIM } from "./constants"
 
-/** "#RRGGBB" → sRGB floats 0..1, written to the framebuffer as-is (like the city's shaders).
+/** "#RRGGBB" → sRGB floats 0..1, written to the framebuffer as-is.
  *  Not THREE.Color, which would convert the hex to linear and darken it. */
 export function hexToRgb(hex: string): THREE.Vector3 {
   const n = parseInt(hex.replace("#", ""), 16)
   return new THREE.Vector3(((n >> 16) & 255) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255)
 }
 
-const f = (n: number): string => n.toFixed(4) // GLSL float literal
+const f = (n: number): string => n.toFixed(6) // GLSL float literal
+const D2R = Math.PI / 180
 
-// Facing f = cos(angle between the dot's normal and the direction to the camera).
-// Back-facing dots (f ≤ 0) are moved outside clip space, so no backing sphere or depth
-// buffer is needed to hide them. Size and alpha follow the mock's _drawGlobe:
-//   R  = sphere radius on screen, CSS px (derived from the projection, so zoom just works)
-//   ds = clamp(R / 150, 1, 3.2);  size = ds·(0.55 + 0.45·f);  alpha = 0.12 + 0.55·f
+/** Most stops the land shader lightens around (the line has 10). */
+export const MAX_STOPS = 16
+
+// Land points. Per vertex:
+//   - cursor: w = max over the CURSOR.samples trail samples of strength · (1 − smoothstep(0, 8°,
+//     angle to the sample)); the point moves out by CURSOR.lift · w and mixes toward landNear
+//   - facing = cos(angle between the point's normal and the view direction); back points are
+//     moved outside clip space (no depth buffer, no backing sphere needed)
+//   - size: 2 CSS px facing the camera → 1.5 at the limb, rounded to whole device px, and the
+//     centre snapped to the pixel grid (odd sizes on pixel centres, even on corners): sharp
+//   - color: #3A3F47, → #5A616B within 2°–5° of a stop; opacity 0.45 at the limb → 1
 const landVertex = /* glsl */ `
-  uniform float uViewportH; // drawing-buffer height, device px
+  uniform vec2 uViewport;          // drawing buffer, device px
   uniform float uDpr;
+  uniform vec3 uStops[${MAX_STOPS}];
+  uniform int uStopCount;
+  uniform vec4 uCursor[${CURSOR.samples}];  // xyz = globe-local unit vector, w = strength
+  uniform vec3 uLand;
+  uniform vec3 uLandNear;
+  varying vec3 vColor;
   varying float vAlpha;
 
   void main() {
-    vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
-    vec3 n = normalize(normalMatrix * position); // a point on a centred sphere is its own normal
-    vec3 toCamera = isOrthographic ? vec3(0.0, 0.0, 1.0) : normalize(-mvPosition.xyz);
-    float facing = dot(n, toCamera);
+    vec3 n = normalize(position);
+
+    float w = 0.0;
+    for (int i = 0; i < ${CURSOR.samples}; i++) {
+      vec4 c = uCursor[i];
+      if (c.w <= 0.0) continue;
+      float ang = acos(clamp(dot(n, c.xyz), -1.0, 1.0));
+      w = max(w, c.w * (1.0 - smoothstep(0.0, ${f(CURSOR.radiusDeg * D2R)}, ang)));
+    }
+
+    vec3 p = position * (1.0 + ${f(CURSOR.lift)} * w);
+    vec4 mv = modelViewMatrix * vec4(p, 1.0);
+    vec3 nv = normalize(normalMatrix * n);
+    float facing = isOrthographic ? nv.z : dot(nv, normalize(-mv.xyz));
     if (facing <= 0.0) {
       gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
       gl_PointSize = 0.0;
       vAlpha = 0.0;
+      vColor = vec3(0.0);
       return;
     }
-    gl_Position = projectionMatrix * mvPosition;
+    vec4 clip = projectionMatrix * mv;
 
-    float radiusWorld = length(modelMatrix[0].xyz) * length(position);
-    float pxPerUnit = projectionMatrix[1][1] * 0.5 * uViewportH / gl_Position.w;
-    float radiusCss = radiusWorld * pxPerUnit / uDpr;
-    float ds = clamp(radiusCss / ${f(DOTS.radiusPxPerSize)}, ${f(DOTS.sizeMin)}, ${f(DOTS.sizeMax)});
-    gl_PointSize = max(1.0, ds * (${f(DOTS.sizeBase)} + ${f(DOTS.sizeFacing)} * facing) * uDpr);
-    vAlpha = ${f(DOTS.alphaBase)} + ${f(DOTS.alphaFacing)} * facing;
+    float k = smoothstep(0.0, ${f(POINTS.limbFadeFacing)}, facing);
+    float css = mix(${f(POINTS.sizeLimbCss)}, ${f(POINTS.sizeCss)}, k);
+    float size = max(1.0, floor(css * uDpr + 0.5));
+    vec2 px = (clip.xy / clip.w * 0.5 + 0.5) * uViewport;
+    px = mod(size, 2.0) > 0.5 ? floor(px) + 0.5 : floor(px + 0.5);
+    clip.xy = (px / uViewport * 2.0 - 1.0) * clip.w;
+    gl_Position = clip;
+    gl_PointSize = size;
+
+    float near = 0.0;
+    for (int i = 0; i < ${MAX_STOPS}; i++) {
+      if (i >= uStopCount) break;
+      near = max(near, smoothstep(${f(Math.cos(POINTS.nearOuterDeg * D2R))}, ${f(Math.cos(POINTS.nearInnerDeg * D2R))}, dot(n, uStops[i])));
+    }
+    vec3 col = mix(uLand, uLandNear, near);
+    vColor = mix(col, uLandNear, ${f(CURSOR.brighten)} * w);
+    vAlpha = mix(${f(POINTS.limbAlpha)}, 1.0, k);
   }
 `
 
-// Square dots, like the mock's fillRect. One flat grayscale ink.
+// Square points (no gl_PointCoord mask): the snapped square IS the dot.
 const landFragment = /* glsl */ `
-  uniform vec3 uInk;
+  varying vec3 vColor;
   varying float vAlpha;
-
   void main() {
-    gl_FragColor = vec4(uInk, vAlpha);
+    if (vAlpha <= 0.0) discard;
+    gl_FragColor = vec4(vColor, vAlpha);
   }
 `
 
-export function createLandGeometry(points: LandPoints): THREE.BufferGeometry {
+export function createLandGeometry(positions: Float32Array): THREE.BufferGeometry {
   const geo = new THREE.BufferGeometry()
-  geo.setAttribute("position", new THREE.BufferAttribute(points.positions, 3))
+  geo.setAttribute("position", new THREE.BufferAttribute(positions, 3))
+  geo.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1 + CURSOR.lift)
   return geo
 }
 
-export function createLandMaterial(ink: string = GLOBE_COLORS.ink): THREE.ShaderMaterial {
+export function createLandMaterial(): THREE.ShaderMaterial {
   return new THREE.ShaderMaterial({
     vertexShader: landVertex,
     fragmentShader: landFragment,
     uniforms: {
-      uInk: { value: hexToRgb(ink) },
-      uViewportH: { value: 1 },
+      uViewport: { value: new THREE.Vector2(1, 1) },
       uDpr: { value: 1 },
+      uStops: { value: Array.from({ length: MAX_STOPS }, () => new THREE.Vector3(0, 0, 0)) },
+      uStopCount: { value: 0 },
+      uCursor: { value: Array.from({ length: CURSOR.samples }, () => new THREE.Vector4(0, 0, 1, 0)) },
+      uLand: { value: hexToRgb(GLOBE_COLORS.land) },
+      uLandNear: { value: hexToRgb(GLOBE_COLORS.landNear) },
     },
     transparent: true,
     depthTest: false,
@@ -79,9 +119,21 @@ export function createLandMaterial(ink: string = GLOBE_COLORS.ink): THREE.Shader
   })
 }
 
-// Ocean disc: a quad that always faces the (fixed, +z) camera, filled at --layer-fill with a
-// 1 CSS px --layer-line rim at the sphere's silhouette. Drawn before the land dots.
-const oceanVertex = /* glsl */ `
+/** Writes the stops (globe-local unit vectors) the land lightens around. */
+export function setLandStops(material: THREE.ShaderMaterial, units: Float32Array): void {
+  const arr = material.uniforms.uStops.value as THREE.Vector3[]
+  const n = Math.min(MAX_STOPS, Math.floor(units.length / 3))
+  for (let i = 0; i < n; i++) arr[i]!.set(units[i * 3]!, units[i * 3 + 1]!, units[i * 3 + 2]!)
+  material.uniforms.uStopCount.value = n
+}
+
+/** The rim quad is a little larger than the sphere so the outer half-pixel isn't clipped. */
+export const RIM_QUAD = 1.02
+
+// Rim: a 2×2 quad that always faces the (fixed, +z) camera, centred on the sphere. It draws only
+// a RIM.widthCss line just inside the silhouette (d = 1): the edge a fresnel term gives at
+// n·v = 0, without a sphere mesh. Anti-aliased ±0.5 device px, no glow. Ocean fill is 0.
+const rimVertex = /* glsl */ `
   varying vec2 vUv;
   void main() {
     vUv = uv;
@@ -89,35 +141,31 @@ const oceanVertex = /* glsl */ `
   }
 `
 
-const oceanFragment = /* glsl */ `
-  uniform float uFillAlpha;
-  uniform float uRimAlpha;
+const rimFragment = /* glsl */ `
+  uniform vec3 uRim;
   uniform float uDpr;
   varying vec2 vUv;
-
   void main() {
-    float d = length(vUv * 2.0 - 1.0);   // 0 at the centre, 1 at the silhouette
-    float px = fwidth(d);                // one device pixel, in d units
-    float inside = 1.0 - smoothstep(1.0 - px, 1.0, d);
-    float rim = smoothstep(1.0 - (uDpr + 1.0) * px, 1.0 - uDpr * px, d);
-    float a = mix(uFillAlpha, uRimAlpha, rim) * inside;
-    if (a <= 0.0) discard;
-    gl_FragColor = vec4(1.0, 1.0, 1.0, a);
+    float d = length(vUv * 2.0 - 1.0) * ${f(RIM_QUAD)};  // 1 at the silhouette
+    float px = max(fwidth(d), 1e-6);                     // one device px, in d units
+    float e = (1.0 - d) / px;                            // device px inside the silhouette
+    float w = ${f(RIM.widthCss)} * uDpr;
+    float a = clamp(e + 0.5, 0.0, 1.0) * clamp(w - e + 0.5, 0.0, 1.0);
+    if (a <= 0.003) discard;
+    gl_FragColor = vec4(uRim, a);
   }
 `
 
-/** A 2×2 quad centred on the origin: the disc of a radius-1 sphere seen from +z. */
-export function createOceanGeometry(): THREE.BufferGeometry {
-  return new THREE.PlaneGeometry(2, 2)
+export function createRimGeometry(): THREE.BufferGeometry {
+  return new THREE.PlaneGeometry(2 * RIM_QUAD, 2 * RIM_QUAD)
 }
 
-export function createOceanMaterial(): THREE.ShaderMaterial {
+export function createRimMaterial(): THREE.ShaderMaterial {
   return new THREE.ShaderMaterial({
-    vertexShader: oceanVertex,
-    fragmentShader: oceanFragment,
+    vertexShader: rimVertex,
+    fragmentShader: rimFragment,
     uniforms: {
-      uFillAlpha: { value: GLOBE_COLORS.oceanFillAlpha },
-      uRimAlpha: { value: GLOBE_COLORS.rimAlpha },
+      uRim: { value: hexToRgb(GLOBE_COLORS.rim) },
       uDpr: { value: 1 },
     },
     transparent: true,
@@ -126,9 +174,9 @@ export function createOceanMaterial(): THREE.ShaderMaterial {
   })
 }
 
-/** Call on resize / DPR change. heightPx is the drawing-buffer height in device pixels. */
-export function setViewportUniforms(material: THREE.ShaderMaterial, heightPx: number, dpr: number): void {
+/** Call on resize / DPR change: drawing-buffer size in device px, and the pixel ratio. */
+export function setViewportUniforms(material: THREE.ShaderMaterial, widthPx: number, heightPx: number, dpr: number): void {
   const u = material.uniforms
-  if (u.uViewportH) u.uViewportH.value = heightPx
+  if (u.uViewport) (u.uViewport.value as THREE.Vector2).set(widthPx, heightPx)
   if (u.uDpr) u.uDpr.value = dpr
 }

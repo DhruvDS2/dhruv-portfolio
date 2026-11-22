@@ -1,95 +1,551 @@
 "use client"
-import { Canvas, useThree } from "@react-three/fiber"
-import { useEffect, useLayoutEffect, useMemo, useState, type HTMLAttributes } from "react"
-import { DEFAULT_VIEW } from "./constants"
-import { decodeLandmask, loadLandmask, type LandPoints } from "./landmask"
+// <Globe>: the About globe (GLOBE-RUN.md G2). One small canvas, 5 draw calls:
+//   rim (1 quad) · land (1 THREE.Points) · journey (1 ribbon mesh) · stops (1 instanced mesh)
+//   · labels (1 troika BatchedText)
+//
+// The camera is orthographic and fixed on +z; the globe group turns (view lat/lon) and the
+// camera zoom sets the radius in CSS px. G3 (camera + interaction) drives it through the
+// imperative handle (setView/setFraming) or the `view`/`framing` props; G4 (UI) through
+// activeStop/drawProgress/onStopClick. Per-frame state lives in a plain store object, never in
+// React state. frameloop="demand": a frame is drawn only when something changes, or while
+// the pulse / cursor trail / a label fade runs AND the canvas is on screen and the tab visible.
+import { Canvas, useFrame, useThree } from "@react-three/fiber"
+import { Text } from "@react-three/drei"
 import {
-  createLandGeometry, createLandMaterial, createOceanGeometry, createOceanMaterial, setViewportUniforms,
+  Suspense, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState,
+  type HTMLAttributes,
+} from "react"
+import * as THREE from "three"
+import { CURSOR, DEFAULT_VIEW, FRAME, GLOBE_COLORS, LABELS, ORDER, QUALITY, STOPS } from "./constants"
+import { CursorTrail } from "./cursor"
+import { latticePositions, loadGlobeBin, type GlobeBin } from "./globebin"
+import {
+  createRibbonGeometry, createRibbonMaterial, createStopsMesh, pulseAt, resolveJourney, type Journey,
+} from "./journey"
+import { decodeLandmask, loadLandmask } from "./landmask"
+import { createLabelState, placeLabels } from "./labels"
+import {
+  createLandGeometry, createLandMaterial, createRimGeometry, createRimMaterial, setLandStops, setViewportUniforms,
 } from "./materials"
-import { orthoZoomFor, viewRotation } from "./sphere"
-import type { GlobeProps, GlobeView } from "./types"
+import { orthoZoomFor } from "./sphere"
+import { BatchedText, type TroikaText } from "./troika"
+import type { GlobeFraming, GlobeHandle, GlobeProps, GlobeStop, GlobeView } from "./types"
 
-// The scene: an orthographic camera on +z looking at a radius-1 sphere. The globe itself
-// turns (viewRotation) so the camera never moves; that keeps the ocean disc a plain quad.
-// G2 is static, so the canvas renders on demand (resize, new data, a new view) and costs
-// nothing between changes. Draw calls: land 1, ocean disc 1 (ocean={false} → 1 total).
-function GlobeScene({ points, view, ocean }: { points: LandPoints | null; view: GlobeView; ocean: boolean }) {
+const D2R = Math.PI / 180
+const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v))
+const smooth = (a: number, b: number, x: number) => {
+  const t = clamp((x - a) / (b - a), 0, 1)
+  return t * t * (3 - 2 * t)
+}
+
+/** Mutable state shared by the React shell, the scene and the handle (no re-renders). */
+interface GlobeStore {
+  view: Required<GlobeView>
+  framing: Required<GlobeFraming>
+  activeStop: number
+  drawProgress: number
+  reducedMotion: boolean
+  visible: boolean
+  onScreen: boolean
+  stopCount: number
+  sx: Float32Array      // stop centres, CSS px from the canvas top-left (written each frame)
+  sy: Float32Array
+  dotAlpha: Float32Array
+  hover: number
+  canvas: HTMLCanvasElement | null
+  invalidate: () => void
+  onStopClick?: (index: number) => void
+  onStopHover?: (index: number | null) => void
+}
+
+function createStore(): GlobeStore {
+  return {
+    view: { ...DEFAULT_VIEW },
+    framing: { radius: FRAME.radiusFrac, offsetY: 0 },
+    activeStop: -1,
+    drawProgress: 1e9,
+    reducedMotion: false,
+    visible: true,
+    onScreen: true,
+    stopCount: 0,
+    sx: new Float32Array(0),
+    sy: new Float32Array(0),
+    dotAlpha: new Float32Array(0),
+    hover: -1,
+    canvas: null,
+    invalidate: () => {},
+  }
+}
+
+function usePrefersReducedMotion(): boolean {
+  const [reduce, setReduce] = useState(false)
+  useEffect(() => {
+    const mq = window.matchMedia("(prefers-reduced-motion: reduce)")
+    const on = () => setReduce(mq.matches)
+    on()
+    mq.addEventListener("change", on)
+    return () => mq.removeEventListener("change", on)
+  }, [])
+  return reduce
+}
+
+// Scratch (no per-frame allocation).
+const _v = new THREE.Vector3()
+const _n = new THREE.Vector3()
+const _toCam = new THREE.Vector3()
+const _center = new THREE.Vector3()
+const _buf = new THREE.Vector2()
+
+interface SceneProps {
+  store: GlobeStore
+  land: Float32Array | null
+  journey: Journey | null
+  names: readonly string[]
+  nowIndex: number
+  accent: string
+}
+
+function GlobeScene({ store, land, journey, names, nowIndex, accent }: SceneProps) {
   const camera = useThree((s) => s.camera)
-  const width = useThree((s) => s.size.width)
-  const height = useThree((s) => s.size.height)
-  const dpr = useThree((s) => s.viewport.dpr)
+  const gl = useThree((s) => s.gl)
   const invalidate = useThree((s) => s.invalidate)
+  const groupRef = useRef<THREE.Group>(null)
+  const n = journey ? journey.units.length / 3 : 0
 
-  const landGeometry = useMemo(() => (points ? createLandGeometry(points) : null), [points])
+  const landGeometry = useMemo(() => (land ? createLandGeometry(land) : null), [land])
   const landMaterial = useMemo(() => createLandMaterial(), [])
-  const oceanGeometry = useMemo(() => createOceanGeometry(), [])
-  const oceanMaterial = useMemo(() => createOceanMaterial(), [])
+  const rimGeometry = useMemo(() => createRimGeometry(), [])
+  const rimMaterial = useMemo(() => createRimMaterial(), [])
+  const ribbonGeometry = useMemo(() => (journey ? createRibbonGeometry(journey.legs) : null), [journey])
+  const ribbonMaterial = useMemo(() => createRibbonMaterial(accent), [accent])
+  const stops = useMemo(() => (journey ? createStopsMesh(journey.units, nowIndex) : null), [journey, nowIndex])
 
   useEffect(() => () => landGeometry?.dispose(), [landGeometry])
+  useEffect(() => () => ribbonGeometry?.dispose(), [ribbonGeometry])
+  useEffect(() => () => ribbonMaterial.dispose(), [ribbonMaterial])
+  useEffect(() => () => stops?.dispose(), [stops])
   useEffect(() => () => {
     landMaterial.dispose()
-    oceanGeometry.dispose()
-    oceanMaterial.dispose()
-  }, [landMaterial, oceanGeometry, oceanMaterial])
+    rimGeometry.dispose()
+    rimMaterial.dispose()
+  }, [landMaterial, rimGeometry, rimMaterial])
 
-  // Fit the sphere to the container and tell the shaders the drawing-buffer size, so dot
-  // size follows the sphere's on-screen radius like the mock.
-  const zoom = view.zoom ?? 1
-  useLayoutEffect(() => {
-    camera.zoom = orthoZoomFor(width, height, zoom)
-    camera.updateProjectionMatrix()
-    const bufferHeight = Math.floor(height * dpr)
-    setViewportUniforms(landMaterial, bufferHeight, dpr)
-    setViewportUniforms(oceanMaterial, bufferHeight, dpr)
+  useEffect(() => {
+    if (journey) setLandStops(landMaterial, journey.units)
+    store.stopCount = n
+    store.sx = new Float32Array(n)
+    store.sy = new Float32Array(n)
+    store.dotAlpha = new Float32Array(n)
     invalidate()
-  }, [camera, width, height, dpr, zoom, landMaterial, oceanMaterial, invalidate])
+  }, [journey, landMaterial, n, store, invalidate])
 
-  const rotation = useMemo(() => viewRotation(view.lat, view.lon), [view.lat, view.lon])
-  useEffect(() => { invalidate() }, [landGeometry, rotation, ocean, invalidate])
+  // Labels: one BatchedText, two members per stop (number, name).
+  const { batch, baseMaterial } = useMemo(() => {
+    const baseMaterial = new THREE.MeshBasicMaterial({ transparent: true, depthTest: false, depthWrite: false, toneMapped: false })
+    const batch = new BatchedText()
+    batch.material = baseMaterial
+    batch.frustumCulled = false
+    batch.renderOrder = ORDER.labels
+    return { batch, baseMaterial }
+  }, [])
+  useEffect(() => () => { batch.dispose(); baseMaterial.dispose() }, [batch, baseMaterial])
+  const members = useRef<(TroikaText | null)[]>([])
+  const labelState = useMemo(() => createLabelState(n), [n])
+  const frame = useMemo(() => ({
+    facing: new Float32Array(n),
+    reached: new Float32Array(n),
+  }), [n])
+
+  // Cursor: trail for the land lift, hover + click on stops. Listeners on the canvas element;
+  // G3 adds drag on the same element (a click is a press that moved < 5 px).
+  const trail = useMemo(() => new CursorTrail(), [])
+  useEffect(() => {
+    const el = gl.domElement
+    store.canvas = el
+    const ray = new THREE.Raycaster()
+    const ndc = new THREE.Vector2()
+    const sphere = new THREE.Sphere(new THREE.Vector3(), 1)
+    const hitP = new THREE.Vector3()
+    let down: { x: number; y: number } | null = null
+
+    const local = (e: PointerEvent) => {
+      const r = el.getBoundingClientRect()
+      return { x: e.clientX - r.left, y: e.clientY - r.top, w: r.width, h: r.height }
+    }
+    const nearest = (x: number, y: number) => {
+      let best = -1
+      let bestD: number = STOPS.hitPx
+      for (let i = 0; i < store.stopCount; i++) {
+        if ((store.dotAlpha[i] ?? 0) < 0.5) continue
+        const d = Math.hypot((store.sx[i] ?? 0) - x, (store.sy[i] ?? 0) - y)
+        if (d < bestD) { bestD = d; best = i }
+      }
+      return best
+    }
+    const setHover = (i: number) => {
+      if (i === store.hover) return
+      store.hover = i
+      el.style.cursor = i >= 0 ? "pointer" : ""
+      store.onStopHover?.(i >= 0 ? i : null)
+    }
+    const onMove = (e: PointerEvent) => {
+      const p = local(e)
+      const now = performance.now()
+      const g = groupRef.current
+      if (!store.reducedMotion && g) {
+        ndc.set((p.x / p.w) * 2 - 1, -(p.y / p.h) * 2 + 1)
+        ray.setFromCamera(ndc, camera)
+        sphere.center.setFromMatrixPosition(g.matrixWorld)
+        if (ray.ray.intersectSphere(sphere, hitP)) {
+          g.worldToLocal(hitP).normalize()
+          trail.move(hitP.x, hitP.y, hitP.z, now)
+        } else trail.leave(now)
+      }
+      setHover(nearest(p.x, p.y))
+      invalidate()
+    }
+    const onLeave = () => {
+      trail.leave(performance.now())
+      setHover(-1)
+      down = null
+      invalidate()
+    }
+    const onDown = (e: PointerEvent) => {
+      const p = local(e)
+      down = { x: p.x, y: p.y }
+    }
+    const onUp = (e: PointerEvent) => {
+      const p = local(e)
+      if (down && Math.hypot(p.x - down.x, p.y - down.y) < 5) {
+        const i = nearest(p.x, p.y)
+        if (i >= 0) store.onStopClick?.(i)
+      }
+      down = null
+    }
+    el.addEventListener("pointermove", onMove)
+    el.addEventListener("pointerleave", onLeave)
+    el.addEventListener("pointerdown", onDown)
+    el.addEventListener("pointerup", onUp)
+    return () => {
+      el.removeEventListener("pointermove", onMove)
+      el.removeEventListener("pointerleave", onLeave)
+      el.removeEventListener("pointerdown", onDown)
+      el.removeEventListener("pointerup", onUp)
+      store.canvas = null
+    }
+  }, [gl, camera, store, trail, invalidate])
+
+  useFrame((state, delta) => {
+    const g = groupRef.current
+    if (!g) return
+    const cam = state.camera
+    const { width, height } = state.size
+    const dpr = state.viewport.dpr
+    const now = performance.now()
+    const v = store.view
+
+    // View: zoom = sphere radius in CSS px; the camera moves up to push the globe down (crop).
+    const zoom = orthoZoomFor(width, height, v.zoom, store.framing.radius)
+    const camY = (store.framing.offsetY * height) / zoom
+    if (cam instanceof THREE.OrthographicCamera && cam.zoom !== zoom) {
+      cam.zoom = zoom
+      cam.updateProjectionMatrix()
+    }
+    cam.position.set(0, camY, 10)
+    cam.updateMatrixWorld()
+    g.rotation.set(v.lat * D2R, -v.lon * D2R, 0)
+    g.updateMatrixWorld()
+
+    // Uniforms that follow the canvas.
+    gl.getDrawingBufferSize(_buf)
+    setViewportUniforms(landMaterial, _buf.x, _buf.y, dpr)
+    rimMaterial.uniforms.uDpr!.value = dpr
+    const ru = ribbonMaterial.uniforms
+    ;(ru.uViewport!.value as THREE.Vector2).set(width, height)
+    _center.setFromMatrixPosition(g.matrixWorld).applyMatrix4(cam.matrixWorldInverse)
+    ;(ru.uCenter!.value as THREE.Vector3).copy(_center)
+    ru.uOrtho!.value = cam instanceof THREE.OrthographicCamera ? 1 : 0
+    const legs = Math.max(0, n - 1)
+    const progress = clamp(store.drawProgress, 0, legs)
+    ru.uProgress!.value = progress >= legs ? 1e9 : progress
+    const active = store.activeStop >= 0 && store.activeStop < n ? store.activeStop : Math.max(0, n - 1)
+    ru.uActive!.value = active
+
+    // Stops: screen positions, facing, draw progress → dot alpha.
+    _toCam.set(0, 0, 1).applyQuaternion(cam.quaternion)
+    let nowAlpha = 0
+    if (journey && stops && store.sx.length === n) {
+      const alpha = stops.alpha.array as Float32Array
+      for (let i = 0; i < n; i++) {
+        _v.fromArray(journey.units, i * 3).applyMatrix4(g.matrixWorld)
+        _n.copy(_v).sub(_center.setFromMatrixPosition(g.matrixWorld)).normalize()
+        const facing = cam instanceof THREE.OrthographicCamera
+          ? _n.dot(_toCam)
+          : _n.dot(_center.copy(cam.position).sub(_v).normalize())
+        _v.project(cam)
+        store.sx[i] = (_v.x * 0.5 + 0.5) * width
+        store.sy[i] = (0.5 - _v.y * 0.5) * height
+        const reached = smooth(i - 0.05, i, progress)
+        const a = smooth(0, 0.15, facing) * reached
+        store.dotAlpha[i] = a
+        frame.facing[i] = facing
+        frame.reached[i] = reached
+        alpha[i] = a
+        if (i === nowIndex) nowAlpha = a
+      }
+      if (stops.nowRing >= 0) alpha[stops.nowRing] = nowAlpha
+      if (stops.pulse >= 0) alpha[stops.pulse] = store.reducedMotion ? 0 : nowAlpha
+      stops.alpha.needsUpdate = true
+      const su = stops.material.uniforms
+      ;(su.uViewport!.value as THREE.Vector2).copy(_buf)
+      su.uDpr!.value = dpr
+      su.uActive!.value = active
+      if (!store.reducedMotion) {
+        const p = pulseAt(now / 1000)
+        su.uPulseR!.value = p.radius
+        su.uPulseAlpha!.value = p.alpha
+      } else su.uPulseAlpha!.value = 0
+    }
+
+    // Cursor lift (nothing under reduced motion).
+    const cursorU = landMaterial.uniforms.uCursor!.value as THREE.Vector4[]
+    let lifting = false
+    if (store.reducedMotion) {
+      trail.clear()
+      for (let i = 0; i < CURSOR.samples; i++) cursorU[i]!.set(0, 0, 1, 0)
+    } else lifting = trail.write(cursorU, now)
+
+    // Labels.
+    let fading = false
+    if (n > 0 && labelState.vis.length === n) {
+      fading = placeLabels({
+        n, active, now: nowIndex, width, height, zoom, camX: 0, camY,
+        sx: store.sx, sy: store.sy, facing: frame.facing, reached: frame.reached,
+        names, members: members.current,
+        step: store.reducedMotion ? 1 : Math.min(1, delta / LABELS.fadeS),
+      }, labelState)
+    }
+
+    const pulsing = nowIndex >= 0 && !store.reducedMotion && nowAlpha > 0
+    if (store.visible && (pulsing || lifting || fading)) invalidate()
+  })
 
   return (
     <>
-      {ocean && <mesh geometry={oceanGeometry} material={oceanMaterial} renderOrder={0} />}
-      <group rotation={rotation}>
+      <mesh geometry={rimGeometry} material={rimMaterial} renderOrder={ORDER.rim} frustumCulled={false} />
+      <group ref={groupRef}>
         {landGeometry && (
-          <points geometry={landGeometry} material={landMaterial} renderOrder={1} frustumCulled={false} />
+          <points geometry={landGeometry} material={landMaterial} renderOrder={ORDER.land} frustumCulled={false} />
         )}
+        {ribbonGeometry && (
+          <mesh geometry={ribbonGeometry} material={ribbonMaterial} renderOrder={ORDER.ribbon} frustumCulled={false} />
+        )}
+        {stops && <primitive object={stops.mesh} />}
       </group>
+      <Suspense fallback={null}>
+        <primitive object={batch}>
+          {names.flatMap((name, i) => [
+            <Text
+              key={`n${i}`}
+              ref={(m: unknown) => setMember(members.current, i * 2, m)}
+              font={LABELS.fontUrl}
+              fontSize={LABELS.fontPx}
+              anchorX="left"
+              anchorY="bottom-baseline"
+            >
+              {String(i + 1).padStart(2, "0")}
+            </Text>,
+            <Text
+              key={`c${i}`}
+              ref={(m: unknown) => setMember(members.current, i * 2 + 1, m)}
+              font={LABELS.fontUrl}
+              fontSize={LABELS.fontPx}
+              anchorX="left"
+              anchorY="bottom-baseline"
+            >
+              {name}
+            </Text>,
+          ])}
+        </primitive>
+      </Suspense>
     </>
   )
 }
 
-/**
- * The dotted globe: every 1.25° land cell of landmask.json as one points cloud on a sphere.
- * Mount it with next/dynamic({ ssr: false }); the numbered city list beside it is the real
- * (HTML) content, so the canvas is decorative unless the app passes an ariaLabel.
- */
-export function Globe({ landmask, view = DEFAULT_VIEW, ocean = true, className, style, ariaLabel }: GlobeProps) {
-  const [points, setPoints] = useState<LandPoints | null>(null)
+function setMember(list: (TroikaText | null)[], i: number, m: unknown) {
+  const t = (m ?? null) as TroikaText | null
+  if (t && list[i] !== t) t.fillOpacity = 0 // hidden until placed
+  list[i] = t
+}
 
+const stopsKey = (stops: readonly GlobeStop[]) => stops.map((s) => `${s.id}:${s.lat}:${s.lon}`).join("|")
+
+/**
+ * The dotted globe with the ten-city line. Mount it with next/dynamic({ ssr: false }); the
+ * numbered city list on the page is the real (HTML) content, so the canvas is decorative
+ * unless the app passes an ariaLabel.
+ */
+export function Globe({
+  stops, data = "/data/globe.bin", fallback = "/data/landmask.json", view, framing, activeStop, drawProgress,
+  onStopClick, onStopHover, quality = "auto", reducedMotion, accent = GLOBE_COLORS.accent,
+  className, style, ariaLabel, ref,
+}: GlobeProps) {
+  const storeRef = useRef<GlobeStore | null>(null)
+  if (!storeRef.current) storeRef.current = createStore()
+  const store = storeRef.current
+  const containerRef = useRef<HTMLDivElement>(null)
+  const prefersReduced = usePrefersReducedMotion()
+
+  // globe.bin (undefined = loading, null = failed) and the 1.25° fallback grid when needed.
+  const [bin, setBin] = useState<GlobeBin | null | undefined>(undefined)
   useEffect(() => {
     let alive = true
-    loadLandmask(landmask).then((mask) => {
-      if (alive && mask) setPoints(decodeLandmask(mask))
-    })
+    loadGlobeBin(data).then((b) => { if (alive) setBin(b) })
     return () => { alive = false }
-  }, [landmask])
+  }, [data])
+  const [mask, setMask] = useState<Float32Array | null>(null)
+  const needMask = quality === "low" || bin === null
+  useEffect(() => {
+    if (!needMask) return
+    let alive = true
+    loadLandmask(fallback).then((m) => { if (alive && m) setMask(decodeLandmask(m).positions) })
+    return () => { alive = false }
+  }, [needMask, fallback])
+
+  // Narrow canvases use the 25k lattice (re-renders only when crossing the threshold).
+  const [narrow, setNarrow] = useState(false)
+  useEffect(() => {
+    const el = containerRef.current
+    if (!el) return
+    const ro = new ResizeObserver(() => setNarrow(el.clientWidth < QUALITY.mobileMaxCssPx))
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [])
+  const lattice = bin
+    ? (quality === "mobile" || (quality === "auto" && narrow)) && bin.landMobile ? bin.landMobile : bin.land
+    : null
+  const land = useMemo(
+    () => (quality === "low" ? mask : lattice ? latticePositions(lattice) : mask),
+    [quality, mask, lattice],
+  )
+
+  const key = stopsKey(stops)
+  const stopsRef = useRef(stops)
+  stopsRef.current = stops
+  const journey = useMemo(
+    () => (bin === undefined ? null : resolveJourney(stopsRef.current, bin)),
+    [key, bin], // keyed on the stops' content, not the array's identity
+  )
+  useEffect(() => {
+    if (journey && !journey.fromBin && process.env.NODE_ENV !== "production") {
+      console.warn("[@dhruv/globe] globe.bin doesn't match these stops; legs built at runtime. Run `node scripts/data/globe.mjs`.")
+    }
+  }, [journey])
+  const namesKey = stops.map((s) => s.name).join("\n")
+  const names = useMemo(() => namesKey.split("\n"), [namesKey])
+  const nowIndex = stops.findIndex((s) => s.now)
+
+  // Props → store (then one frame).
+  useLayoutEffect(() => {
+    store.reducedMotion = reducedMotion ?? prefersReduced
+    store.onStopClick = onStopClick ? (i) => { const s = stopsRef.current[i]; if (s) onStopClick(i, s) } : undefined
+    store.onStopHover = onStopHover
+    store.invalidate()
+  })
+  useLayoutEffect(() => {
+    if (view) store.view = { lat: view.lat, lon: view.lon, zoom: view.zoom ?? 1 }
+    store.invalidate()
+  }, [store, view?.lat, view?.lon, view?.zoom])
+  useLayoutEffect(() => {
+    store.framing = { radius: framing?.radius ?? FRAME.radiusFrac, offsetY: framing?.offsetY ?? 0 }
+    store.invalidate()
+  }, [store, framing?.radius, framing?.offsetY])
+  // Separate on purpose: a new activeStop must not reset a drawProgress the handle is animating.
+  useLayoutEffect(() => {
+    store.activeStop = activeStop ?? (nowIndex >= 0 ? nowIndex : stops.length - 1)
+    store.invalidate()
+  }, [store, activeStop, nowIndex, stops.length])
+  useLayoutEffect(() => {
+    store.drawProgress = drawProgress ?? 1e9
+    store.invalidate()
+  }, [store, drawProgress])
+
+  // Pause off-screen (160 px early, like Cloudflare) and in hidden tabs.
+  useEffect(() => {
+    const el = containerRef.current
+    if (!el) return
+    const update = () => {
+      const v = store.onScreen && document.visibilityState === "visible"
+      if (v !== store.visible) {
+        store.visible = v
+        if (v) store.invalidate()
+      }
+    }
+    const io = new IntersectionObserver((entries) => {
+      const e = entries[entries.length - 1]
+      if (e) store.onScreen = e.isIntersecting
+      update()
+    }, { rootMargin: "160px" })
+    io.observe(el)
+    document.addEventListener("visibilitychange", update)
+    return () => {
+      io.disconnect()
+      document.removeEventListener("visibilitychange", update)
+    }
+  }, [store])
+
+  useImperativeHandle(ref, (): GlobeHandle => ({
+    setView(v) {
+      store.view = {
+        lat: v.lat ?? store.view.lat,
+        lon: v.lon ?? store.view.lon,
+        zoom: v.zoom ?? store.view.zoom,
+      }
+      store.invalidate()
+    },
+    getView: () => ({ ...store.view }),
+    setFraming(f) {
+      store.framing = { radius: f.radius ?? store.framing.radius, offsetY: f.offsetY ?? store.framing.offsetY }
+      store.invalidate()
+    },
+    setDrawProgress(p) {
+      store.drawProgress = p
+      store.invalidate()
+    },
+    setActiveStop(i) {
+      store.activeStop = i
+      store.invalidate()
+    },
+    getStopScreen(i) {
+      if (i < 0 || i >= store.stopCount) return null
+      return { x: store.sx[i] ?? 0, y: store.sy[i] ?? 0, visible: (store.dotAlpha[i] ?? 0) > 0.5 }
+    },
+    getCanvas: () => store.canvas,
+    invalidate: () => store.invalidate(),
+  }), [store])
 
   const a11y: HTMLAttributes<HTMLDivElement> = ariaLabel
     ? { role: "img", "aria-label": ariaLabel }
     : { "aria-hidden": true }
 
   return (
-    <div className={className} style={{ position: "relative", width: "100%", height: "100%", ...style }} {...a11y}>
+    <div
+      ref={containerRef}
+      className={className}
+      style={{ position: "relative", width: "100%", height: "100%", ...style }}
+      data-globe-ready={land && journey ? "" : undefined}
+      {...a11y}
+    >
       <Canvas
         orthographic
         frameloop="demand"
         dpr={[1, 2]}
         gl={{ antialias: true, alpha: true }}
         camera={{ position: [0, 0, 10], near: 0.1, far: 100 }}
+        onCreated={(s) => { store.invalidate = s.invalidate }}
         style={{ width: "100%", height: "100%" }}
       >
-        <GlobeScene points={points} view={view} ocean={ocean} />
+        <GlobeScene store={store} land={land} journey={journey} names={names} nowIndex={nowIndex} accent={accent} />
       </Canvas>
     </div>
   )
