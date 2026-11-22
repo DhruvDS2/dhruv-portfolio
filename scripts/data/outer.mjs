@@ -8,12 +8,16 @@
 export const BOROUGH = { manhattan: 1, bronx: 2, brooklyn: 3, queens: 4, statenIsland: 5 }
 export const BOROUGH_NAME = { 1: "Manhattan", 2: "Bronx", 3: "Brooklyn", 4: "Queens", 5: "Staten Island" }
 
-// Scenery boroughs. Staten Island is skipped: its 40 footprints ≥ 30 m (live count,
-// 2026-11-21) sit 8–20 km south-west of the core, and including them would stretch the
-// data-sized planes over New Jersey and the harbour for buildings no default view shows.
-export const OUTER_BOROUGHS = [BOROUGH.bronx, BOROUGH.brooklyn, BOROUGH.queens]
+// Scenery boroughs. Staten Island joined in lane SI (decision 21, Nov 22: Dhruv rejected
+// part 5's skip; "all 5 boroughs must exist as land"). It has no full-detail box, so only
+// its sparse towers ≥ OUTER_MIN_HEIGHT_M are kept: 40 footprints with height_roof ≥ 98 ft,
+// all ≥ 30.2 m (live count 2026-11-22, rows updated 2026-11-18), St George to Travis.
+// The planes are no longer sized from the buildings (City.tsx sizes them from the land
+// rings), so these far south-west towers don't stretch them.
+export const OUTER_BOROUGHS = [BOROUGH.bronx, BOROUGH.brooklyn, BOROUGH.queens, BOROUGH.statenIsland]
 
-// Outside the full-detail boxes, outer-borough buildings are kept only from this roof height.
+// Outside the full-detail boxes, outer-borough buildings are kept only from this roof height
+// (Staten Island everywhere: it has no box).
 export const OUTER_MIN_HEIGHT_M = 30
 
 // Inside the full-detail boxes the floor is lower, so the Downtown Brooklyn and LIC skylines

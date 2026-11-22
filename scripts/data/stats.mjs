@@ -117,7 +117,7 @@ if (existsSync(RAW)) {
   for (const [b, hs] of [...by].sort((a, b) => a[0] - b[0])) {
     hs.sort((a, b) => a - b)
     const q = (p) => hs[Math.max(0, Math.ceil(p * hs.length) - 1)]
-    say(`  ${String(NAMES[b] ?? `code ${b}`).padEnd(10)} ${lpad(hs.length.toLocaleString(), 7)} buildings   median ${f1(q(0.5))} m   p90 ${f1(q(0.9))} m   max ${f1(hs[hs.length - 1])} m   ≥ 30 m: ${hs.filter((h) => h >= 30).length.toLocaleString()}`)
+    say(`  ${String(NAMES[b] ?? `code ${b}`).padEnd(13)} ${lpad(hs.length.toLocaleString(), 7)} buildings   median ${f1(q(0.5))} m   p90 ${f1(q(0.9))} m   max ${f1(hs[hs.length - 1])} m   ≥ 30 m: ${hs.filter((h) => h >= 30).length.toLocaleString()}`)
   }
 }
 
