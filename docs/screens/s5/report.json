@@ -1,0 +1,356 @@
+{
+  "when": "2026-11-22T04:06:50.564Z",
+  "base": "http://localhost:3607",
+  "sizes": {
+    "390x844": {
+      "steps": [
+        {
+          "key": "1-map",
+          "label": "1 · map: portrait framing, collapsed sheet",
+          "file": "390x844-1-map.png",
+          "state": {
+            "path": "/",
+            "scrollY": 0,
+            "touchAction": "pan-y",
+            "canvasDpr": 2,
+            "gestures": "on",
+            "sheet": "collapsed"
+          }
+        },
+        {
+          "key": "2-sheet-open",
+          "label": "2 · tap the grabber: sheet expanded",
+          "file": "390x844-2-sheet-open.png",
+          "state": {
+            "path": "/",
+            "scrollY": 0,
+            "touchAction": "pan-y",
+            "canvasDpr": 2,
+            "gestures": "on",
+            "sheet": "open"
+          }
+        },
+        {
+          "key": "3-sheet-closed",
+          "label": "3 · drag down: collapsed; tap “Experience”",
+          "file": "390x844-3-sheet-closed.png",
+          "state": {
+            "path": "/",
+            "scrollY": 0,
+            "touchAction": "pan-y",
+            "canvasDpr": 2,
+            "gestures": "on",
+            "sheet": "collapsed"
+          }
+        },
+        {
+          "key": "4-page",
+          "label": "4 · page (stub shell): Back to map pill, active chip",
+          "file": "390x844-4-page.png",
+          "state": {
+            "path": "/experience",
+            "scrollY": 0,
+            "touchAction": null,
+            "canvasDpr": null,
+            "gestures": "off",
+            "sheet": "collapsed"
+          }
+        },
+        {
+          "key": "5-swipe",
+          "label": "5 · swipe down on the band (mid-pull)",
+          "file": "390x844-5-swipe.png",
+          "state": {
+            "path": "/experience",
+            "scrollY": 0,
+            "touchAction": null,
+            "canvasDpr": null,
+            "gestures": "off",
+            "sheet": "collapsed"
+          }
+        },
+        {
+          "key": "6-back",
+          "label": "6 · back on the map (history.back)",
+          "file": "390x844-6-back.png",
+          "state": {
+            "path": "/",
+            "scrollY": 0,
+            "touchAction": "pan-y",
+            "canvasDpr": 2,
+            "gestures": "on",
+            "sheet": "collapsed"
+          }
+        }
+      ],
+      "perfMap": {
+        "fps": 60,
+        "drawCallsMedian": 22,
+        "frames": 181
+      },
+      "pageScrollAfterSwipeUp": 154,
+      "errors": [],
+      "gestures": [
+        {
+          "key": "1-default",
+          "label": "default view (touch-action pan-y)",
+          "file": "390x844-g1-default.png",
+          "state": {
+            "path": "/",
+            "scrollY": 0,
+            "touchAction": "pan-y",
+            "canvasDpr": 2,
+            "gestures": "on",
+            "sheet": "collapsed"
+          }
+        },
+        {
+          "key": "2-scroll",
+          "label": "one finger at the default view: the page scrolls",
+          "file": "390x844-g2-scroll.png",
+          "state": {
+            "path": "/",
+            "scrollY": 72,
+            "touchAction": "pan-y",
+            "canvasDpr": 2,
+            "gestures": "on",
+            "sheet": "collapsed"
+          }
+        },
+        {
+          "key": "3-doubletap",
+          "label": "double tap: 2× at the tap (touch-action none)",
+          "file": "390x844-g3-doubletap.png",
+          "state": {
+            "path": "/",
+            "scrollY": 0,
+            "touchAction": "none",
+            "canvasDpr": 2,
+            "gestures": "on",
+            "sheet": "collapsed"
+          }
+        },
+        {
+          "key": "4-pan",
+          "label": "one finger once zoomed: pan",
+          "file": "390x844-g4-pan.png",
+          "state": {
+            "path": "/",
+            "scrollY": 0,
+            "touchAction": "none",
+            "canvasDpr": 2,
+            "gestures": "on",
+            "sheet": "collapsed"
+          }
+        },
+        {
+          "key": "5-pinch-out",
+          "label": "pinch in (fingers together): zoom out toward the midpoint",
+          "file": "390x844-g5-pinch-out.png",
+          "state": {
+            "path": "/",
+            "scrollY": 0,
+            "touchAction": "pan-y",
+            "canvasDpr": 2,
+            "gestures": "on",
+            "sheet": "collapsed"
+          }
+        },
+        {
+          "key": "6-pinch-in",
+          "label": "pinch out (fingers apart): zoom in toward the midpoint",
+          "file": "390x844-g6-pinch-in.png",
+          "state": {
+            "path": "/",
+            "scrollY": 0,
+            "touchAction": "none",
+            "canvasDpr": 2,
+            "gestures": "on",
+            "sheet": "collapsed"
+          }
+        }
+      ],
+      "perfMapDsf2": {
+        "fps": 60,
+        "drawCallsMedian": 22,
+        "frames": 181,
+        "canvasDpr": 2
+      }
+    },
+    "430x932": {
+      "steps": [
+        {
+          "key": "1-map",
+          "label": "1 · map: portrait framing, collapsed sheet",
+          "file": "430x932-1-map.png",
+          "state": {
+            "path": "/",
+            "scrollY": 0,
+            "touchAction": "pan-y",
+            "canvasDpr": 2,
+            "gestures": "on",
+            "sheet": "collapsed"
+          }
+        },
+        {
+          "key": "2-sheet-open",
+          "label": "2 · tap the grabber: sheet expanded",
+          "file": "430x932-2-sheet-open.png",
+          "state": {
+            "path": "/",
+            "scrollY": 0,
+            "touchAction": "pan-y",
+            "canvasDpr": 2,
+            "gestures": "on",
+            "sheet": "open"
+          }
+        },
+        {
+          "key": "3-sheet-closed",
+          "label": "3 · drag down: collapsed; tap “About”",
+          "file": "430x932-3-sheet-closed.png",
+          "state": {
+            "path": "/",
+            "scrollY": 0,
+            "touchAction": "pan-y",
+            "canvasDpr": 2,
+            "gestures": "on",
+            "sheet": "collapsed"
+          }
+        },
+        {
+          "key": "4-page",
+          "label": "4 · page (stub shell): Back to map pill, active chip",
+          "file": "430x932-4-page.png",
+          "state": {
+            "path": "/about",
+            "scrollY": 0,
+            "touchAction": null,
+            "canvasDpr": null,
+            "gestures": "off",
+            "sheet": "collapsed"
+          }
+        },
+        {
+          "key": "5-swipe",
+          "label": "5 · swipe down on the band (mid-pull)",
+          "file": "430x932-5-swipe.png",
+          "state": {
+            "path": "/about",
+            "scrollY": 0,
+            "touchAction": null,
+            "canvasDpr": null,
+            "gestures": "off",
+            "sheet": "collapsed"
+          }
+        },
+        {
+          "key": "6-back",
+          "label": "6 · back on the map (history.back)",
+          "file": "430x932-6-back.png",
+          "state": {
+            "path": "/",
+            "scrollY": 0,
+            "touchAction": "pan-y",
+            "canvasDpr": 2,
+            "gestures": "on",
+            "sheet": "collapsed"
+          }
+        }
+      ],
+      "perfMap": {
+        "fps": 60,
+        "drawCallsMedian": 22,
+        "frames": 180
+      },
+      "pageScrollAfterSwipeUp": 0,
+      "errors": [],
+      "gestures": [
+        {
+          "key": "1-default",
+          "label": "default view (touch-action pan-y)",
+          "file": "430x932-g1-default.png",
+          "state": {
+            "path": "/",
+            "scrollY": 0,
+            "touchAction": "pan-y",
+            "canvasDpr": 2,
+            "gestures": "on",
+            "sheet": "collapsed"
+          }
+        },
+        {
+          "key": "2-scroll",
+          "label": "one finger at the default view: the page scrolls",
+          "file": "430x932-g2-scroll.png",
+          "state": {
+            "path": "/",
+            "scrollY": 72,
+            "touchAction": "pan-y",
+            "canvasDpr": 2,
+            "gestures": "on",
+            "sheet": "collapsed"
+          }
+        },
+        {
+          "key": "3-doubletap",
+          "label": "double tap: 2× at the tap (touch-action none)",
+          "file": "430x932-g3-doubletap.png",
+          "state": {
+            "path": "/",
+            "scrollY": 0,
+            "touchAction": "none",
+            "canvasDpr": 2,
+            "gestures": "on",
+            "sheet": "collapsed"
+          }
+        },
+        {
+          "key": "4-pan",
+          "label": "one finger once zoomed: pan",
+          "file": "430x932-g4-pan.png",
+          "state": {
+            "path": "/",
+            "scrollY": 0,
+            "touchAction": "none",
+            "canvasDpr": 2,
+            "gestures": "on",
+            "sheet": "collapsed"
+          }
+        },
+        {
+          "key": "5-pinch-out",
+          "label": "pinch in (fingers together): zoom out toward the midpoint",
+          "file": "430x932-g5-pinch-out.png",
+          "state": {
+            "path": "/",
+            "scrollY": 0,
+            "touchAction": "pan-y",
+            "canvasDpr": 2,
+            "gestures": "on",
+            "sheet": "collapsed"
+          }
+        },
+        {
+          "key": "6-pinch-in",
+          "label": "pinch out (fingers apart): zoom in toward the midpoint",
+          "file": "430x932-g6-pinch-in.png",
+          "state": {
+            "path": "/",
+            "scrollY": 0,
+            "touchAction": "none",
+            "canvasDpr": 2,
+            "gestures": "on",
+            "sheet": "collapsed"
+          }
+        }
+      ],
+      "perfMapDsf2": {
+        "fps": 60,
+        "drawCallsMedian": 22,
+        "frames": 180,
+        "canvasDpr": 2
+      }
+    }
+  }
+}

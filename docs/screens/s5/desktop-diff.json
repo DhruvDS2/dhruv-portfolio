@@ -1,0 +1,9 @@
+{
+  "what": "Desktop must be pixel-identical (TRANSITIONS-RUN B, orchestrator note 1)",
+  "before": "lane/s5-phone at dec3fed (= next tip) before any S5 change",
+  "after": "lane/s5-phone working tree as committed (no scaffold)",
+  "capture": "next dev :3607, Chromium ANGLE/Metal, 1440x900 @1x, prefers-reduced-motion: reduce, t=6s, every non-localhost request aborted; two baseline runs were 0 px apart",
+  "desktop": {"w":1440,"h":900,"differing":0,"differingOver8":0,"maxChannelDiff":0,"pct":0},
+  "phone390_expected_change": {"w":780,"h":1688,"differing":635040,"differingOver8":388604,"maxChannelDiff":230,"pct":48.2319},
+  "phone430_expected_change": {"w":860,"h":1864,"differing":761624,"differingOver8":468808,"maxChannelDiff":231,"pct":47.5112}
+}

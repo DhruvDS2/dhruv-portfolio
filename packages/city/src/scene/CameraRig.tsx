@@ -3,6 +3,8 @@ import { useEffect, useRef } from "react"
 import * as THREE from "three"
 import type { OrthographicCamera } from "three"
 import { CAMERA, FRAMING, ZOOM } from "../constants"
+import { project } from "../projection"
+import { fromTouch, useTouchGestures, type TouchGestureApi } from "../hooks/useTouchGestures"
 
 const DEG = Math.PI / 180
 // Correction 1: the mock's tilt=56° is measured from straight down, i.e. 34°
@@ -14,13 +16,55 @@ const DEPTH = 60000            // ortho near/far half-range: whole subway extent
 const FIT_MARGIN = 1 + ZOOM.marginPct
 const WHEEL_STEP = 1.0015      // per wheel-delta unit
 
+// Phones (< FRAMING.mobileBreakpointPx), docs/TRANSITIONS-RUN.md §B "portrait framing of Manhattan".
+// The yaw already runs the avenues up the screen, so instead of fitting the wide core into the
+// bottom 55%, the island's long axis is fitted into the phone's height: full width, from the top
+// down to the collapsed bottom sheet. Fit target: Manhattan's outline on both layers plus the core's
+// tower tops. The outline is the convex hull of the main island ring of borough 1 in
+// apps/web/public/data/boroughs.json (NYC Open Data gthc-hcne), simplified from 22 to 9 points
+// (0.75% area loss); [lat, lon].
+const MANHATTAN_HULL: readonly (readonly [number, number])[] = [
+  [40.7061, -74.0193], [40.7487, -74.0112], [40.7592, -74.007], [40.8505, -73.947], [40.8776, -73.9264],
+  [40.8715, -73.9104], [40.7959, -73.9293], [40.7115, -73.9767], [40.7007, -74.0083],
+]
+const HULL_XZ = MANHATTAN_HULL.map(([lat, lon]) => project(lon, lat))
+// Collapsed height of the phone bottom sheet (apps/web/src/components/phone, SHEET_PX there).
+// Local until it becomes FRAMING.phoneSheetPx (docs/handoffs/s5-to-i.md).
+export const PHONE_SHEET_PX = 72
+
+// Point in the (convex) hull, in scene XZ.
+function inHull(x: number, z: number): boolean {
+  let sign = 0
+  for (let i = 0; i < HULL_XZ.length; i++) {
+    const [ax, az] = HULL_XZ[i], [bx, bz] = HULL_XZ[(i + 1) % HULL_XZ.length]
+    const c = Math.sign((bx - ax) * (z - az) - (bz - az) * (x - ax))
+    if (c === 0) continue
+    if (sign === 0) sign = c
+    else if (c !== sign) return false
+  }
+  return true
+}
+
+function phoneFitPoints(fitPoints: Float32Array, gap: number): Float32Array {
+  const pts: number[] = []
+  for (const [x, z] of HULL_XZ) pts.push(x, 0, z, x, gap, z)
+  // fitPoints = the core rectangle on both layers + the tower tops inside it (City.tsx corePoints).
+  // Keep only the tower tops standing in Manhattan: the core rectangle and the Brooklyn / Queens
+  // skylines inside it would widen the portrait fit.
+  for (let i = 0; i < fitPoints.length; i += 3) {
+    const x = fitPoints[i], y = fitPoints[i + 1], z = fitPoints[i + 2]
+    if (y > gap + 1 && inHull(x, z)) pts.push(x, y, z)
+  }
+  return new Float32Array(pts)
+}
+
 // Screen rectangle (CSS px, y down) the default view fits the core into.
 // Desktop: the right ~64% of the canvas, never left of the hero-copy column.
-// Mobile (< breakpoint): full width, inside the bottom (1 − mobileCopyFrac); the top is copy.
+// Phone (< breakpoint): full width, from the top to the collapsed bottom sheet (see above).
 export interface FrameRect { x0: number; x1: number; y0: number; y1: number }
 export function framingRect(width: number, height: number): FrameRect {
   if (width < FRAMING.mobileBreakpointPx) {
-    return { x0: 0, x1: width, y0: height * FRAMING.mobileCopyFrac, y1: height }
+    return { x0: 0, x1: width, y0: 0, y1: Math.max(1, height - PHONE_SHEET_PX) }
   }
   const cx = FRAMING.cityCenterFrac * width
   const half = (FRAMING.cityWidthFrac * width) / 2
@@ -86,6 +130,9 @@ export function CameraRig({
   const userZoom = useRef(1)
   const minFactor = useRef(1) // zoom factor that shows the whole island
   const parallax = useRef({ yaw: 0, tilt: 0, tYaw: 0, tTilt: 0 })
+  // Touch: pan / pinch / double tap (hooks/useTouchGestures). The input effect below fills the api.
+  const touchApi = useRef<TouchGestureApi | null>(null)
+  const lastTouchMs = useTouchGestures(gl.domElement, touchApi)
   const pitch = pitchDeg * DEG
   const yaw = yawDeg * DEG
 
@@ -112,7 +159,9 @@ export function CameraRig({
     basis(pitch, yaw)
     const r = framingRect(size.width, size.height)
     const rw = r.x1 - r.x0, rh = r.y1 - r.y0
-    const e = extent(fitPoints)
+    // pivot = core centre at mid-gap (City.tsx), so the layer gap is 2 × pivot y.
+    const pts = size.width < FRAMING.mobileBreakpointPx ? phoneFitPoints(fitPoints, pivot[1] * 2) : fitPoints
+    const e = extent(pts)
     const zoom = Math.min(rw / ((e.maxU - e.minU) * FIT_MARGIN), rh / ((e.maxV - e.minV) * FIT_MARGIN))
     fitZoom.current = zoom
 
@@ -162,16 +211,27 @@ export function CameraRig({
       emitState()
     }
 
+    // Pan by a screen delta (CSS px): the map follows the pointer / finger.
+    const panBy = (dx: number, dy: number) => {
+      const z = effZoom()
+      focus.current.addScaledVector(right(), -dx / z).addScaledVector(up(), dy / z)
+    }
+    touchApi.current = { zoomAt, panBy, isZoomed: () => userZoom.current > 1.001 }
+
     const onWheel = (e: WheelEvent) => {
       if (!(e.ctrlKey || e.metaKey)) return // plain wheel scrolls the page
       e.preventDefault()
       zoomAt(e.clientX, e.clientY, Math.pow(WHEEL_STEP, -e.deltaY))
     }
-    const onDblClick = (e: MouseEvent) => { e.preventDefault(); zoomAt(e.clientX, e.clientY, 2) }
+    const onDblClick = (e: MouseEvent) => {
+      if (fromTouch(lastTouchMs)) return // touch double tap is handled by useTouchGestures
+      e.preventDefault(); zoomAt(e.clientX, e.clientY, 2)
+    }
 
-    // Drag to pan (only when zoomed past the default).
+    // Drag to pan (only when zoomed past the default). Mouse and pen; touch is useTouchGestures.
     let dragging = false, lastX = 0, lastY = 0
     const onPointerDown = (e: PointerEvent) => {
+      if (e.pointerType === "touch") return
       if (userZoom.current <= 1.001) return
       dragging = true; lastX = e.clientX; lastY = e.clientY
       el.setPointerCapture(e.pointerId)
@@ -180,8 +240,7 @@ export function CameraRig({
       if (!dragging) return
       const dx = e.clientX - lastX, dy = e.clientY - lastY
       lastX = e.clientX; lastY = e.clientY
-      const z = effZoom()
-      focus.current.addScaledVector(right(), -dx / z).addScaledVector(up(), dy / z)
+      panBy(dx, dy)
     }
     const onPointerUp = (e: PointerEvent) => {
       dragging = false
@@ -205,6 +264,7 @@ export function CameraRig({
       el.removeEventListener("pointerup", onPointerUp)
       window.removeEventListener("keydown", onKey)
       window.removeEventListener("city:reset-view", onResetEvt)
+      touchApi.current = null
     }
   }, [camera, gl]) // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -213,6 +273,7 @@ export function CameraRig({
     const p = parallax.current
     if (reducedMotion) { p.yaw = p.tilt = p.tYaw = p.tTilt = 0; return }
     const onMove = (e: MouseEvent) => {
+      if (fromTouch(lastTouchMs)) return // a tap's compatibility mousemove must not swing the city
       const nx = (e.clientX / window.innerWidth) * 2 - 1
       const ny = (e.clientY / window.innerHeight) * 2 - 1
       p.tYaw = nx * CAMERA.parallaxYawDeg * DEG
@@ -220,7 +281,7 @@ export function CameraRig({
     }
     window.addEventListener("mousemove", onMove)
     return () => window.removeEventListener("mousemove", onMove)
-  }, [reducedMotion])
+  }, [reducedMotion, lastTouchMs])
 
   // Apply zoom + placement (+ eased parallax) every frame. Refs only, no React state.
   useFrame(() => {
