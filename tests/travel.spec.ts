@@ -1,12 +1,15 @@
-// travelTo QA (lane T4; docs/RIDE-RUN.md QA): every entry point is the same subway trip.
+// travelTo QA (lane T4; docs/RIDE-RUN.md QA + the end-to-end loop, queue-1122 item 1): every entry
+// point is the same subway trip, and the whole loop runs on the real S1 dive camera:
+//   nav / zone click / keys → descend → ride → DIVE → FOLD → page → back (footer, Esc, browser) → map
 //
-//   BASE_URL=http://localhost:3117 npx playwright test tests/travel.spec.ts
+//   BASE_URL=http://localhost:3141 npx playwright test tests/travel.spec.ts
 //
-// Reads the trips lib/travel.ts records on window.__travel (path, planned timeline duration,
-// segments, final URL). Durations are the master timeline's planned seconds, not wall time, so a
-// slow dev compile can't make them differ.
+// Reads the trips lib/travel.ts records on window.__travel (path, planned timeline duration, segments,
+// where DIVE grew from, final URL) and probes the live camera (S1 getStationRect: the station on screen
+// in the CURRENT camera). Durations are the master timeline's planned seconds, not wall time.
 import { expect, test, type Page } from "@playwright/test"
 
+interface Rect { x: number; y: number; width: number; height: number }
 interface TripRecord {
   id: number
   source: string
@@ -19,6 +22,8 @@ interface TripRecord {
   duration: number
   endedAt: number | null
   interrupted: string | null
+  diveFrom: string | null
+  diveRect: Rect | null
   url: string | null
 }
 interface TravelDebug {
@@ -28,16 +33,18 @@ interface TravelDebug {
   trips(): TripRecord[]
   last(): TripRecord | null
   openZone(id: string): void
+  openProject(slug: string): void
+  probe(id: string): { stationRect: Rect | null; labelRect: Rect | null; band: Rect | null }
 }
 type W = Window & { __travel?: TravelDebug }
 
-/** "/" with the live map: the CityApi, gsap and travel.json are in. */
-async function openMap(page: Page) {
-  await page.goto("/", { waitUntil: "commit" })
+/** A route with the live map: the CityApi, gsap and travel.json are in. */
+async function open(page: Page, path = "/") {
+  await page.goto(path, { waitUntil: "commit" })
   await page.waitForFunction(() => (window as W).__travel?.ready() === true, null, { timeout: 180_000, polling: 250 })
 }
 
-/** Waits for trip number `n` (1-based count of trips in this document) to end; returns it. */
+/** Waits for trip number `n` (1-based, in this document) to end; returns its record. */
 async function tripEnded(page: Page, n: number): Promise<TripRecord> {
   await page.waitForFunction((k) => {
     const t = (window as W).__travel!.trips()
@@ -46,43 +53,64 @@ async function tripEnded(page: Page, n: number): Promise<TripRecord> {
   return page.evaluate((k) => (window as W).__travel!.trips()[k - 1]!, n)
 }
 
-const sectionsNav = (page: Page) => page.getByRole("navigation", { name: "Sections" })
+/** The real dive camera ran: S1 holds the station at the centre of the page's band (FOLD end pose). */
+async function stationInBand(page: Page, id: string) {
+  await expect.poll(async () => {
+    const p = await page.evaluate((i) => (window as W).__travel!.probe(i), id)
+    if (!p.stationRect || !p.band) return `no rect (${JSON.stringify(p)})`
+    const sx = p.stationRect.x + p.stationRect.width / 2, sy = p.stationRect.y + p.stationRect.height / 2
+    const bx = p.band.x + p.band.width / 2, by = p.band.y + p.band.height / 2
+    const off = Math.hypot(sx - bx, sy - by)
+    return off < 48 ? "centred in the band" : `station ${Math.round(sx)},${Math.round(sy)} vs band ${Math.round(bx)},${Math.round(by)}`
+  }, { timeout: 20_000 }).toBe("centred in the band")
+}
 
-test.describe("travelTo: one trip for every entry point", () => {
-  test("nav, the keyboard zone layer and a zone click give the same path, duration and URL", async ({ page }) => {
+/** The page is really on screen: "/"'s fade is gone, the panel sits under the band, the h1 has focus. */
+async function pageOnScreen(page: Page, height: number) {
+  await expect.poll(() => page.evaluate(() => document.activeElement?.id)).toBe("station-h1")
+  expect(await page.evaluate(() => getComputedStyle(document.getElementById("content")!).opacity)).toBe("1")
+  const top = await page.evaluate(() => document.querySelector('[data-shell="panel"]')!.getBoundingClientRect().top)
+  expect(top).toBeGreaterThan(0)
+  expect(top).toBeLessThan(height * 0.5)
+}
+
+const sectionsNav = (page: Page) => page.getByRole("navigation", { name: "Sections" })
+const names = (t: TripRecord) => t.segments.map((s) => s.name)
+
+test.describe("travelTo end to end (desktop 1440×900)", () => {
+  test("nav, the keyboard zone layer and a zone click: same path, duration and URL, on the real dive", async ({ page }) => {
     // 1. The nav (SiteNav).
-    await openMap(page)
+    await open(page)
     await sectionsNav(page).getByRole("link", { name: "Experience" }).click()
     const nav = await tripEnded(page, 1)
     await expect(page).toHaveURL(/\/experience$/)
-    await expect.poll(() => page.evaluate(() => document.activeElement?.id)).toBe("station-h1")
-    // The page is really on screen: "/"'s fade is gone and the panel sits under the band.
-    expect(await page.evaluate(() => getComputedStyle(document.getElementById("content")!).opacity)).toBe("1")
-    const panelTop = await page.evaluate(() => document.querySelector('[data-shell="panel"]')!.getBoundingClientRect().top)
-    expect(panelTop).toBeGreaterThan(0)
-    expect(panelTop).toBeLessThan(900 * 0.5)
+    await pageOnScreen(page, 900)
+    await stationInBand(page, "experience")
 
     // 2. The keyboard zone layer (ZoneKeys): focus the key, Enter.
-    await openMap(page)
+    await open(page)
     const key = page.getByRole("navigation", { name: "Map zones" }).getByRole("link", { name: "Experience" })
     await key.focus()
     await page.keyboard.press("Enter")
     const keys = await tripEnded(page, 1)
     await expect(page).toHaveURL(/\/experience$/)
 
-    // 3. A zone click: the same handler CityStage hands <City onSectionOpen> (the raycast itself
-    //    can't be aimed without a label rect until S1's getLabelRect lands).
-    await openMap(page)
+    // 3. A zone click: the handler CityStage hands <City onSectionOpen> (what the raycaster calls).
+    await open(page)
     await page.evaluate(() => (window as W).__travel!.openZone("experience"))
     const zone = await tripEnded(page, 1)
     await expect(page).toHaveURL(/\/experience$/)
+    await stationInBand(page, "experience")
 
     expect([nav.source, keys.source, zone.source]).toEqual(["nav", "keys", "zone"])
     for (const t of [nav, keys, zone]) {
       expect(t.interrupted).toBeNull()
       expect(t.from).toBe("map:about")
       expect(t.url).toBe("/experience")
-      expect(t.segments.map((s) => s.name)).toEqual(["descend", "ride", "dive", "fold"])
+      expect(names(t)).toEqual(["descend", "ride", "dive", "fold"])
+      // DIVE grew from S1's arrival platform in the ride camera (a 20px square on screen).
+      expect(t.diveFrom).toBe("station")
+      expect(t.diveRect?.width).toBe(20)
     }
     expect(nav.path).not.toBeNull()
     expect(keys.path).toEqual(nav.path)
@@ -95,8 +123,8 @@ test.describe("travelTo: one trip for every entry point", () => {
     expect(nav.duration).toBeLessThan(5)
   })
 
-  test("back / forward, page → page and an interrupt", async ({ page }) => {
-    await openMap(page)
+  test("back (browser, Esc, footer), forward, page → page and an interrupt", async ({ page }) => {
+    await open(page)
     await sectionsNav(page).getByRole("link", { name: "Experience" }).click()
     await tripEnded(page, 1)
     await expect(page).toHaveURL(/\/experience$/)
@@ -105,7 +133,7 @@ test.describe("travelTo: one trip for every entry point", () => {
     await page.goBack({ waitUntil: "commit" })
     const back = await tripEnded(page, 2)
     expect(back.source).toBe("popstate")
-    expect(back.segments.map((s) => s.name)).toEqual(["unfold", "undive"])
+    expect(names(back)).toEqual(["unfold", "undive"])
     await expect(page).toHaveURL(/\/$/)
     // "You are here": the next trip leaves from Wall St, so forward to /experience needs no ride.
     expect(await page.evaluate(() => (window as W).__travel!.rest())).toBe("map:experience")
@@ -113,42 +141,109 @@ test.describe("travelTo: one trip for every entry point", () => {
     await page.goForward({ waitUntil: "commit" })
     const fwd = await tripEnded(page, 3)
     expect(fwd.source).toBe("popstate")
-    expect(fwd.segments.map((s) => s.name)).toEqual(["dive", "fold"])
+    expect(names(fwd)).toEqual(["dive", "fold"])
+    expect(fwd.diveFrom).toBe("label") // no ride: DIVE grows from the zone slab (map pose)
     await expect(page).toHaveURL(/\/experience$/)
+    await stationInBand(page, "experience")
 
-    // Page → page: UNFOLD → out of the dive and down → ride → DIVE → FOLD.
+    // Page → page: UNFOLD → descend from the parked dive → ride → DIVE → FOLD.
     await sectionsNav(page).getByRole("link", { name: "Life" }).click()
     const p2p = await tripEnded(page, 4)
-    expect(p2p.segments.map((s) => s.name)).toEqual(["unfold", "leave", "ride", "dive", "fold"])
+    expect(names(p2p)).toEqual(["unfold", "leave", "ride", "dive", "fold"])
     expect(p2p.path?.from).toBe("experience")
+    expect(p2p.diveFrom).toBe("station")
     await expect(page).toHaveURL(/\/life$/)
+    await pageOnScreen(page, 900)
+    await stationInBand(page, "life")
+
+    // Esc on a page = back to the map.
+    await page.keyboard.press("Escape")
+    const esc = await tripEnded(page, 5)
+    expect(esc.source).toBe("esc")
+    expect(names(esc)).toEqual(["unfold", "undive"])
+    await expect(page).toHaveURL(/\/$/)
 
     // Interrupt: a click during the ride finishes the current phase, then retargets from there.
     await sectionsNav(page).getByRole("link", { name: "Say hi" }).click()
-    await page.waitForFunction(() => (window as W).__travel!.trips()[4]?.segments !== undefined &&
+    await page.waitForFunction(() => (window as W).__travel!.trips()[5] !== undefined &&
       document.documentElement.getAttribute("data-station-phase") === "ride" &&
       (window as W).__travel!.busy(), null, { timeout: 30_000, polling: 50 })
     await sectionsNav(page).getByRole("link", { name: "About" }).click()
-    const cut = await tripEnded(page, 5)
+    const cut = await tripEnded(page, 6)
     expect(cut.to).toBe("/say-hi")
-    expect(["leave", "ride"]).toContain(cut.interrupted)
-    const retarget = await tripEnded(page, 6)
+    expect(["descend", "ride"]).toContain(cut.interrupted)
+    const retarget = await tripEnded(page, 7)
     expect(retarget.to).toBe("/about")
-    expect(retarget.segments[0]!.name).toBe("ride")
+    expect(names(retarget)[0]).toBe("ride")
     expect(retarget.path?.from).toBe(cut.interrupted === "ride" ? "say-hi" : "life")
     await expect(page).toHaveURL(/\/about$/)
+    await stationInBand(page, "about")
+
+    // The footer's "Back to the map".
+    await page.locator('[data-shell="footer"]').getByRole("link", { name: /Back to the map/ }).click()
+    const foot = await tripEnded(page, 8)
+    expect(foot.source).toBe("footer")
+    expect(names(foot)).toEqual(["unfold", "undive"])
+    await expect(page).toHaveURL(/\/$/)
   })
 
-  test("reduced motion: one 200 ms crossfade, no ride", async ({ page }) => {
+  test("a project station rides the project line to /projects/<slug>; a deep link is the end state", async ({ page }) => {
+    await open(page)
+    await page.evaluate(() => (window as W).__travel!.openProject("faxtract"))
+    const proj = await tripEnded(page, 1)
+    expect(proj.source).toBe("zone")
+    expect(proj.path?.legs.at(-1)).toBe("project: 14 St-Union Sq → Faxtract")
+    expect(proj.diveFrom).toBe("station")
+    await expect(page).toHaveURL(/\/projects\/faxtract$/)
+    await pageOnScreen(page, 900)
+    await stationInBand(page, "projects")
+
+    // Deep link: no trip, the folded end state (S1 deepLinkDive) on the page's own station.
+    await open(page, "/projects/faxtract")
+    expect(await page.evaluate(() => (window as W).__travel!.trips().length)).toBe(0)
+    expect(await page.evaluate(() => (window as W).__travel!.rest())).toBe("page:project:faxtract")
+    await stationInBand(page, "projects")
+  })
+
+  test("reduced motion: one 200 ms crossfade, no ride, no HUD, camera cut to the band", async ({ page }) => {
     await page.emulateMedia({ reducedMotion: "reduce" })
-    await openMap(page)
+    await open(page)
     await sectionsNav(page).getByRole("link", { name: "Projects" }).click()
     const rm = await tripEnded(page, 1)
     expect(rm.reducedMotion).toBe(true)
     expect(rm.path).toBeNull()
-    expect(rm.segments.map((s) => s.name)).toEqual(["fade"])
+    expect(names(rm)).toEqual(["fade"])
     expect(rm.duration).toBeCloseTo(0.2, 3)
     await expect(page).toHaveURL(/\/projects$/)
     await expect(page.locator("[data-ride-hud]")).toHaveCount(0)
+    await stationInBand(page, "projects")
+  })
+})
+
+test.describe("travelTo end to end (phone 390×844)", () => {
+  test.use({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, hasTouch: true })
+
+  test("chip → ride ×0.7 → dive → page → back pill", async ({ page }) => {
+    await open(page)
+    const chip = page.getByRole("navigation", { name: "Stations" }).getByRole("link", { name: "Experience" })
+    await chip.click()
+    // The phone HUD (S5's "Next stop" slot) announces stops during the ride.
+    await page.waitForFunction(() => [...document.querySelectorAll("[data-ride-hud] [role=status]")].some((e) => !!e.textContent),
+      null, { timeout: 30_000, polling: 50 })
+    const t = await tripEnded(page, 1)
+    expect(t.source).toBe("chip")
+    expect(t.phone).toBe(true)
+    expect(names(t)).toEqual(["descend", "ride", "dive", "fold"])
+    expect(t.duration).toBeCloseTo(3.967, 2) // the ride is ×0.7 (TRANSITION.phoneRideScale)
+    expect(t.diveFrom).toBe("station")
+    await expect(page).toHaveURL(/\/experience$/)
+    await pageOnScreen(page, 844)
+    await stationInBand(page, "experience")
+
+    // The "Back to map" pill: history back to "/" (popstate → the reverse trip).
+    await page.getByRole("link", { name: "Back to map" }).click()
+    const back = await tripEnded(page, 2)
+    expect(names(back)).toEqual(["unfold", "undive"])
+    await expect(page).toHaveURL(/\/$/)
   })
 })
