@@ -1,0 +1,6 @@
+Buildings split by a zone edge (land area ≥ 150 m², no side ≥ 90%): 5
+  BIN 1076222 4606 m², 24 m tall, at 40.77353, -73.99502: interests 16% / about 84%
+  BIN 1081960 2022 m², 9 m tall, at 40.71339, -73.99405: projects 11% / (no zone) 89%
+  BIN 1079605 959 m², 10 m tall, at 40.71206, -73.99330: projects 21% / (no zone) 79%
+  BIN 1079607 907 m², 7 m tall, at 40.71284, -73.99369: projects 33% / (no zone) 67%
+  BIN 1079608 846 m², 7 m tall, at 40.71266, -73.99363: projects 26% / (no zone) 74%

@@ -17,6 +17,25 @@
  *      building 99 m out (40.6996, −73.9988); in the shipped build Manhattan's worst is 28 m,
  *      the Bronx 41 m, Queens 5 m, Brooklyn 0 m. A mirrored, shifted or mislabelled build
  *      misses by kilometres.
+ *   6. Zones v2 (apps/web/public/data/zones.json, built by zones.mjs; added by zones Lane D):
+ *      a. one entry per ZONES id (packages/city/src/constants.ts), each ring ≥ 3 finite points,
+ *         file under 30 KB;
+ *      b. every zone centroid sits inside Manhattan (the gthc-hcne main island, unsimplified), and
+ *         ≥ 99 % of each zone's area is Manhattan land (the zones are clipped to a 4 m-simplified
+ *         coast, so a sliver of water along the shore is expected);
+ *      c. the zones follow ZONES.order north → south: `order` is the BAND (interests and life
+ *         share band 0, docs/gates/decisions.md #2), so every zone's centroid is north of every
+ *         zone in a later band, and inside a band the ZONES array order runs west → east;
+ *      d. no two zones overlap. Neighbours share a street line exactly, but the written coordinates
+ *         are rounded to 0.1 m, so a shared edge can leave a hairline sliver (a vertex where two edge
+ *         lines cross moves ≤ 7 cm off the line: e.g. 4.9 m², 3 cm wide, along E 59th St at 5th
+ *         Ave). An overlap fails if any piece is wider than 5 cm on average (2·area / perimeter)
+ *         or all of them add up to more than 25 m²; a real overlap (a block in two zones) is metres
+ *         wide;
+ *      e. Central Park is in no zone: each zone ∩ the park's property line (NYC Parks Properties
+ *         enfh-gkve, gispropnum M010, fetched by zones.mjs) ≤ 1 m². The zones are built from
+ *         street centrelines only, so this tests them against an independent dataset;
+ *      f. every ZONES anchor (≈ label point) lies inside its own zone.
  *
  * On (4): the brief asked for ~50 m, but real MTA shape data has ~164 vertices up
  * to 259 m outside the land polygons — tracks that hug the shoreline, cross bridges
@@ -28,6 +47,8 @@
 import { readFile } from "fs/promises"
 import path from "path"
 import { project, LON0, LAT0, K, cosLat } from "./projection.mjs"
+import polygonClipping from "polygon-clipping"
+import { loadManhattan, loadZoneDefs, ringArea, ringCentroid, pointInRing as inRing, multiArea, PARK_RAW } from "./zones.mjs"
 
 const ROOT = new URL("../../", import.meta.url).pathname
 const DATA = path.join(ROOT, "apps/web/public/data")
@@ -144,6 +165,94 @@ if (stride < 8) {
       ` (${p.near} within ${BUILDING_TOL} m of the shoreline, worst ${p.worst === Infinity ? "no polygon" : p.worst.toFixed(0) + " m" + (p.at ? " at " + p.at : "")})`)
   }
   if (out > 0) failures.push(`${out}/${count} buildings outside their own borough (±${BUILDING_TOL}u): ${bad.join("; ")}`)
+}
+
+// 6. Zones v2.
+{
+  const file = path.join(DATA, "zones.json")
+  const text = await readFile(file, "utf8").catch(() => null)
+  const fail = (msg) => { failures.push(msg); console.log(`  ✗ ${msg}`) }
+  const ok = (msg) => console.log(`  ✓ ${msg}`)
+  if (text === null) fail("zones.json missing: run node scripts/data/zones.mjs")
+  else {
+    const zones = JSON.parse(text)
+    const defs = await loadZoneDefs()
+    const byId = new Map(zones.map(z => [z.id, z]))
+    // a. shape + size
+    const ids = defs.map(d => d.id)
+    const extra = zones.filter(z => !ids.includes(z.id)).map(z => z.id)
+    const missing = ids.filter(id => !byId.has(id))
+    const badRing = zones.filter(z => !z.rings?.length || z.rings.some(r => r.length < 3 || r.some(p => p.length !== 2 || !p.every(Number.isFinite))))
+    if (missing.length || extra.length || zones.length !== ids.length || badRing.length)
+      fail(`zones.json ids/rings: missing [${missing}] extra [${extra}] bad rings [${badRing.map(z => z.id)}] (${zones.length} entries, ${ids.length} ZONES)`)
+    else ok(`zones.json: ${zones.length} zones (${ids.join(", ")}), ${zones.reduce((a, z) => a + z.rings.length, 0)} rings`)
+    const kb = Buffer.byteLength(text) / 1024
+    if (kb >= 30) fail(`zones.json is ${kb.toFixed(1)} KB (budget < 30 KB)`)
+    else ok(`zones.json size ${kb.toFixed(1)} KB (< 30 KB)`)
+
+    const closeR = (r) => (r[0][0] === r.at(-1)[0] && r[0][1] === r.at(-1)[1] ? r : [...r, r[0]])
+    const mp = (z) => z.rings.map(r => [closeR(r)])
+    const man = await loadManhattan()
+    const manMp = [[closeR(man.ring)]]
+    const info = new Map() // id → { c, area }
+    // b. centroids in Manhattan, area on land
+    for (const z of zones) {
+      if (!z.rings?.length) continue
+      const c = ringCentroid(z.rings)
+      const area = z.rings.reduce((a, r) => a + Math.abs(ringArea(r)), 0)
+      const land = multiArea(polygonClipping.intersection(mp(z), manMp))
+      info.set(z.id, { c, area })
+      const at = `${(LAT0 - c[1] / K).toFixed(4)}, ${(c[0] / (cosLat * K) + LON0).toFixed(4)}`
+      const inMan = inRing(c[0], c[1], man.ring)
+      if (!inMan) fail(`${z.id} centroid (${at}) is not in Manhattan`)
+      else if (land / area < 0.99) fail(`${z.id}: only ${(100 * land / area).toFixed(1)}% of its ${(area / 1e6).toFixed(2)} km² is Manhattan land`)
+      else ok(`${z.id.padEnd(10)} centroid ${at} in Manhattan; ${(area / 1e6).toFixed(2)} km², ${(100 * land / area).toFixed(2)}% on land`)
+    }
+    // c. north → south by band; west → east inside a band (ZONES array order)
+    const present = defs.filter(d => info.has(d.id))
+    const orderBad = []
+    for (const a of present) for (const b of present) {
+      const ca = info.get(a.id).c, cb = info.get(b.id).c
+      if (a.order < b.order && !(ca[1] < cb[1])) orderBad.push(`${a.id} (band ${a.order}) is not north of ${b.id} (band ${b.order})`)
+      if (a.order === b.order && defs.indexOf(a) < defs.indexOf(b) && !(ca[0] < cb[0])) orderBad.push(`${a.id} is not west of ${b.id} (both band ${a.order})`)
+    }
+    const bands = [...new Set(present.map(d => d.order))].sort((x, y) => x - y)
+      .map(o => present.filter(d => d.order === o).map(d => d.id).join(" | ")).join("  →  ")
+    if (orderBad.length) fail(`zones out of ZONES.order: ${orderBad.join("; ")}`)
+    else ok(`zones follow ZONES.order north → south: ${bands}`)
+    // d. no overlaps (hairline rounding slivers allowed, see the header)
+    let total = 0, widest = 0, widestAt = ""
+    for (let i = 0; i < zones.length; i++) for (let j = i + 1; j < zones.length; j++) {
+      for (const piece of polygonClipping.intersection(mp(zones[i]), mp(zones[j]))) {
+        const a = multiArea([piece])
+        let per = 0
+        for (const r of piece) for (let k = 1; k < r.length; k++) per += Math.hypot(r[k][0] - r[k - 1][0], r[k][1] - r[k - 1][1])
+        const w = per ? (2 * a) / per : 0
+        total += a
+        if (w > widest) { widest = w; widestAt = `${zones[i].id} ∩ ${zones[j].id}, ${a.toFixed(1)} m²` }
+      }
+    }
+    if (widest > 0.05 || total > 25) fail(`zones overlap: ${total.toFixed(1)} m² in all, widest piece ${(widest * 100).toFixed(1)} cm (${widestAt})`)
+    else ok(`no zones overlap (only rounding hairlines: ${total.toFixed(1)} m² in all, widest ${(widest * 100).toFixed(1)} cm${widestAt ? `, ${widestAt}` : ""})`)
+    // e. Central Park in no zone
+    const parkText = await readFile(PARK_RAW, "utf8").catch(() => null)
+    if (parkText === null) fail(`${path.relative(ROOT, PARK_RAW)} missing: run node scripts/data/zones.mjs --fetch`)
+    else {
+      const g = JSON.parse(parkText).features[0].geometry
+      const parkMp = (g.type === "Polygon" ? [g.coordinates] : g.coordinates).map(poly => poly.map(r => r.map(([lon, lat]) => project(lon, lat))))
+      const parkArea = multiArea(parkMp)
+      const hits = zones.map(z => [z.id, multiArea(polygonClipping.intersection(mp(z), parkMp))]).filter(([, a]) => a > 1)
+      if (hits.length) fail(`Central Park is inside a zone: ${hits.map(([id, a]) => `${id} ${a.toFixed(0)} m²`).join(", ")}`)
+      else ok(`Central Park (enfh-gkve M010, ${(parkArea / 4046.86).toFixed(0)} acres) is in no zone`)
+    }
+    // f. anchors in their own zone
+    const anchorBad = present.filter(d => {
+      const [x, z] = project(d.anchorLatLon[1], d.anchorLatLon[0])
+      return !byId.get(d.id).rings.some(r => inRing(x, z, r))
+    }).map(d => `${d.id} (${d.anchorLatLon.join(", ")})`)
+    if (anchorBad.length) fail(`ZONES anchors outside their zone: ${anchorBad.join("; ")}`)
+    else ok(`every ZONES anchor sits inside its own zone`)
+  }
 }
 
 if (failures.length) {
