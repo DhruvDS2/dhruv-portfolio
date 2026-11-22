@@ -1,7 +1,7 @@
 "use client"
 import { Canvas, useFrame } from "@react-three/fiber"
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from "react"
-import type { CityProps, CityBounds, SectionDef } from "./types"
+import type { BoroughData, CityProps, CityBounds, SectionDef } from "./types"
 import type { CityData } from "./loaders"
 import { CameraRig } from "./scene/CameraRig"
 import { project } from "./projection"
@@ -30,12 +30,30 @@ const TunePanel = process.env.NODE_ENV !== "production" ? lazy(() => import("./c
 // Plane-edge alphas: COLORS.planeEdgeL1/L2 (preview.html; DESIGN.md --layer-line).
 const PLANE_EDGE_L1 = COLORS.planeEdgeL1
 const PLANE_EDGE_L2 = COLORS.planeEdgeL2
-const PLANE_PAD = 0.075   // each side → planes are the data bounds + 15% (CITY-BUILD A3)
+const PLANE_PAD = 0.075   // each side → planes are the land bounds + 15% (CITY-BUILD A3)
 const GRID_STEP = 250     // scene units (metres) between grid lines; ~25px at the desktop core fit
 
-// Axis-aligned bounds of the building data (heights × verticalScale × units/metre).
-// Drives the plane size and the whole-island zoom floor; nothing is hardcoded.
-function computeBounds(city: CityData | null, layerGap: number, vs: number): CityBounds | null {
+// Axis-aligned bounds of the LAND: every ring of every borough in boroughs.json, so all
+// five boroughs (Staten Island included, lane SI) sit on the planes and under their land
+// tint. Sizing from the land instead of the buildings (part 5) means sparse scenery
+// towers never move a plane edge: each edge is NYC's own land (2026-11-22 rings: W and S
+// Staten Island's Tottenville tip, E the Queens–Nassau line, N the Bronx–Westchester line),
+// never a building. null until boroughs.json loads (or if it fails).
+function landRect(boroughs: BoroughData | null): PlaneRect | null {
+  let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity
+  for (const b of boroughs?.boroughs ?? []) for (const ring of b.rings) for (const [x, z] of ring) {
+    if (x < minX) minX = x
+    if (x > maxX) maxX = x
+    if (z < minZ) minZ = z
+    if (z > maxZ) maxZ = z
+  }
+  return minX <= maxX && minZ <= maxZ ? { minX, maxX, minZ, maxZ } : null
+}
+
+// Bounds of the whole map for the zoom-out floor: the land's XZ rectangle when it's known
+// (else the buildings' footprint), and the tallest roof (× verticalScale × units/metre)
+// for the height. Nothing is hardcoded.
+function computeBounds(city: CityData | null, layerGap: number, vs: number, land: PlaneRect | null = null): CityBounds | null {
   if (!city) return null
   let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity, maxH = 0
   const { count, stride, data } = city
@@ -49,7 +67,8 @@ function computeBounds(city: CityData | null, layerGap: number, vs: number): Cit
     if (cz + halfD > maxZ) maxZ = cz + halfD
     if (h > maxH) maxH = h
   }
-  return { minX, maxX, minZ, maxZ, maxY: layerGap + maxH * vs * UNITS_PER_METRE }
+  const maxY = layerGap + maxH * vs * UNITS_PER_METRE
+  return land ? { ...land, maxY } : { minX, maxX, minZ, maxZ, maxY }
 }
 
 // The default "tight core" frame (CORE_BOUNDS_LATLON: 59th St → FiDi + Downtown Brooklyn),
@@ -61,9 +80,10 @@ function coreRect(): PlaneRect {
 }
 const CORE = coreRect()
 
-// Planes: the buildings' footprint plus every section anchor (so the Say hi slab at
-// Flushing sits on the plane), padded to +15%. Falls back to the core before data loads.
-function planeRect(bounds: CityBounds | null, sections: SectionDef[] | undefined): PlaneRect {
+// Planes: the land (landRect; the buildings' footprint only if boroughs.json is missing)
+// plus every section anchor (so the Say hi slab at Flushing sits on the plane), padded to
+// +15%. Falls back to the core before data loads.
+function planeRect(bounds: PlaneRect | null, sections: SectionDef[] | undefined): PlaneRect {
   let { minX, maxX, minZ, maxZ } = bounds ?? CORE
   for (const s of sections ?? []) {
     const [x, z] = project(s.lon, s.lat)
@@ -167,8 +187,9 @@ export function City({
     boroughLine: tune?.boroughLine ?? COLORS.boroughLine,
   }
 
-  const bounds = useMemo(() => computeBounds(cityData, gap, vs), [cityData, gap, vs])
-  const footprint = useMemo(() => computeBounds(cityData, 0, 0), [cityData])
+  const land = useMemo(() => landRect(boroughData), [boroughData])
+  const bounds = useMemo(() => computeBounds(cityData, gap, vs, land), [cityData, gap, vs, land])
+  const footprint = useMemo(() => land ?? computeBounds(cityData, 0, 0), [land, cityData])
   const plane = useMemo(() => planeRect(footprint, sections), [footprint, sections])
   const fitPoints = useMemo(() => corePoints(cityData, gap, vs), [cityData, gap, vs])
   const islandPoints = useMemo(() => (bounds ? boxPoints(bounds) : null), [bounds])
