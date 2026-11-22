@@ -1,0 +1,37 @@
+# Unattended queue, Nov 22, 2026 (Dhruv away ~45 min from ~16:55)
+
+Saved verbatim from Dhruv's message, so a crash can't lose it (the Nov 21 queue lived only in the session).
+
+> I'm away about 45 min. Keep going unattended under GO WIDE rules (gates never block, merges go to next, never master).
+>
+> QUEUE once the current lanes finish (max 4 at once; P1 always takes free slots first):
+> 1. P1 (starts as soon as it's unblocked): S1 dive camera + T4 ride wiring together after T2 merges; zones Lane E once part 6 confirms. Then wire them end to end: nav/zone click → ride → dive → fold → page → back.
+> 2. Part 6 perf follow-ups (the 5 priorities I sent). Re-run Lighthouse mobile and log the before/after.
+> 3. P2: finish every section page with real content from content/* ([PLACEHOLDER] where missing), plus the /projects/[slug] detail pages.
+> 4. P3: accessibility pass (keyboard path through map → ride → page → back, focus, reduced motion), then the Playwright test suite + `npm run verify`.
+> 5. P4: deploy prep only (vercel.json, caching headers). No deploy.
+>
+> RULES:
+> - Questions: pick the recommended/safe default, log it in docs/gates/decisions.md, and continue. Never wait on me.
+> - If a lane fails twice, park it, log why, and move to the next item.
+> - No new runs beyond this queue.
+>
+> WHEN I'M BACK, write docs/gates/SUMMARY.md, one screen:
+> - what merged into next
+> - what's running
+> - what's blocked
+> - decisions you made without me
+> - the Lighthouse score
+> - a screenshot grid of: map, a ride mid-way, a station dive, each page, the globe, and mobile
+> - the command to preview next locally
+
+## Orchestrator plan (Lane I)
+- Running at ~16:55: T2 ride camera, P6 part 6 perf (expanded by PERF-RUN.md), G34 globe camera + UI. One free slot → the P2 pages lane now (no P1 lane is unblocked yet).
+- When T2 merges: start S1 + T4 together. If no second slot is free, pause the lowest-priority lane (P2 pages: commit WIP, stop) and resume it later.
+- When P6's audit confirms window lights + iconic buildings: start zones Lane E (decision 30).
+- When S1 + T4 are merged: end-to-end wiring (nav/zone click → ride → dive → fold → page → back), by resuming T4 on the merged code.
+- Then P3 a11y → tests + `npm run verify`, then P4 deploy prep, as slots free.
+- Lane status lives in this file's log below and in docs/gates/decisions.md.
+
+## Log
+- 16:55 queue saved.
