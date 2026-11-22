@@ -56,6 +56,11 @@ test.describe("travelTo: one trip for every entry point", () => {
     const nav = await tripEnded(page, 1)
     await expect(page).toHaveURL(/\/experience$/)
     await expect.poll(() => page.evaluate(() => document.activeElement?.id)).toBe("station-h1")
+    // The page is really on screen: "/"'s fade is gone and the panel sits under the band.
+    expect(await page.evaluate(() => getComputedStyle(document.getElementById("content")!).opacity)).toBe("1")
+    const panelTop = await page.evaluate(() => document.querySelector('[data-shell="panel"]')!.getBoundingClientRect().top)
+    expect(panelTop).toBeGreaterThan(0)
+    expect(panelTop).toBeLessThan(900 * 0.5)
 
     // 2. The keyboard zone layer (ZoneKeys): focus the key, Enter.
     await openMap(page)

@@ -204,8 +204,11 @@ function clearPhaseAttr() {
   document.documentElement.removeAttribute(PHASE_ATTR)
 }
 
-/** "/"'s own content (hero copy, index) fades out while the camera goes underground. */
+/** "/"'s own content (hero copy, index) fades out while the camera goes underground. #content holds
+ *  every route, so the fade applies only while "/" is the rendered route (a re-render of an earlier
+ *  frame after the new page has rendered must not hide the page). 1 always restores. */
 function setHomeFade(v: number) {
+  if (v < 1 && committed !== "/") return
   homeFade = v
   const el = document.getElementById("content")
   if (el) el.style.opacity = v >= 1 ? "" : String(Math.max(0, v))

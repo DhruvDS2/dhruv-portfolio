@@ -70,7 +70,7 @@ async function captureTrip(page, vp, trip) {
   for (const [k, f] of plan(rec).entries()) {
     await page.evaluate((t) => window.__travel.seek(t), f.t)
     const fold = rec.segments.find((s) => s.name === "fold")
-    if (fold && f.t >= fold.start) {
+    if (fold && f.t > fold.start + 0.005) { // (segment times are rounded to ms: "dive end" is not past FOLD start)
       // The URL moment has passed: wait for the page to render, then re-seek so FOLD places it.
       await page.waitForFunction((u) => location.pathname === u && !!document.querySelector('[data-shell="panel"]'), trip.to, { timeout: 60000 })
       await page.evaluate((t) => window.__travel.seek(t), f.t)
