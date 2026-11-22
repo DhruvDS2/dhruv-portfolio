@@ -47,3 +47,80 @@ A signage band in miniature: black strip, 1.5px white rule near the top (DESIGN.
 - **Accessibility (RULES 17):** one visually hidden `role="status"` / `aria-live="polite"` region announces each new stop once; the visual strip is `aria-hidden`. Ink on `#050607`: `#EDEDED` 17.4:1, `#7C828C` 5.3:1.
 - **No copy invented:** station names come from GTFS `stop_name` via `TravelLeg.stationNames`; interface labels ("Next stop", "Transfer") are props with defaults from the RIDE-RUN spec.
 - **No new dependency, no network at build.**
+
+## 2. API (`packages/ui/src/travel/*`)
+
+Import from `@dhruv/ui/travel` once the integrator adds the subpath (handoff t3-to-i #1).
+
+### Pure state (`state.ts`, no React, safe per frame)
+| Function | What it returns |
+|---|---|
+| `hudStateAt(path, ride)` | `HudState \| null`: `leg`, `legIndex`, `stopIndex`, `nextStop` (GTFS stop_name), `transfer`, `toLeg`, `arrived`, `stopNumber`/`stopCount`, and `key`, which changes exactly when what the HUD shows changes. null for a path without legs. |
+| `locateRide(path, ride)` | `{ legIndex, m, s, totalM }`: which leg and how many metres along it. **T2 should use this too**, so the camera and the HUD agree. |
+| `legRanges(path)` | per leg `{ start, end, ride0, ride1 }`. T4 holds `ride` at `ride1` for `RIDE.transferPause`. |
+| `tripLengthM`, `tripStops`, `routeSign`, `stopCounter` | trip length; every stop once with its ride fraction; bullet letter/colour/ink for a leg; "03/07". |
+
+Rules (all in `state.ts`):
+- `ride` is 0..1 along the legs laid end to end by `lengthM` (not `path.lengthM`, which T1 may define differently). NaN and out-of-range values clamp.
+- A leg owns (start, end], leg 0 also owns 0, and a boundary within 1 cm counts as the arriving leg. So during the transfer pause the train is at the transfer station on the leg that brought it, and float noise in `ride × total` can't flicker between legs.
+- **Next stop** = the first stop at or ahead of the train on the current leg (never the boarding stop). At a station, the sign still reads that station until the train leaves it.
+- **Transfer under way** = the next stop is the last stop of a leg that isn't the last leg: from leaving the stop before the transfer station until leaving the transfer station on the next leg. Both bullets show (`leg` → `toLeg`). On a two-stop leg such as the 42 St shuttle, the whole leg is a transfer.
+- **Arrived** = `ride ≥ 1`: the label reads "This stop".
+
+### `<RideHud>` (`RideHud.tsx`, client component)
+```tsx
+<RideHud ref={hudRef} path={path} variant="auto" />       // per frame: hudRef.current.setRidePose(pose)
+<RideHud path={path} ride={0.4} />                        // declarative (slider, static frame)
+```
+| Prop | |
+|---|---|
+| `path: TravelPath \| null` | null → empty; the live region stays mounted |
+| `ride?: number` | declarative progress (low frequency only) |
+| `reveal?: number` | declarative 0..1 (default shown) |
+| `variant?: "auto" \| "desktop" \| "phone"` | auto switches with CSS at 768px (Tailwind `md` = `TRANSITION.phoneBreakpointPx`) |
+| `reducedMotion?: boolean` | default: `prefers-reduced-motion` |
+| `labels?: Partial<RideHudLabels>` | "Next stop", "This stop", "Transfer", "Transfer to the" |
+| `className?` | positioning is the parent's (fixed, absolute or in flow) |
+
+Handle (`RideHudHandle`): `setRidePose({ descend, ride })` (the same pose T4 passes to `CityApi.setRidePose`: reveal follows `descend`, progress follows `ride`), `setRide(ride)`, `setReveal(0..1)`.
+
+**Hot path:** per frame the HUD computes `hudStateAt` (a few dozen comparisons) and writes two custom properties on its root, `--ride` and `--reveal`; the strip-map veil, the position mark and the phone hairline read them in CSS (`scaleX`, `translateX`). React state changes only when `HudState.key` changes, so the parent never re-renders per frame and nothing runs on a timer.
+
+### Look
+| Part | Desktop | Phone (< 768px) |
+|---|---|---|
+| Frame | black band, 1.5px white rule 10px below the top (`SignageBand` language), 16px side padding; width set by the parent (440px in the demo) | one 44px line (S5's `NEXT_STOP_PX`), 1px `--sg-chip-line` top border |
+| Bullet | `RouteBullet` 34px; transfer: bullet → bullet | 22px |
+| Label | JetBrains Mono 11px, uppercase, +0.08em, `--sg-ink-2`; "· Transfer" in `--sg-ink` | same |
+| Name | 22px / 700 / −0.01em, `--sg-ink`, ellipsis | 15px / 700 |
+| Counter | mono 11px, tabular, "03/07" | same |
+| Progress | strip map: legs 3px in route colour, white 8px station dots (11px at transfers) ringed in `--bg`, passed part veiled `rgba(5,6,7,0.62)`, 2×17px white mark | 2px hairline in the route colour along the top |
+
+### Motion (measured references in §1)
+| What | Spec |
+|---|---|
+| Name swap | old name `0 → −105%`, new name `105% → 0` inside a clipping line (Monolith ContentMask). **300 ms**, `TRANSITION.easeOut` `cubic-bezier(.22,1,.36,1)`. If stops come faster, a swap takes 0.8 × the time since the last one, never under **90 ms**, and a new stop cancels the running swap. Web Animations, triggered only by a stop change. |
+| Reveal | the strip rises out of its own baseline, `translateY((1 − reveal) × 100%)` inside an `overflow:hidden` root (Ford's bottom bar). No duration of its own: `reveal` comes from the timeline (`descend` with `setRidePose`). |
+| Reduced motion | instant name swap; reveal by opacity only. (T4 skips the ride entirely under reduced motion and crossfades.) |
+
+### Accessibility
+One visually hidden `<p role="status" aria-live="polite" aria-atomic="true">` per HUD, outside the hidden/revealed strip so it never leaves the accessibility tree. It is filled after mount (so the first stop is announced too) and rewritten only when the announced text changes: `Next stop: Times Sq-42 St. Transfer to the S`. Arrival does not re-announce the same stop. The visual strip is `aria-hidden`.
+
+## 3. Integration
+
+- **T4 (master timeline):** mount `<RideHud ref={hudRef} path={path} />` where the ride plays (desktop: bottom-left at the 80px inset, as in the demo; phone: S5's slot, below). Every frame call `hudRef.current?.setRidePose(pose)` right after `city.setRidePose(path, pose)`. Hold `ride` at `legRanges(path)[i].ride1` for `RIDE.transferPause` at each transfer. When the DIVE starts, `setReveal(1 − dive)` or unmount. Under reduced motion there is no ride: don't mount the HUD.
+- **T2 (camera):** use `locateRide(path, ride)` (or `legRanges`) to place the camera, so the train the camera follows and the stop on the sign are the same.
+- **S5 (phone):** the HUD's phone variant is the "Next stop" strip; see the swap proposal in docs/handoffs/t3-to-i.md.
+
+## 4. Known gaps
+- Express routes (6X, 7X, FX) print the base letter in a circle; MTA uses a diamond. `RouteBullet` has no diamond shape.
+- `bulletInk()` in `signage.tsx` only knows `#FCCC0A`; the map's GTFS yellow is `#F6BC26`, so the HUD forces black ink on N Q R W with a class (handoff #4).
+- Colours: `TravelLeg.color` is the GTFS `route_color` the map draws (`#D82233` for the 1/2/3), not DESIGN.md's `#EE352E` table. The HUD follows the leg so the bullet matches the line on the map.
+
+## 5. The proof route: `/dev/travel` (404 in production)
+- Fixtures: `apps/web/src/app/dev/travel/fixtures.ts`, generated by `node apps/web/src/app/dev/travel/build-fixtures.mjs` from `data-raw/gtfs` (the method is in the script header: most common Weekday stop pattern and shape per leg, stops snapped forward onto the shape, haversine metres, shared projection, 3 m simplification; transfers asserted against transfers.txt). Hand-picked trips, same `TravelPath` shape as T1's travel.json:
+  - About → Experience: 2 train, Times Sq-42 St → Wall St, 7 stops, 6.1 km.
+  - Interests → Life: 1 train 79 St → Times Sq-42 St, S shuttle → Grand Central-42 St, 6 train → 77 St; two transfers (127→902, 901→631), 6.9 km.
+  - Interests → Say hi: 1 train 79 St → South Ferry, 19 stops, 9.8 km (the fastest ticker).
+- Controls: trip buttons, Play/Stop (a stand-in master timeline: DESCEND 0.5 s, ride 1.2–2.4 s by length × 0.7 on phones, one `TRANSITION.easeInOut` move per leg, 150 ms hold per transfer, 0.6 s arrival hold), a ride slider, variant, reduced motion, ¼ speed.
+- Query parameters: `trip=<id>&ride=0..1`, `play=1`, `speed=0.25`, `rm=1`, `variant=desktop|phone`, `specimen=1` (every state at once).
