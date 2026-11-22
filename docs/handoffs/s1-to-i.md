@@ -96,8 +96,29 @@ When the zone label slabs replace `SectionSlabs`, update `LABEL_SLAB` / `labelSl
 - **The band shows the station underground** (on L1, L2 at 25%), continuing the ride; UNDIVE restores L2. The other option, rising to street level, would be the "ascend" that TRANSITIONS-RUN replaced.
 - **Yaw is kept**, so a band looks along the arrival direction. Deep links use the map's yaw.
 
-## Numbers
-(see `docs/screens/s1/dive-perf.json`)
+## Numbers (perf note)
+Measured on chromium new-headless with the M2 GPU (ANGLE/Metal). Source: `docs/screens/s1/dive-perf.json`. Draw calls are counted on DOM canvases only. GPU time comes from `EXT_disjoint_timer_query_webgl2` (available here), one query per rendered frame.
+
+| state | 1440×900 | 390×844 (DPR 2) |
+|---|---|---|
+| map view (pose 0/0) | **26 calls**, 60 fps, GPU 5.8 ms/frame = 339 ms/s | 26 calls, 60 fps, 7.4 ms/frame = 444 ms/s |
+| ride → dive → fold playback | 56–60 fps, 22–27 calls (dive + fold ≤ 25) | 60 fps, 22–27 calls |
+| folded, **band region** (scissor + 30 fps) | 30 fps rendered, 22 calls/frame (660/s), GPU 3.5 ms/frame = **98 ms/s** | 30 fps, 22 calls, 3.0 ms/frame = **89 ms/s** |
+| folded, full canvas (same pose, region off) | 60 fps, 22 calls (1320/s), 4.4 ms/frame = 267 ms/s | 60 fps, 22 calls, 4.3 ms/frame = 261 ms/s |
+| folded, band scrolled off-screen | **0 frames** (loop paused) | 0 frames |
+| back at the map (after BACK) | 26 calls, 60 fps | 26 calls, 60 fps |
+
+- **The map view is unchanged at 26 calls.** At rest there is no extra pass and no extra draw.
+- **While a page is open, the band region uses about 63–66% less GPU time per second than the full canvas at the same pose,** and about 71–80% less than the map view.
+  - Per frame, the scissor (plus the band-only L1 copy) cuts GPU time by about 22–29%. The vertex work and the per-pass fixed costs remain.
+  - The 30 fps cap halves the frame count.
+- Draw calls per second fall from 1320 to 660.
+- **Draw calls per frame while dived** are below the map view's 26:
+  - L2 at 25% runs T2's 2-pass crossfade: the L1 pass + the L2 pass + 1 quad, 22–25 in total.
+  - The tighter view culls more.
+
+## FYI: the nav over the band (S3 / F)
+The site nav (68 px) covers the top of the 38vh band. The station sits at the band's centre (171 px on 900), which is still inside the visible 68–342 px. If the nav should count, pass `frameBand` the band minus the nav (`y: 68, height: band − 68`). The camera centres on whatever rect it gets.
 
 ## PROGRESS.md line
 ```
@@ -106,5 +127,20 @@ When the zone label slabs replace `SectionSlabs`, update `LABEL_SLAB` / `labelSl
 
 ## Verification
 - `npm run check`: pass.
-- `node docs/screens/s1/dive-check.mjs`: 494 checks.
+- `node docs/screens/s1/dive-check.mjs`: 494 checks pass. They cover:
+  - projection vs three's `Vector3.project`;
+  - pose 0/0 is bit-exact;
+  - dive 1 is independent of the base;
+  - the station lands at the viewport centre (band 0) and at the band centre (band 1);
+  - continuity and an exact undive;
+  - a ride reset while dived;
+  - page → page parking;
+  - `getLabelRect` while dived = the map pose;
+  - region box, scroll and pause;
+  - stations (including `project:<slug>`);
+  - `deepLinkDive`.
 - `node packages/city/src/travel/selfcheck.mjs`: T2's 843 checks still pass.
+- Lock-held capture (port 3141, about 5 min): `node docs/screens/s1/strips.mjs --url http://localhost:3141`. Output:
+  - `docs/screens/s1/strip-about-experience-{desktop,phone}.png`, each with 11 frames: map, arrival, dive ¼ ½ ¾, dived, fold ½, folded, undive ½, back at the map, deep link;
+  - `dive-perf.json`.
+  - The raw frames go to `docs/screens/s1/frames/` (git-ignored).

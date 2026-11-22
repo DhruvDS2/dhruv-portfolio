@@ -80,9 +80,7 @@ const PERF_INIT = () => {
   }
   const loop = (now) => {
     poll()
-    st.frames.push(st.calls); st.t.push(now)
-    if (st.frames.length > 900) { st.frames.shift(); st.t.shift() }
-    if (st.gpu.length > 900) st.gpu.shift()
+    st.frames.push(st.calls); st.t.push(now) // unbounded: callers slice from an index (a few k numbers per run)
     st.calls = 0
     requestAnimationFrame(loop)
   }
@@ -172,7 +170,11 @@ async function captureViewport(browser, vp) {
   out.frames.push(await shot(page, vp, "0-map", "map (pose 0/0)"))
   out.mapPerf = await measure(page, 1500)
   // Through the ride to the arrival (sequential seeks: the dive measures its origin after the ride).
-  for (const f of [0.35, 0.7, 1]) { await seek(L.ride + f * (L["ride:end"] - L.ride)); await settle(page, 4) }
+  // The last rendered frame before the dive must be the arrival: the DIVE clip grows from
+  // getStationRect, which projects with the camera of the last rendered frame (≤ 1 frame old in play).
+  for (const f of [0.35, 0.7]) { await seek(L.ride + f * (L["ride:end"] - L.ride)); await settle(page, 4) }
+  await seek(L["ride:end"] - 0.0005); await settle(page, 4)
+  await seek(L["ride:end"])
   out.frames.push(await shot(page, vp, "1-arrive", "arrival (ride 1, dive 0)"))
   const dive = (f) => L.dive + f * (L["dive:end"] - L.dive)
   for (const [k, f] of [["2-dive25", 0.25], ["3-dive50", 0.5], ["4-dive75", 0.75]]) { await seek(dive(f)); out.frames.push(await shot(page, vp, k, `dive ${f * 100}%`)) }
@@ -205,6 +207,7 @@ async function captureViewport(browser, vp) {
   out.frames.push(await shot(page, vp, "8-undive50", "back: undive ½"))
   await seekBack(back.duration)
   out.frames.push(await shot(page, vp, "9-map", "back at the map"))
+  await page.evaluate(() => { const s = window.__s1Perf; s.frames.length = 0; s.t.length = 0; s.gpu.length = 0 })
   out.backPerf = await measure(page, 1500)
 
   // Deep link: the end state, no animation.

@@ -1,0 +1,461 @@
+{
+  "when": "2026-11-22T23:23:49.117Z",
+  "base": "http://localhost:3141",
+  "mode": "chromium new-headless (ANGLE/Metal GPU)",
+  "viewports": [
+    {
+      "viewport": "desktop",
+      "trip": "about>experience",
+      "timeline": {
+        "duration": 4.4922431,
+        "labels": {
+          "ride": 0,
+          "ride:end": 2.2522431,
+          "dive": 2.2522431,
+          "dive:end": 3.2022430999999996,
+          "fold": 3.2022430999999996,
+          "fold:end": 4.002243099999999
+        },
+        "ride": {
+          "descend": 0.5,
+          "ride": 1.7522431259044864,
+          "total": 2.2522431259044864
+        }
+      },
+      "frames": [
+        {
+          "key": "0-map",
+          "label": "map (pose 0/0)",
+          "calls": 26,
+          "file": "frames/about-experience-desktop-0-map.jpg",
+          "readout": "t 0.00 / 4.49 s   map   dive 0.000  band 0.000   region full canvas",
+          "pose": {
+            "dive": 0,
+            "band": 0,
+            "region": null
+          }
+        },
+        {
+          "key": "1-arrive",
+          "label": "arrival (ride 1, dive 0)",
+          "calls": 25,
+          "file": "frames/about-experience-desktop-1-arrive.jpg",
+          "readout": "t 2.25 / 4.49 s   dive start   dive 0.000  band 0.000   region full canvas",
+          "pose": {
+            "dive": 0,
+            "band": 0,
+            "region": null
+          }
+        },
+        {
+          "key": "2-dive25",
+          "label": "dive 25%",
+          "calls": 25,
+          "file": "frames/about-experience-desktop-2-dive25.jpg",
+          "readout": "t 2.49 / 4.49 s   dive start   dive 0.053  band 0.000   region full canvas",
+          "pose": {
+            "dive": 0.052802,
+            "band": 0,
+            "region": null
+          }
+        },
+        {
+          "key": "3-dive50",
+          "label": "dive 50%",
+          "calls": 24,
+          "file": "frames/about-experience-desktop-3-dive50.jpg",
+          "readout": "t 2.73 / 4.49 s   dive start   dive 0.500  band 0.000   region full canvas",
+          "pose": {
+            "dive": 0.5,
+            "band": 0,
+            "region": null
+          }
+        },
+        {
+          "key": "4-dive75",
+          "label": "dive 75%",
+          "calls": 23,
+          "file": "frames/about-experience-desktop-4-dive75.jpg",
+          "readout": "t 2.96 / 4.49 s   dive start   dive 0.947  band 0.000   region full canvas",
+          "pose": {
+            "dive": 0.947198,
+            "band": 0,
+            "region": null
+          }
+        },
+        {
+          "key": "5-dived",
+          "label": "dived (dive 1, band 0)",
+          "calls": 23,
+          "file": "frames/about-experience-desktop-5-dived.jpg",
+          "readout": "t 3.20 / 4.49 s   fold start   dive 1.000  band 0.000   region full canvas",
+          "pose": {
+            "dive": 1,
+            "band": 0,
+            "region": null
+          }
+        },
+        {
+          "key": "6-fold50",
+          "label": "fold ½",
+          "calls": 23,
+          "file": "frames/about-experience-desktop-6-fold50.jpg",
+          "readout": "t 3.60 / 4.49 s   fold start   dive 1.000  band 0.500   region full canvas",
+          "pose": {
+            "dive": 1,
+            "band": 0.5,
+            "region": null
+          }
+        },
+        {
+          "key": "7-folded",
+          "label": "folded (band 1, region on)",
+          "calls": 22,
+          "file": "frames/about-experience-desktop-7-folded.jpg",
+          "readout": "t 4.49 / 4.49 s   fold end   dive 1.000  band 1.000   region 1440×342 @30fps",
+          "pose": {
+            "dive": 1,
+            "band": 1,
+            "region": {
+              "x": 0,
+              "y": 0,
+              "width": 1440,
+              "height": 342
+            }
+          }
+        },
+        {
+          "key": "8-undive50",
+          "label": "back: undive ½",
+          "calls": 23,
+          "file": "frames/about-experience-desktop-8-undive50.jpg",
+          "readout": "t 1.07 / 1.50 s   undive start   dive 0.500  band 0.000   region full canvas",
+          "pose": {
+            "dive": 0.5,
+            "band": 0,
+            "region": null
+          }
+        },
+        {
+          "key": "9-map",
+          "label": "back at the map",
+          "calls": 26,
+          "file": "frames/about-experience-desktop-9-map.jpg",
+          "readout": "t 1.50 / 1.50 s   undive end   dive 0.000  band 0.000   region full canvas",
+          "pose": {
+            "dive": 0,
+            "band": 0,
+            "region": null
+          }
+        },
+        {
+          "key": "10-deeplink",
+          "label": "deep link (no animation)",
+          "calls": 23,
+          "file": "frames/about-experience-desktop-10-deeplink.jpg",
+          "readout": "deep link   deep link (folded)   dive 1.000  band 1.000   region 1440×342 @30fps",
+          "pose": {
+            "dive": 1,
+            "band": 1,
+            "region": {
+              "x": 0,
+              "y": 0,
+              "width": 1440,
+              "height": 342
+            }
+          }
+        }
+      ],
+      "errors": [],
+      "mapPerf": {
+        "rafFps": 60,
+        "renderedFps": 60,
+        "callsPerFrame": 26,
+        "callsPerSecond": 1560,
+        "gpuMsPerFrame": 5.768,
+        "gpuMsPerSecond": 339.37,
+        "gpuAvailable": true
+      },
+      "foldedPerf": {
+        "region": {
+          "rafFps": 60,
+          "renderedFps": 30,
+          "callsPerFrame": 22,
+          "callsPerSecond": 660,
+          "gpuMsPerFrame": 3.484,
+          "gpuMsPerSecond": 98.04,
+          "gpuAvailable": true
+        },
+        "fullCanvas": {
+          "rafFps": 60,
+          "renderedFps": 60,
+          "callsPerFrame": 22,
+          "callsPerSecond": 1320,
+          "gpuMsPerFrame": 4.44,
+          "gpuMsPerSecond": 266.71,
+          "gpuAvailable": true
+        },
+        "bandOffScreen": {
+          "rafFps": 60,
+          "renderedFps": 0,
+          "callsPerFrame": null,
+          "callsPerSecond": 0,
+          "gpuMsPerFrame": null,
+          "gpuMsPerSecond": null,
+          "gpuAvailable": true
+        },
+        "bandHalfScrolled": {
+          "rafFps": 60,
+          "renderedFps": 30.7,
+          "callsPerFrame": 22,
+          "callsPerSecond": 675,
+          "gpuMsPerFrame": 3.395,
+          "gpuMsPerSecond": 104.35,
+          "gpuAvailable": true
+        }
+      },
+      "backPerf": {
+        "rafFps": 60,
+        "renderedFps": 60,
+        "callsPerFrame": 26,
+        "callsPerSecond": 1561,
+        "gpuMsPerFrame": 5.832,
+        "gpuMsPerSecond": 349.84,
+        "gpuAvailable": true
+      },
+      "play": {
+        "fps": 56,
+        "callsMax": 27,
+        "callsMin": 22,
+        "diveFoldCallsMax": 25
+      }
+    },
+    {
+      "viewport": "phone",
+      "trip": "about>experience",
+      "timeline": {
+        "duration": 3.9665702,
+        "labels": {
+          "ride": 0,
+          "ride:end": 1.7265702,
+          "dive": 1.7265702,
+          "dive:end": 2.6765702,
+          "fold": 2.6765702,
+          "fold:end": 3.4765702000000003
+        },
+        "ride": {
+          "descend": 0.5,
+          "ride": 1.2265701881331403,
+          "total": 1.7265701881331403
+        }
+      },
+      "frames": [
+        {
+          "key": "0-map",
+          "label": "map (pose 0/0)",
+          "calls": 26,
+          "file": "frames/about-experience-phone-0-map.jpg",
+          "readout": "t 0.00 / 3.97 s   map   dive 0.000  band 0.000   region full canvas",
+          "pose": {
+            "dive": 0,
+            "band": 0,
+            "region": null
+          }
+        },
+        {
+          "key": "1-arrive",
+          "label": "arrival (ride 1, dive 0)",
+          "calls": 25,
+          "file": "frames/about-experience-phone-1-arrive.jpg",
+          "readout": "t 1.73 / 3.97 s   dive start   dive 0.000  band 0.000   region full canvas",
+          "pose": {
+            "dive": 0,
+            "band": 0,
+            "region": null
+          }
+        },
+        {
+          "key": "2-dive25",
+          "label": "dive 25%",
+          "calls": 25,
+          "file": "frames/about-experience-phone-2-dive25.jpg",
+          "readout": "t 1.96 / 3.97 s   dive start   dive 0.053  band 0.000   region full canvas",
+          "pose": {
+            "dive": 0.052802,
+            "band": 0,
+            "region": null
+          }
+        },
+        {
+          "key": "3-dive50",
+          "label": "dive 50%",
+          "calls": 24,
+          "file": "frames/about-experience-phone-3-dive50.jpg",
+          "readout": "t 2.20 / 3.97 s   dive start   dive 0.500  band 0.000   region full canvas",
+          "pose": {
+            "dive": 0.5,
+            "band": 0,
+            "region": null
+          }
+        },
+        {
+          "key": "4-dive75",
+          "label": "dive 75%",
+          "calls": 23,
+          "file": "frames/about-experience-phone-4-dive75.jpg",
+          "readout": "t 2.44 / 3.97 s   dive start   dive 0.947  band 0.000   region full canvas",
+          "pose": {
+            "dive": 0.947198,
+            "band": 0,
+            "region": null
+          }
+        },
+        {
+          "key": "5-dived",
+          "label": "dived (dive 1, band 0)",
+          "calls": 23,
+          "file": "frames/about-experience-phone-5-dived.jpg",
+          "readout": "t 2.68 / 3.97 s   fold start   dive 1.000  band 0.000   region full canvas",
+          "pose": {
+            "dive": 1,
+            "band": 0,
+            "region": null
+          }
+        },
+        {
+          "key": "6-fold50",
+          "label": "fold ½",
+          "calls": 23,
+          "file": "frames/about-experience-phone-6-fold50.jpg",
+          "readout": "t 3.08 / 3.97 s   fold start   dive 1.000  band 0.500   region full canvas",
+          "pose": {
+            "dive": 1,
+            "band": 0.5,
+            "region": null
+          }
+        },
+        {
+          "key": "7-folded",
+          "label": "folded (band 1, region on)",
+          "calls": 22,
+          "file": "frames/about-experience-phone-7-folded.jpg",
+          "readout": "t 3.97 / 3.97 s   fold end   dive 1.000  band 1.000   region 390×253 @30fps",
+          "pose": {
+            "dive": 1,
+            "band": 1,
+            "region": {
+              "x": 0,
+              "y": 0,
+              "width": 390,
+              "height": 253
+            }
+          }
+        },
+        {
+          "key": "8-undive50",
+          "label": "back: undive ½",
+          "calls": 22,
+          "file": "frames/about-experience-phone-8-undive50.jpg",
+          "readout": "t 1.07 / 1.50 s   undive start   dive 0.500  band 0.000   region full canvas",
+          "pose": {
+            "dive": 0.5,
+            "band": 0,
+            "region": null
+          }
+        },
+        {
+          "key": "9-map",
+          "label": "back at the map",
+          "calls": 26,
+          "file": "frames/about-experience-phone-9-map.jpg",
+          "readout": "t 1.50 / 1.50 s   undive end   dive 0.000  band 0.000   region full canvas",
+          "pose": {
+            "dive": 0,
+            "band": 0,
+            "region": null
+          }
+        },
+        {
+          "key": "10-deeplink",
+          "label": "deep link (no animation)",
+          "calls": 23,
+          "file": "frames/about-experience-phone-10-deeplink.jpg",
+          "readout": "deep link   deep link (folded)   dive 1.000  band 1.000   region 390×253 @30fps",
+          "pose": {
+            "dive": 1,
+            "band": 1,
+            "region": {
+              "x": 0,
+              "y": 0,
+              "width": 390,
+              "height": 253
+            }
+          }
+        }
+      ],
+      "errors": [],
+      "mapPerf": {
+        "rafFps": 60,
+        "renderedFps": 60,
+        "callsPerFrame": 26,
+        "callsPerSecond": 1560,
+        "gpuMsPerFrame": 7.408,
+        "gpuMsPerSecond": 443.59,
+        "gpuAvailable": true
+      },
+      "foldedPerf": {
+        "region": {
+          "rafFps": 60,
+          "renderedFps": 30,
+          "callsPerFrame": 22,
+          "callsPerSecond": 660,
+          "gpuMsPerFrame": 3.049,
+          "gpuMsPerSecond": 88.64,
+          "gpuAvailable": true
+        },
+        "fullCanvas": {
+          "rafFps": 60,
+          "renderedFps": 60,
+          "callsPerFrame": 22,
+          "callsPerSecond": 1320,
+          "gpuMsPerFrame": 4.266,
+          "gpuMsPerSecond": 260.69,
+          "gpuAvailable": true
+        },
+        "bandOffScreen": {
+          "rafFps": 60,
+          "renderedFps": 0,
+          "callsPerFrame": null,
+          "callsPerSecond": 0,
+          "gpuMsPerFrame": null,
+          "gpuMsPerSecond": null,
+          "gpuAvailable": true
+        },
+        "bandHalfScrolled": {
+          "rafFps": 60,
+          "renderedFps": 30.6,
+          "callsPerFrame": 22,
+          "callsPerSecond": 674,
+          "gpuMsPerFrame": 2.881,
+          "gpuMsPerSecond": 94.64,
+          "gpuAvailable": true
+        }
+      },
+      "backPerf": {
+        "rafFps": 60,
+        "renderedFps": 60,
+        "callsPerFrame": 26,
+        "callsPerSecond": 1561,
+        "gpuMsPerFrame": 7.476,
+        "gpuMsPerSecond": 448.31,
+        "gpuAvailable": true
+      },
+      "play": {
+        "fps": 60,
+        "callsMax": 27,
+        "callsMin": 22,
+        "diveFoldCallsMax": 25
+      }
+    }
+  ]
+}
