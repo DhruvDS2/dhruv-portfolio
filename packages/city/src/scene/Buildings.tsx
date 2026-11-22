@@ -179,6 +179,7 @@ export function CityBuildings({
   // first frame waited on the link synchronously (three's checkShaderErrors → getProgramInfoLog).
   const { gl, camera, scene } = useThree()
   const ready = useRef(false)
+  const drawnFlag = useRef(false)
   useLayoutEffect(() => {
     const mesh = meshRef.current
     if (!mesh) return
@@ -207,6 +208,12 @@ export function CityBuildings({
     time.current = reducedMotion ? 0 : clock.elapsedTime // static lights under reduced motion
     const shared = sceneState(city)
     material.uniforms.uHideReplaced.value = shared.modelsShown ? 1 : 0
+    // First frame with the buildings on screen: the page's loading poster can go (apps/web
+    // components/fallback, PERF-RUN item 3).
+    if (ready.current && !drawnFlag.current) {
+      drawnFlag.current = true
+      document.documentElement.setAttribute("data-city", "drawn")
+    }
     const u = material.uniforms.uRise
     if (reducedMotion || u.value >= 1 || !ready.current) return
     if (riseStart.current === null) riseStart.current = shared.riseStart = clock.elapsedTime
