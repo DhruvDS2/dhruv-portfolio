@@ -18,9 +18,17 @@ const scope = self as unknown as { postMessage(message: CityWorkerMessage, trans
 const post = (msg: CityWorkerMessage, transfer: Transferable[] = []) => scope.postMessage(msg, transfer)
 
 self.onmessage = async (e: MessageEvent<CityWorkerRequest>) => {
+  try {
+    await load(e.data.url)
+  } catch {
+    post({ type: "failed" })
+  }
+}
+
+async function load(url: string) {
   let city: CityData | null = null
   try {
-    const res = await fetch(e.data.url)
+    const res = await fetch(url)
     if (res.ok) {
       const buf = await readWithProgress(res, fraction => post({ type: "progress", fraction }))
       city = parseCity(buf)
@@ -37,8 +45,13 @@ self.onmessage = async (e: MessageEvent<CityWorkerRequest>) => {
     roofs[lm.id] = { lat: lm.lat, lon: lm.lon, roofM: roofAt(city, x, z) }
   }
   city.derived = { landmarks, roofs }
-  const transfer: Transferable[] = [city.data.buffer, landmarks.hidden.buffer, landmarks.position.buffer,
-    landmarks.normal.buffer, landmarks.face.buffer, landmarks.site.buffer, landmarks.style.buffer]
-  if (city.borough) transfer.push(city.borough.buffer)
-  post({ type: "done", city }, transfer)
+  // A Set: postMessage rejects a transfer list that names a buffer twice.
+  const transfer = new Set<ArrayBufferLike>([city.data.buffer, landmarks.hidden.buffer, landmarks.position.buffer,
+    landmarks.normal.buffer, landmarks.face.buffer, landmarks.site.buffer, landmarks.style.buffer])
+  if (city.borough) transfer.add(city.borough.buffer)
+  try {
+    post({ type: "done", city }, [...transfer] as Transferable[])
+  } catch {
+    post({ type: "failed" }) // the main thread then loads it itself
+  }
 }

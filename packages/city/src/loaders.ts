@@ -2,6 +2,9 @@ import type { BuildingRecord, SubwayData, BoroughData } from "./types"
 // Pure parsing lives in workers/parse.ts so the loader worker can import it without this file
 // (which spawns that worker). Re-exported here for the existing readers.
 import { BOROUGH_CODE, CTY2_FIELD, parseCity, readWithProgress, type FetchProgress } from "./workers/parse"
+import { primeSubwayCaches, type RibbonBuffers, type RoutePaths } from "./scene/subwayBundle"
+import { primeTrainLines, type Line } from "./scene/trainLines"
+import { entranceStations } from "./scene/Entrances"
 export { BOROUGH_CODE, CTY2_FIELD, parseCity, readWithProgress, type FetchProgress }
 
 
@@ -72,6 +75,7 @@ export type CityWorkerRequest = { url: string }
 export type CityWorkerMessage =
   | { type: "progress"; fraction: number | null }
   | { type: "done"; city: CityData | null }
+  | { type: "failed" }
 
 /**
  * Loads city.bin. PERF-RUN item 2 (part 6): the fetch, the parse and every per-building
@@ -92,7 +96,7 @@ export async function loadCity2(url: string, onProgress?: FetchProgress): Promis
   const viaWorker = await new Promise<CityData | null | undefined>(resolve => {
     worker.onmessage = (e: MessageEvent<CityWorkerMessage>) => {
       if (e.data.type === "progress") onProgress?.(e.data.fraction)
-      else resolve(e.data.city)
+      else resolve(e.data.type === "done" ? e.data.city : undefined)
     }
     worker.onerror = () => resolve(undefined)
     worker.postMessage({ url: absolute } satisfies CityWorkerRequest)
@@ -116,7 +120,43 @@ export function toBuildingRecords(city: CityData): BuildingRecord[] {
   return out
 }
 
+// Subway worker protocol (workers/subway.worker.ts).
+export type SubwayWorkerRequest = { url: string }
+export type SubwayWorkerMessage =
+  | { type: "failed" }
+  | { type: "done"; subway: null }
+  | { type: "done"; subway: SubwayData; ribbons: RibbonBuffers; paths: RoutePaths; lines: Line[]; entranceCount: number }
+
+/**
+ * Loads subway.json. PERF-RUN item 2 (part 6): the fetch, the parse, the ribbon bundling and the
+ * train lines run in a module worker and come back transferred; they are installed into the same
+ * caches SubwayLines / Trains / the ride read (primeSubwayCaches, primeTrainLines), so the main
+ * thread builds nothing. The train lines are only adopted if the worker's entrance-station set has
+ * the same size as Entrances.tsx's own; otherwise Trains rebuilds them here. Falls back to the
+ * main thread if a worker can't be created or fails.
+ */
 export async function loadSubway(url: string): Promise<SubwayData | null> {
+  if (typeof Worker === "undefined") return loadSubwayHere(url)
+  let worker: Worker
+  try {
+    worker = new Worker(new URL("./workers/subway.worker.ts", import.meta.url), { type: "module" })
+  } catch {
+    return loadSubwayHere(url)
+  }
+  const msg = await new Promise<SubwayWorkerMessage | undefined>(resolve => {
+    worker.onmessage = (e: MessageEvent<SubwayWorkerMessage>) => resolve(e.data)
+    worker.onerror = () => resolve(undefined)
+    worker.postMessage({ url: new URL(url, location.href).href } satisfies SubwayWorkerRequest)
+  })
+  worker.terminate()
+  if (!msg || msg.type === "failed") return loadSubwayHere(url)
+  if (!msg.subway) return null
+  primeSubwayCaches(msg.subway.routes, msg.ribbons, msg.paths)
+  if (msg.entranceCount === entranceStations(msg.subway.stations).length) primeTrainLines(msg.subway, msg.lines)
+  return msg.subway
+}
+
+async function loadSubwayHere(url: string): Promise<SubwayData | null> {
   try {
     const res = await fetch(url)
     if (!res.ok) return null
