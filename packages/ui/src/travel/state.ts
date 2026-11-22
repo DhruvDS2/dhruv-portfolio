@@ -8,6 +8,7 @@
 // transfer station and is still on the leg that brought it there. T4's transfer pause holds
 // `ride` exactly there, so the HUD shows the transfer for the whole pause.
 import type { TravelLeg, TravelPath } from "@dhruv/city"
+import { bulletInk } from "../ink"
 
 /** Where a leg sits on the trip: metres and ride fraction of its start and end. */
 export interface LegRange { start: number; end: number; ride0: number; ride1: number }
@@ -137,18 +138,18 @@ export function hudStateAt(path: Pick<TravelPath, "legs">, ride: number): HudSta
 
 // ── Route signs ─────────────────────────────────────────────────────────────
 // From data-raw/gtfs/routes.txt (feed 20261028): route_short_name for the ids whose bullet
-// isn't the id itself (GS, FS, H → "S"; SI → "SIR"), and route_text_color 000000 for N Q R W
-// (every other route is FFFFFF). Express variants (6X, 7X, FX; short names "6X" etc.) print
-// the base letter; MTA's diamond bullet is not drawn (TRAVEL-HUD.md §4).
+// isn't the id itself (GS, FS, H → "S"; SI → "SIR"). Express variants (6X, 7X, FX; short names
+// "6X" etc.) print the base letter; MTA's diamond bullet is not drawn (TRAVEL-HUD.md §4).
+// The letter colour is not GTFS route_text_color (FFFFFF on every route but N Q R W, which fails
+// 4.5:1 on the 4 5 6, B D F M, G and L/S fills) but the shared contrast rule (../ink.ts, lane P3).
 const SHORT_NAME: Readonly<Record<string, string>> = { GS: "S", FS: "S", H: "S", SI: "SIR" }
-const BLACK_TEXT = new Set(["N", "Q", "R", "W"])
 
 export interface RouteSign {
   /** Letter or number printed in the bullet. */
   letter: string
   /** Bullet fill: the leg's colour (what the map draws). */
   color: string
-  /** Letter colour: black on the yellow N Q R W bullet, white elsewhere. */
+  /** Letter colour: white or #0B0B0B, whichever contrasts more with `color` (../ink.ts). */
   ink: string
   /** An express variant (6X, 7X, FX). */
   express: boolean
@@ -158,7 +159,7 @@ export function routeSign(leg: Pick<TravelLeg, "routeId" | "color">): RouteSign 
   const id = leg.routeId
   const express = /^(6X|7X|FX)$/.test(id)
   const letter = SHORT_NAME[id] ?? (express ? id.slice(0, -1) : id)
-  return { letter, color: leg.color, ink: BLACK_TEXT.has(id) ? "#0B0B0B" : "#FFFFFF", express }
+  return { letter, color: leg.color, ink: bulletInk(leg.color), express }
 }
 
 /** Stop counter text, zero-padded to the width of the total ("03/07", "12/18"). */
