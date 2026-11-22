@@ -1,13 +1,15 @@
 // Cursor trail for the land's lift (no React, no allocation per frame).
-// Slot 0 is where the cursor is now (strength 1 while it's over the globe). While it moves, a
-// sample is kept every CURSOR.sampleMs; each one fades from its strength to 0 over
-// CURSOR.easeMs (ease-in-out), so points the cursor left ease back down over 600 ms.
+// Slot 0 is where the cursor is now (strength 1 while it's over the globe). Whenever it moves on
+// (every CURSOR.sampleMs, or after more than CURSOR.sampleDeg), the spot it leaves becomes a trail
+// sample that fades from 1 to 0 over CURSOR.easeMs (ease-in-out), so the points the cursor left
+// ease back down over 600 ms, even after a jump.
 import type * as THREE from "three"
 import { CURSOR } from "./constants"
 
 interface Sample { x: number; y: number; z: number; t: number; s: number }
 
 const ease = (k: number) => k * k * (3 - 2 * k)
+const COS_STEP = Math.cos((CURSOR.sampleDeg * Math.PI) / 180)
 
 export class CursorTrail {
   private trail: Sample[] = Array.from({ length: CURSOR.samples - 1 }, () => ({ x: 0, y: 0, z: 1, t: -1e9, s: 0 }))
@@ -17,9 +19,14 @@ export class CursorTrail {
 
   /** The cursor is over the globe at this globe-local unit vector. `now` in ms. */
   move(x: number, y: number, z: number, now: number): void {
-    if (!this.cur) this.cur = { x, y, z }
-    else { this.cur.x = x; this.cur.y = y; this.cur.z = z }
-    if (now - this.lastPush >= CURSOR.sampleMs) this.push(x, y, z, now)
+    const c = this.cur
+    if (!c) {
+      this.cur = { x, y, z }
+      return
+    }
+    const far = c.x * x + c.y * y + c.z * z < COS_STEP
+    if (far || now - this.lastPush >= CURSOR.sampleMs) this.push(c.x, c.y, c.z, now)
+    c.x = x; c.y = y; c.z = z
   }
 
   /** The cursor left the globe (or the canvas). Its last spot keeps easing out. */

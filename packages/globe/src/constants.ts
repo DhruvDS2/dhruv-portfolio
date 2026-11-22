@@ -36,8 +36,9 @@ export const CURSOR = {
   lift: 0.02,           // fraction of the radius, at the centre
   brighten: 0.45,       // mix toward GLOBE_COLORS.landNear, at the centre
   easeMs: 600,          // a trail sample fades out over this
-  samples: 8,           // slot 0 = the cursor now; 1..7 = the trail
-  sampleMs: 75,         // one trail sample per this many ms of movement
+  samples: 12,          // slot 0 = the cursor now; 1..11 = the trail
+  sampleMs: 50,         // the spot the cursor leaves is kept every this many ms …
+  sampleDeg: 2,         // … or whenever it moves on by more than this
 } as const
 
 /** Silhouette line. Ocean fill is 0: the ocean stays empty. */
