@@ -104,3 +104,87 @@ G3/G4, which get clean props and an imperative handle.
 
 Data file: `apps/web/public/data/globe.bin`, 32,240 B raw / 15,849 B gzip. Format in
 `scripts/data/globe.mjs` and `packages/globe/README.md`.
+
+## G3 + G4: camera, interaction and the About UI (lane g34, Nov 22, 2026)
+
+Code: `packages/globe/src/controls.ts` (G3, no React), `apps/web/src/components/globe/*` (G4).
+Captures: `docs/screens/g34/` (script `strips.mjs`). Handoff: `docs/handoffs/g34-to-i.md`.
+
+### Research (details MCP, time-boxed)
+The references above already carried the G3/G4 numbers, so one new search ran ("map location
+detail card slide in with numbered stops list"); the rest of its results were list-hover previews.
+- **Seasats** → drag inertia: ×0.9 per 60 fps frame = an exponential coast with τ 0.16 s; release
+  velocity from the last 100 ms of pointer samples → leave out: the textured globe, bubbles.
+- **Dub** → idle auto-rotate that stops once the visitor takes over; the crop by the section →
+  leave out: the spring drag (we keep the surface under the pointer), the halo.
+- **Flabbergast** → select = stop the spin + a ~1 s camera tween to the place → leave out: the
+  OrbitControls damping feel (our flights use the brief's ease [.76,0,.24,1]).
+- **Iceberg** → list ↔ globe sync: one active marker, the list drives the globe → leave out:
+  distance-scaled durations (the brief fixes 1.1 s), Mapbox.
+- **Horizonte Village** → the numbered strip of places under the map, active one in full ink →
+  leave out: serif type, hover photos.
+- **Heidelberg** → ctrl+wheel as the zoom modifier (a plain wheel stays the page's) → leave out:
+  their 0.95^delta step (we use e^(−0.01·deltaY), clamped per event).
+- **Alexandre Araujo, About** ([details](https://www.details.so/inspo/alexandre-araujo-a4950e), new)
+  → a scroll-driven list where the entry being read is in full ink with a small date badge and the
+  rest are gray: our chapter sync and the strip's active stop → leave out: the photo column, the
+  light theme.
+
+**Chosen direction.** The globe stays a diagram you can hold: drag turns it under the pointer and
+coasts briefly, zoom only on purpose (pinch or a modifier), and every programmatic move is one
+1.1 s flight. The page around it stays plain HTML: a subway strip of the ten stops (links to the
+chapters), two mono chips, and a hairline card for the active city, in sync with the chapters.
+
+**Fit check.** Grayscale UI, the line in About's #F6BC26 and "now" in #D82233 only (DESIGN.md §2);
+no glow (the card is a 1 px hairline on solid #050607, the "now" ring a hard 2 px box-shadow
+ring); JetBrains Mono for labels, Inter Tight for the city; works without WebGL or JS (RULES 11);
+reduced motion = cuts only (RULES 16); placeholders stay `[PLACEHOLDER]`.
+
+### G3 measured spec (constants.ts `CONTROLS`)
+
+| Part | Spec |
+|---|---|
+| Drag | The surface follows the pointer: Δlon = −dx/R, Δlat = dy/R (R = sphere radius in CSS px). Lat clamped to [−75°, 80°]. Mouse starts after 3 px; cursor grab → grabbing. |
+| Inertia | Release velocity from the last 100 ms of samples (none if the pointer rested > 80 ms), capped 720°/s; decays e^(−t/0.16 s) until < 1.5°/s. Off under reduced motion. |
+| Zoom | Pinch (two pointers; Safari gesture events), or ctrl/⌘ + wheel (macOS trackpad pinches arrive as ctrl+wheel): zoom × e^(−0.01·deltaY), deltaY clamped ±60 px per event, eased τ 0.08 s. A plain wheel is never taken. Clamped [1, 4.5] = whole globe … a city region (desktop 1° ≈ 25 px). |
+| Idle spin | 2°/s (view longitude decreases, the Earth's own turn), 1.5 s after the intro settles; stops for good on the first drag, zoom, chip, stop or chapter change. |
+| Flights | 1.1 s, cubic-bezier(.76, 0, .24, 1), shortest way round in longitude; flights over 30° dip the zoom by up to 35% (full at 150°) so the camera never cuts through a zoomed-in globe. Interrupted by a drag or a newer flight. |
+| Stop flight | The stop lands on an anchor (wide: 38% across, 50% down the stage, left of the card; else the disc centre) by an exact orthographic solve (`anchorView`); zoom 1.8 (phones 1.5). The lit line (ribbon `uActive`) sweeps from the old stop to the new one on the same ease; legs after it stay at 30%. |
+| Presets | Crop framing (desktop): World {58°N, 12°W, ×1} (all ten stops in front and above the crop), USA {14°N, 91°W, ×2.2} (tilted: the six US stops sit high on the disc, the curve of the Earth under them). Whole framing (phones): World {60°N, 10°W, ×1}, USA {29°N, 98°W, ×2.4}. Found by a search over all stops + leg samples with the chips/card boxes as keep-out zones. |
+| Intro | Armed at mount; starts when ≥ 35% of the canvas is in view. drawProgress 0 → 9 at 0.25 s per leg; the camera follows the line's head (τ 0.35 s, follow lat clamped [−30°, 55°] because two legs cross the Arctic) at ×1, then flies to "now" (Dallas) at the stop zoom. Any app flight or drag hands the camera back (the draw finishes on its own). |
+| Reduced motion | No intro (line fully drawn, view cut to "now"), no flights (cuts), no spin, no inertia, no zoom easing. Drag and pinch still move the globe 1:1. |
+| Off-screen | Time is advanced per rendered frame (dt clamped 50 ms), so nothing advances while the canvas is paused; a flight resumes where it was. |
+
+### SCROLL RULE (phones)
+One-finger drag never hijacks page scroll. The canvas sets `touch-action: pan-y`, so the browser
+owns every vertical swipe (the page scrolls; we never call `preventDefault` on a touch). A touch
+that starts on the globe is classified after 8 px: it turns the globe only if it moved mostly
+sideways (|dx| > 1.2·|dy|); otherwise it is ignored for the rest of the gesture. A claimed sideways
+drag may also tilt. Two fingers pinch-zoom the globe (the page doesn't zoom over the canvas).
+Plain mouse-wheel / trackpad scrolling over the globe always scrolls the page.
+Verified with real touch gestures (CDP synthesizeScrollGesture) at 390×844:
+`docs/screens/g34/touch-mobile.json` (vertical swipe on the globe: page scrolled 241 px;
+sideways swipe: page didn't move, the globe turned).
+
+### G4 UI spec (`apps/web/src/components/globe`)
+- **Stage**: 520 px (480 at 768–1023 px) cropped by its bottom edge (framing radius 0.62, centre
+  30% low, Dub); phones: a square with the whole disc (radius 0.44). The canvas mounts through
+  `next/dynamic({ ssr: false })` once the stage is within 400 px of the viewport, fades in over
+  500 ms, and never mounts without WebGL (a probe context, released at once).
+- **Chips**: World / USA, top-left, mono 11 px caps, hairline; `aria-pressed` until the next drag,
+  zoom or stop. Hint line bottom-left ("Drag to turn …" / "Swipe sideways …" by `pointer` media).
+- **Strip**: an `<ol>` of 10 links to `#chapter-<id>` (the plain-HTML content): number, a 3 px
+  #F6BC26 rail with 14 px white stations (18 px active; "now" with the 2 px red ring), the name in
+  mono caps; segments after the active stop at 30% (same rule as the globe). Phones: horizontal
+  scroll with snap, the active stop scrolled into view sideways only. Roving tabindex; ← → step,
+  Home / End jump (in the strip); every step announces "Stop 4 of 10: Bangalore" in a polite
+  live region.
+- **Card**: server-rendered per chapter (`GlobeCard`): "03 / 10", the city (links to its chapter),
+  years, one line, photo; `[PLACEHOLDER]` wherever content is missing. ≥ 1024 px it sits over the
+  stage's top-right (272 px, photo 132 px so it ends above the World view's India stops); below,
+  it follows the strip. Slides in 12 px + fades over 300 ms (`@starting-style`); instant under
+  reduced motion.
+- **Chapter sync**: an IntersectionObserver on the chapters with a reading line 30–35% down the
+  viewport; the chapter crossing it becomes the active stop (cut if the stage is off-screen,
+  flight if it's visible); the active chapter gets `data-active` (the `:target` tint). Selecting
+  on the globe/strip/keys marks the chapter but doesn't scroll the page (handoff §3).
