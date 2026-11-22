@@ -296,18 +296,35 @@
   .sg-chip:hover { border-color: var(--sg-ink-2); }
 
   /* Hero fade behind the copy column. Desktop: the left fade from CITY-BUILD.md F1.
-     Mobile (<768px = FRAMING.mobileBreakpointPx): a top fade over the copy band
-     (--copy-frac = FRAMING.mobileCopyFrac), so the city underneath stays clear. */
-  .sg-hero-fade {
-    position: absolute; inset: 0; pointer-events: none;
-    background: linear-gradient(to bottom,
-      var(--sg-bg) calc(var(--copy-frac, 0.45) * 100% - 4%),
-      transparent calc(var(--copy-frac, 0.45) * 100% + 6%));
-  }
+     Phones (<768px = FRAMING.mobileBreakpointPx): the page-level fade is off; the copy carries
+     its own (.sg-hero-copy__fade), sized by the copy's real height instead of a fixed share of
+     the screen (part 6; it was the top --copy-frac = 45% of the screen, ending at ~51%). */
+  .sg-hero-fade { display: none; }
   @media (min-width: 768px) {
     .sg-hero-fade {
-      right: auto; width: 40vw;
+      display: block; position: absolute; inset: 0 auto 0 0; width: 40vw; pointer-events: none;
       background: linear-gradient(to right, var(--sg-bg) 20%, transparent);
+    }
+  }
+
+  /* Phone hero copy: 24px under the top edge (+ the safe area; no top nav on phones). Its fade
+     covers the screen's full width from the top edge to --hero-fade-solid under the copy, then
+     clears over --hero-fade-tail. z-index −1 inside the copy's own stacking context (z-2): under
+     the text, over the map. The fade's box is the labels' keep-out band (data-city-keepout). */
+  .sg-hero-copy {
+    --hero-copy-top: calc(24px + env(safe-area-inset-top, 0px));
+    --hero-fade-solid: 8px;
+    --hero-fade-tail: 40px;
+  }
+  .sg-hero-copy__fade { display: none; }
+  @media (max-width: 767.98px) {
+    .sg-hero-copy__fade {
+      display: block; position: absolute; z-index: -1; pointer-events: none;
+      top: calc(-1 * var(--hero-copy-top)); left: -16px; right: -16px;
+      bottom: calc(-1 * (var(--hero-fade-solid) + var(--hero-fade-tail)));
+      background: linear-gradient(to bottom,
+        var(--sg-bg) calc(100% - var(--hero-fade-tail)),
+        transparent);
     }
   }
 
