@@ -5,7 +5,9 @@
  * station layer, on the live persistent map. docs/RIDE-RUN.md QA: About → Experience (from the map)
  * and Interests → Life (page → page, two transfers), desktop 1440×900 and phone 390×844.
  *
- *   node docs/screens/t4/strips.mjs --url http://localhost:3117 [--out docs/screens/t4]
+ *   node docs/screens/t4/strips.mjs --url http://localhost:3117 [--out docs/screens/t4] [--trips a,b,…]
+ *   trips: about-experience (map → page), interests-life (page → page), experience-back (page → map),
+ *          project-faxtract (map → a project station); default: the first two.
  *
  * Needs a running server (it never starts one: take the shared dev-server lock first). Each trip is
  * built paused with window.__travel.start(path, { paused: true }) and scrubbed with
@@ -28,10 +30,17 @@ const VIEWPORTS = [
   { name: "desktop", width: 1440, height: 900, dsf: 1, cellH: 300 },
   { name: "phone", width: 390, height: 844, dsf: 2, cellH: 420 },
 ]
-const TRIPS = [
+const ALL_TRIPS = [
   { id: "about-experience", open: "/", to: "/experience" },
   { id: "interests-life", open: "/interests", to: "/life" },
+  { id: "experience-back", open: "/experience", to: "/" },
+  { id: "project-faxtract", open: "/", to: "/projects/faxtract" },
 ]
+const TRIPS = opt("trips", "about-experience,interests-life").split(",").map((id) => {
+  const t = ALL_TRIPS.find((x) => x.id === id)
+  if (!t) throw new Error(`unknown trip ${id}`)
+  return t
+})
 const log = (...a) => console.log("[t4 strips]", ...a)
 
 async function launch() {
@@ -78,11 +87,16 @@ async function captureTrip(page, vp, trip) {
     await frames(page)
     const file = path.join(OUT, "frames", `${trip.id}-${vp.name}-${String(k).padStart(2, "0")}.jpg`)
     await page.screenshot({ path: file, type: "jpeg", quality: 82 })
-    const meta = await page.evaluate(() => ({
-      phase: document.documentElement.getAttribute("data-station-phase") ?? "—",
-      hud: document.querySelector("[data-ride-hud] [role=status]")?.textContent ?? "",
-      url: location.pathname,
-    }))
+    const meta = await page.evaluate((to) => {
+      const id = to === "/" ? null : to.split("/")[1]
+      const st = id ? window.__travel.probe(id).stationRect : null
+      return {
+        phase: document.documentElement.getAttribute("data-station-phase") ?? "—",
+        hud: document.querySelector("[data-ride-hud] [role=status]")?.textContent ?? "",
+        url: location.pathname,
+        station: st ? `${Math.round(st.x + st.width / 2)},${Math.round(st.y + st.height / 2)}` : "",
+      }
+    }, trip.to)
     shots.push({ ...f, file, ...meta })
   }
   await page.evaluate(() => window.__travel.play()) // let it complete (records the end)
@@ -95,14 +109,14 @@ async function strip(browser, vp, res, file) {
   const esc = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;")
   const cells = await Promise.all(res.shots.map(async (f) => {
     const uri = `data:image/jpeg;base64,${(await readFile(f.file)).toString("base64")}`
-    return `<figure><img src="${uri}" style="height:${vp.cellH}px"/><figcaption><b>${esc(f.label)}</b> · t ${f.t.toFixed(2)} s · ${esc(f.phase)} · ${esc(f.url)}${f.hud ? `<br/>${esc(f.hud)}` : ""}</figcaption></figure>`
+    return `<figure><img src="${uri}" style="height:${vp.cellH}px"/><figcaption><b>${esc(f.label)}</b> · t ${f.t.toFixed(2)} s · ${esc(f.phase)} · ${esc(f.url)}${f.station ? ` · station@${esc(f.station)}` : ""}${f.hud ? `<br/>${esc(f.hud)}` : ""}</figcaption></figure>`
   }))
   const r = res.record
   const segs = r.segments.map((s) => `${s.name} ${s.start.toFixed(2)}–${s.end.toFixed(2)}`).join(" · ")
   const html = `<html><body style="margin:0;background:#111;color:#ddd;font:11px ui-monospace,Menlo,monospace">
     <style>figure{margin:0 6px 8px 0;display:inline-block;vertical-align:top;max-width:${Math.round(vp.cellH * vp.width / vp.height)}px}
     figcaption{padding:4px 0;white-space:normal;line-height:1.4}h1{font-size:13px;margin:0;padding:8px}.row{padding:0 8px;white-space:normal}</style>
-    <h1>T4 travelTo · ${esc(res.trip)} · ${vp.name} ${vp.width}×${vp.height} · ${esc(r.from)} → ${esc(r.to)} · ${r.duration.toFixed(2)} s planned${r.phone ? " (phone ×0.7 ride)" : ""}<br/>${esc(segs)}<br/>${esc((r.path?.legs ?? ["no ride"]).join(" · "))}</h1>
+    <h1>T4 travelTo · ${esc(res.trip)} · ${vp.name} ${vp.width}×${vp.height} · ${esc(r.from)} → ${esc(r.to)} · ${r.duration.toFixed(2)} s planned${r.phone ? " (phone ×0.7 ride)" : ""}${r.diveFrom ? ` · DIVE from ${esc(r.diveFrom)}` : ""}<br/>${esc(segs)}<br/>${esc((r.path?.legs ?? ["no ride"]).join(" · "))}</h1>
     <div class="row">${cells.join("")}</div></body></html>`
   const ctx = await browser.newContext({ viewport: { width: vp.name === "phone" ? 1300 : 1520, height: 600 } })
   const page = await ctx.newPage()
@@ -128,7 +142,7 @@ try {
       const file = path.join(OUT, `strip-${t.id}-${vp.name}.png`)
       await strip(browser, vp, res, file)
       log(`strip → ${path.relative(process.cwd(), file)} (${res.record.duration} s, ${res.record.segments.map((s) => s.name).join(" → ")})`)
-      results.trips.push({ trip: t.id, viewport: vp.name, record: res.record, frames: res.shots.map((s) => ({ t: s.t, label: s.label, phase: s.phase, url: s.url, hud: s.hud })) })
+      results.trips.push({ trip: t.id, viewport: vp.name, record: res.record, frames: res.shots.map((s) => ({ t: s.t, label: s.label, phase: s.phase, url: s.url, hud: s.hud, station: s.station })) })
     }
     results.trips.push({ viewport: vp.name, errors })
     await ctx.close()

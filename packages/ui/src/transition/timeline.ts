@@ -67,7 +67,8 @@ interface DriverCtx {
 }
 
 /** DIVE (dir "in", p 0→1) and UNDIVE (dir "out", p 1→0): clip growth, label scale-up, tint, dolly. */
-function diveDriver(ctx: DriverCtx, id: SectionId, dir: "in" | "out", rectSrc: () => ScreenRect | null, label?: string) {
+function diveDriver(ctx: DriverCtx, id: SectionId, dir: "in" | "out", rectSrc: () => ScreenRect | null, label?: string,
+  radiusFrom: number = S.radiusFrom) {
   let geo: { r: ScreenRect; W: number; H: number; s0: number; dx0: number; dy0: number } | null = null
   let p = dir === "in" ? 0 : 1
 
@@ -107,7 +108,7 @@ function diveDriver(ctx: DriverCtx, id: SectionId, dir: "in" | "out", rectSrc: (
       const left = Math.max(0, r.x) * q
       const right = Math.max(0, W - r.x - r.width) * q
       const bottom = Math.max(0, H - r.y - r.height) * q
-      const radius = S.radiusFrom + (S.radiusTo - S.radiusFrom) * v
+      const radius = radiusFrom + (S.radiusTo - radiusFrom) * v
       els.overlay.style.visibility = dir === "out" && v <= 0 ? "hidden" : "visible"
       els.overlay.style.opacity = ""
       els.clip.style.clipPath = `inset(${px(top)} ${px(right)} ${px(bottom)} ${px(left)} round ${px(radius)})`
@@ -298,10 +299,10 @@ export function buildStationTimeline(opts: BuildStationOptions): gsap.core.Timel
       }
     } else if (ph === "dive" || ph === "undive") {
       const dir = ph === "dive" ? "in" : "out"
-      const d = diveDriver(ctx, id, dir, rectSrc(id), ph === "dive" ? opts.label : undefined)
+      const d = diveDriver(ctx, id, dir, rectSrc(id), ph === "dive" ? opts.label : undefined, opts.fromRadiusPx)
       tl.fromTo(d, { p: dir === "in" ? 0 : 1 }, { p: dir === "in" ? 1 : 0, duration: dur, ease: easeInOut, immediateRender: false, lazy: false }, at)
     } else if (ph === "fold") {
-      const d = foldDriver(ctx, id, "in", rows)
+      const d = foldDriver(ctx, id, "in", rowSource(opts.rows)) // its own cache (t4-to-i #3b)
       const count = Array.isArray(opts.rows) ? Math.min(opts.rows.length, S.maxStaggerRows) : S.maxStaggerRows
       const total = TRANSITION.fold + rowsTail(count)
       tl.call(() => { camera.frameBand(id, currentBand()).catch(() => {}) }, [], at)
@@ -309,7 +310,7 @@ export function buildStationTimeline(opts: BuildStationOptions): gsap.core.Timel
       tl.call(() => camera.setRenderRegion(currentBand()), [], at + dur)
     } else {
       // unfold
-      const d = foldDriver(ctx, id, "out", rows)
+      const d = foldDriver(ctx, id, "out", rowSource(opts.rows))
       tl.call(() => camera.setRenderRegion(null), [], at)
       tl.fromTo(d, { v: 1 }, { v: 0, duration: dur, ease: easeInOut, immediateRender: false, lazy: false }, at)
     }

@@ -81,10 +81,20 @@ export interface BuildStationOptions {
    * page). null / missing → camera.getLabelRect(id) → a 20px rect at the viewport centre.
    */
   fromRect?: ScreenRect | null | (() => ScreenRect | null)
+  /**
+   * Corner radius of the clip at the slab end of DIVE / UNDIVE, px (default STATION_STYLE.radiusFrom,
+   * 4px). Phones grow the dive from the tapped station as a TRANSITION.phoneDiveRadiusPx (20px)
+   * rounded rect (S5; t4-to-i #3a). It always eases to STATION_STYLE.radiusTo (0) at full viewport.
+   */
+  fromRadiusPx?: number
   camera: StationCamera
   /** The layer's elements, or a resolver called on each phase's renders until it returns them. */
   layer: StationLayerElements | (() => StationLayerElements | null)
-  /** Rows that stagger in during FOLD ([data-station-row]); an array, or a resolver retried until non-empty. */
+  /**
+   * Rows that stagger in during FOLD ([data-station-row]); an array, or a resolver retried until
+   * non-empty. Each FOLD / UNFOLD resolves (and caches) its own list, so page → page staggers the new
+   * page's rows, not the ones UNFOLD hid (t4-to-i #3b).
+   */
   rows?: ArrayLike<HTMLElement> | (() => ArrayLike<HTMLElement>)
   /** Text for the big section name, written when DIVE first renders. Omit to keep the current text. */
   label?: string
