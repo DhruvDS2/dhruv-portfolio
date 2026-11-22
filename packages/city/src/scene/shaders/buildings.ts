@@ -18,6 +18,7 @@ export const buildingsVertexShader = /* glsl */ `
   attribute float aDelay;   // 0-1 distance from Times Square (rise stagger)
   attribute float aHeight;  // height as stored in city.bin field 5 (metres per the contract)
   attribute float aOuter;   // 0 = Manhattan, 1 = outer borough (half window density; part 5 fills it)
+  attribute float aHidden;  // 1 = replaced by a landmark model (B5): collapsed, draws nothing
   uniform float uRise;      // intro progress 0 → 1; holds at 1
   uniform float uVScale;    // verticalScale × UNITS_PER_METRE
   varying vec3 vWorldNormal;
@@ -33,6 +34,7 @@ export const buildingsVertexShader = /* glsl */ `
   ${WINDOW_COMMON_GLSL}
 
   void main() {
+    if (aHidden > 0.5) { gl_Position = vec4(0.0, 0.0, 2.0, 1.0); return; } // outside the clip volume, zero area
     vHeight = aHeight;
     vY = position.y;
     // world-space normal including the per-instance rotation. The footprint scale
