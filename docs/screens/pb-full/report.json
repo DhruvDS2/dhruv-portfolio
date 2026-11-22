@@ -1,0 +1,172 @@
+{
+  "routes": {
+    "projects-desktop": {
+      "h1": 0,
+      "h2": [
+        "Featured",
+        "And the rest"
+      ],
+      "rows": 2,
+      "overflowX": false,
+      "placeholders": 5,
+      "errors": []
+    },
+    "faxtract-desktop": {
+      "h1": 0,
+      "h2": [
+        "Faxtract",
+        "Problem",
+        "Approach",
+        "Results",
+        "Stack",
+        "Links"
+      ],
+      "rows": 8,
+      "overflowX": false,
+      "placeholders": 1,
+      "errors": []
+    },
+    "arguslabs-desktop": {
+      "h1": 0,
+      "h2": [
+        "ArgusLabs",
+        "Problem",
+        "Approach",
+        "Results",
+        "Stack",
+        "Links"
+      ],
+      "rows": 8,
+      "overflowX": false,
+      "placeholders": 8,
+      "errors": []
+    },
+    "experience-desktop": {
+      "h1": 0,
+      "h2": [
+        "Work and research",
+        "Also",
+        "Education"
+      ],
+      "rows": 3,
+      "overflowX": false,
+      "placeholders": 11,
+      "errors": []
+    },
+    "interests-desktop": {
+      "h1": 0,
+      "h2": [
+        "Off the clock",
+        "IMy NYC line"
+      ],
+      "rows": 2,
+      "overflowX": false,
+      "placeholders": 55,
+      "errors": []
+    },
+    "projects-mobile": {
+      "h1": 0,
+      "h2": [
+        "Featured",
+        "And the rest"
+      ],
+      "rows": 2,
+      "overflowX": false,
+      "placeholders": 5,
+      "errors": []
+    },
+    "faxtract-mobile": {
+      "h1": 0,
+      "h2": [
+        "Faxtract",
+        "Problem",
+        "Approach",
+        "Results",
+        "Stack",
+        "Links"
+      ],
+      "rows": 8,
+      "overflowX": false,
+      "placeholders": 1,
+      "errors": []
+    },
+    "arguslabs-mobile": {
+      "h1": 0,
+      "h2": [
+        "ArgusLabs",
+        "Problem",
+        "Approach",
+        "Results",
+        "Stack",
+        "Links"
+      ],
+      "rows": 8,
+      "overflowX": false,
+      "placeholders": 8,
+      "errors": []
+    },
+    "experience-mobile": {
+      "h1": 0,
+      "h2": [
+        "Work and research",
+        "Also",
+        "Education"
+      ],
+      "rows": 3,
+      "overflowX": false,
+      "placeholders": 11,
+      "errors": []
+    },
+    "interests-mobile": {
+      "h1": 0,
+      "h2": [
+        "Off the clock",
+        "IMy NYC line"
+      ],
+      "rows": 2,
+      "overflowX": false,
+      "placeholders": 55,
+      "errors": []
+    }
+  },
+  "filter": {
+    "js": {
+      "all": [
+        "product",
+        "product",
+        "infra",
+        "hackathon",
+        "product",
+        "graphics"
+      ],
+      "disabledAfterHydration": false,
+      "product": [
+        "product",
+        "product",
+        "product"
+      ],
+      "pressed": "true",
+      "toggledBack": [
+        "product",
+        "product",
+        "infra",
+        "hackathon",
+        "product",
+        "graphics"
+      ],
+      "infraByKeyboard": [
+        "infra"
+      ]
+    },
+    "noJs": {
+      "visibleCards": 6,
+      "buttonsDisabled": [
+        true,
+        true,
+        true,
+        true,
+        true
+      ]
+    }
+  }
+}
