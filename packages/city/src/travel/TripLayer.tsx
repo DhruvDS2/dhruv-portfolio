@@ -191,13 +191,16 @@ const routeFragment = /* glsl */ `
   uniform float uLightLen;
   uniform float uOpacity;
   uniform float uLightAlpha;
+  uniform float uDay;
+  uniform vec3 uInk;          // light theme: the light reads darker than its line on the pale slab
   varying float vS;
   varying vec3 vColor;
   varying vec3 vLight;
   void main() {
     if (vS > uHead) discard;
     bool lit = vS > uHead - uLightLen && uLightAlpha > 0.004;
-    vec3 col = lit ? mix(vColor, vLight, uLightAlpha) : vColor;
+    vec3 light = mix(vLight, mix(vColor, uInk, 0.4), uDay);
+    vec3 col = lit ? mix(vColor, light, uLightAlpha) : vColor;
     float a = lit ? max(uOpacity, uLightAlpha) : uOpacity;
     if (a < 0.004) discard;
     gl_FragColor = vec4(col, a);
@@ -252,6 +255,7 @@ export function RouteDraw({ state }: { state: TripState }) {
       uniforms: {
         uViewport: { value: new THREE.Vector2(1, 1) }, uHalf: { value: 1 }, uSpacing: { value: 1 },
         uHead: { value: 0 }, uLightLen: { value: 0 }, uOpacity: { value: 0 }, uLightAlpha: { value: 0 },
+        uDay: themeUniforms.uDay, uInk: { value: new THREE.Vector3(...srgbOf(THEME.light.ink)) },
       },
     })
     const mesh = new THREE.Mesh(new THREE.BufferGeometry(), material)
@@ -268,7 +272,7 @@ export function RouteDraw({ state }: { state: TripState }) {
 
   useFrame(({ camera, size }) => {
     const f = state.frame, g = state.geom, path = state.path
-    if (!f.active || !g || !path || (f.route <= 0.002 && f.light.alpha <= 0.002) || f.head <= 0) { mesh.visible = false; return }
+    if (!f.active || !g || !path || (f.route <= 0.002 && f.light.alpha <= 0.002)) { mesh.visible = false; return }
     if (built.geom !== g) {
       mesh.geometry.dispose()
       mesh.geometry = buildRouteGeometry(path, g)
@@ -282,7 +286,6 @@ export function RouteDraw({ state }: { state: TripState }) {
     u.uViewport.value.set(size.width, size.height)
     u.uHalf.value = 0.5 * w.core * w.scale
     u.uSpacing.value = w.spacing
-    u.uHead.value = f.head
     u.uOpacity.value = f.route
     u.uLightAlpha.value = f.light.alpha
     // The light's length: an ambient train's × LEAD_LENGTH, never under LEAD_MIN_PX on screen along the track.
@@ -290,7 +293,10 @@ export function RouteDraw({ state }: { state: TripState }) {
     _right.set(1, 0, 0).applyQuaternion(camera.quaternion)
     _up.set(0, 1, 0).applyQuaternion(camera.quaternion)
     const along = Math.max(0.15, Math.hypot(sample.tx * _right.x + sample.tz * _right.z, sample.tx * _up.x + sample.tz * _up.z))
-    u.uLightLen.value = Math.max((TRAIN_LOOK.trainM * LEAD_LENGTH * w.scale) / zf, LEAD_MIN_PX / (zoom * along))
+    const len = Math.min(g.length, Math.max((TRAIN_LOOK.trainM * LEAD_LENGTH * w.scale) / zf, LEAD_MIN_PX / (zoom * along)))
+    u.uLightLen.value = len
+    // The train occupies [head − len, head]: on the platform at the start, at the buffer stop at the end.
+    u.uHead.value = Math.min(g.length, f.head + len * (1 - f.head / Math.max(1, g.length)))
   })
   return <primitive object={mesh} />
 }
