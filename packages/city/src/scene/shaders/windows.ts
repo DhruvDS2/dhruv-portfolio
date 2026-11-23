@@ -313,7 +313,7 @@ export function updateWindowUniforms(
   u.uWinLit.value = THEME.dark.windowsLit + (THEME.light.windowsLit - THEME.dark.windowsLit) * day
   u.uWinDay.value = day
   // Far fade (C2): × the visible ground radius around the focus (metres), so it follows the zoom.
-  const r = visibleGroundRadius(camera) / UNITS_PER_METRE
+  const r = Math.min(1e8, visibleGroundRadius(camera) / UNITS_PER_METRE) // finite for the shader (no fade off-ortho)
   u.uWinFar.value.set(FACADE.farFade[0] * r, FACADE.farFade[1] * r)
 }
 

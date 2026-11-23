@@ -218,8 +218,9 @@ export function CityBuildings({
   }, [u, p90, light])
 
   // Tile bounds (local = world xz; the street layer's group only moves in y): the ground radius and
-  // the tallest roof at the current vertical scale. Every tile mesh is frustum-culled against them.
-  useEffect(() => {
+  // the tallest roof at the current vertical scale. Every tile mesh is frustum-culled against them
+  // (set before the first frame: three would otherwise compute a sphere from the unit box).
+  useLayoutEffect(() => {
     const vs = Math.max(0, verticalScale) * UNITS_PER_METRE
     u.uVScale.value = vs
     for (const p of parts) {

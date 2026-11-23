@@ -150,14 +150,23 @@ for (const suite of SUITES_ARG.split(",")) {
       await page.waitForTimeout(3000)
       const fr0 = await frames(page)
       const rest = stats(fr0, fr0[fr0.length - 1][0] - 2000)
+      // Canvas DPR (drawing-buffer px per CSS px) sampled every 100 ms: adaptive DPR drops it while the camera moves.
+      await page.evaluate(() => {
+        const c = document.querySelector("canvas"); window.__c2dpr = []
+        window.__c2dprTimer = setInterval(() => window.__c2dpr.push([Math.round(performance.now()), Math.round((c.width / c.clientWidth) * 100) / 100]), 100)
+      })
       const start = await page.evaluate(() => { window.__travel.openZone("experience"); return performance.now() })
       await page.waitForFunction(() => { const t = window.__travel.trips(); return t.length > 0 && t[t.length - 1].endedAt !== null && !window.__travel.busy() }, null, { timeout: 60000, polling: 100 })
       const end = await page.evaluate(() => performance.now())
+      await page.waitForTimeout(1500)
+      const dpr = await page.evaluate(() => { clearInterval(window.__c2dprTimer); return window.__c2dpr })
+      const dprDuring = [...new Set(dpr.filter(([t]) => t >= start && t <= end).map(([, d]) => d))]
+      const dprRest = dpr.length ? dpr[dpr.length - 1][1] : null
       const trip = await page.evaluate(() => { const t = window.__travel.last(); return { from: t.from, to: t.to, duration: t.duration, segments: t.segments } })
       await shot(page, `travel-end-${vp}.png`)
       const fr = await frames(page)
-      out.captures[`travel ${vp}`] = { trip, restBefore: rest, during: stats(fr, start, end), wallSeconds: Math.round(end - start) / 1000, errors: uniq(rec.errors), pageErrors: uniq(rec.pageErrors) }
-      log("travel", vp, JSON.stringify(out.captures[`travel ${vp}`].during), "rest", JSON.stringify(rest))
+      out.captures[`travel ${vp}`] = { trip, restBefore: rest, during: stats(fr, start, end), dprDuring, dprRestAfter: dprRest, wallSeconds: Math.round(end - start) / 1000, errors: uniq(rec.errors), pageErrors: uniq(rec.pageErrors) }
+      log("travel", vp, JSON.stringify(out.captures[`travel ${vp}`].during), "rest", JSON.stringify(rest), "dpr during", JSON.stringify(dprDuring), "after", dprRest)
       await ctx.close()
     }
   }
