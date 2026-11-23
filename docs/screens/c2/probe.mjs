@@ -11,6 +11,7 @@
  *            DOM draw calls (median/max) and fps over the last 2 s
  *   travel   "/" → window.__travel.openZone("experience") (the real trip), desktop + phone: fps and
  *            draw calls over the whole trip, and at rest for 2 s after it ends
+ *   tripshots   screenshots mid-trip (the split's side view, the ride), per theme, desktop + phone
  *   travelprof  the trip again with a CPU profile: every long task during it and its hottest functions
  *   rm       reduced motion close-up (Times Sq): two frames 2.5 s apart must be identical
  * Per-frame draw calls are counted by wrapping the WebGL draw calls (the same counter as
@@ -168,6 +169,25 @@ for (const suite of SUITES_ARG.split(",")) {
       const fr = await frames(page)
       out.captures[`travel ${vp}`] = { trip, restBefore: rest, during: stats(fr, start, end), dprDuring, dprRestAfter: dprRest, wallSeconds: Math.round(end - start) / 1000, errors: uniq(rec.errors), pageErrors: uniq(rec.pageErrors) }
       log("travel", vp, JSON.stringify(out.captures[`travel ${vp}`].during), "rest", JSON.stringify(rest), "dpr during", JSON.stringify(dprDuring), "after", dprRest)
+      await ctx.close()
+    }
+  }
+
+  if (suite === "tripshots") {
+    // Screenshots during the trip (separate from the fps run: a screenshot stalls a frame): the split's
+    // side view (separate ends ~1.1 s in), the ride, and the end (dark and light).
+    for (const theme of THEMES) for (const vp of ["desktop", "mobile"]) {
+      const { ctx, page, rec } = await newPage(browser, vp, { colorScheme: theme })
+      await page.goto(`${BASE}/`, { waitUntil: "commit", timeout: 60000 })
+      await page.waitForFunction(() => window.__travel?.ready() === true, null, { timeout: 120000, polling: 250 })
+      await page.waitForTimeout(3000)
+      await page.evaluate(() => window.__travel.openZone("experience"))
+      await page.waitForTimeout(1250)
+      const a = await shot(page, `trip-split-${theme}-${vp}.png`)
+      await page.waitForTimeout(800)
+      const b = await shot(page, `trip-ride-${theme}-${vp}.png`)
+      out.captures[`tripshots ${theme} ${vp}`] = { pngs: [a, b], errors: uniq(rec.errors), pageErrors: uniq(rec.pageErrors) }
+      log("tripshots", theme, vp)
       await ctx.close()
     }
   }

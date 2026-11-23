@@ -28,7 +28,7 @@ export const TILE_ZOOM = 1.6
 // Draw-call budget (RULES: < 50 in all): when the frustum touches more tiles than this (a low, side-on
 // trip camera sees far down the island), the whole mesh is ONE call instead and culling wouldn't skip
 // most of the city anyway.
-export const MAX_TILE_DRAWS = 12
+export const MAX_TILE_DRAWS = 16
 const CULL_PAD_M = 40
 const _frustum = new THREE.Frustum()
 const _m = new THREE.Matrix4()
