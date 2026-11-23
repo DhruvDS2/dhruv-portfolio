@@ -216,7 +216,9 @@ export interface CaseStudy {
   project: Project;
   category: CategoryMeta;
   hero: Photo;
-  headings: { context: string; problem: string; approach: string; results: string; stack: string; links: string; next: string; prev: string };
+  headings: { context: string; problem: string; approach: string; results: string; stack: string; links: string; next: string; prev: string; date: string; status: string };
+  /** "Nov 2026" from projects.ts `date` ("YYYY-MM"), or "[PLACEHOLDER]" until Dhruv gives it. */
+  date: string;
   context: string[];
   problem: string[];
   approach: string[];

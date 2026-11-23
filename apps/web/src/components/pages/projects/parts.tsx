@@ -14,16 +14,14 @@ import type { CategoryMeta, Photo, Stat } from "@/content/types"
  * label + arrow), Roboto Studio case study (corner ticks, numbered 1:3 rows).
  */
 
-/** Page width + 12-column grid. Every direct child is a top-level row with `data-row`. */
-export function PageGrid({ children, label }: { children: ReactNode; label?: string }) {
-  return (
-    <div
-      aria-label={label}
-      className="mx-auto grid w-full max-w-[1100px] grid-cols-12 gap-x-4 gap-y-16 px-4 pb-24 pt-10 md:gap-x-5 md:gap-y-24 md:px-6 md:pt-14"
-    >
-      {children}
-    </div>
-  )
+/**
+ * The page's rows, handed straight to the shell. The (sections) layout already gives the 1100px
+ * column, the 12-column grid, the gutters and the row gap (`[data-shell="content"]`), so this is a
+ * fragment: each child becomes a direct grid row, which is what the FOLD stagger
+ * (`[data-shell="content"] > *`) animates. A wrapper here doubled the phone gutter (p2).
+ */
+export function PageGrid({ children }: { children: ReactNode }) {
+  return <>{children}</>
 }
 
 /** Thin rule, then the row title (h2) and an optional mono note on the right. */
@@ -83,17 +81,23 @@ const RATIO = { "16/9": "aspect-[16/9]", "16/10": "aspect-[16/10]", "4/3": "aspe
  * Demo / photo slot. src: null → an empty frame with "[PLACEHOLDER]" (no fake media).
  * Videos are muted, looping, and only play when visible and motion is allowed (DemoVideo).
  */
-export function MediaFrame({ media, ratio = "16/9", className }: {
-  media: Photo; ratio?: keyof typeof RATIO; className?: string
+export function MediaFrame({ media, ratio = "16/9", className, label }: {
+  media: Photo; ratio?: keyof typeof RATIO; className?: string;
+  /** What the empty slot is for ("Demo video", "Photo"): shown above [PLACEHOLDER]. */
+  label?: string
 }) {
   const frame = `relative ${RATIO[ratio]} w-full ${className ?? ""}`
   if (media.src == null) {
     return (
       <div
-        className={`${frame} flex items-center justify-center border border-dashed border-white/[0.2] bg-[linear-gradient(rgba(255,255,255,0.035)_1px,transparent_1px),linear-gradient(90deg,rgba(255,255,255,0.035)_1px,transparent_1px)] bg-[size:24px_24px]`}
+        role="img"
+        aria-label={label ? `${label}: ${PLACEHOLDER}` : PLACEHOLDER}
+        data-placeholder=""
+        className={`${frame} flex flex-col items-center justify-center gap-1 border border-dashed border-white/[0.2] bg-[linear-gradient(rgba(255,255,255,0.035)_1px,transparent_1px),linear-gradient(90deg,rgba(255,255,255,0.035)_1px,transparent_1px)] bg-[size:24px_24px]`}
       >
         <Ticks />
-        <Ph text={media.alt} className="text-[12px]" />
+        {label && <span aria-hidden="true" className="font-mono text-[11px] uppercase tracking-[0.08em] text-[var(--sg-ink-2)]">{label}</span>}
+        <span aria-hidden="true"><Ph text={PLACEHOLDER} className="text-[12px]" /></span>
       </div>
     )
   }

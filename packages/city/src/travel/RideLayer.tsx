@@ -16,6 +16,9 @@
 //                  every L2 material (buildings, planes, labels, project line), without touching their
 //                  shaders. ONE extra draw call (the full-screen quad).
 //   Budget: LeadLight 1 + crossfade 1 = RIDE.maxExtraDrawCalls (2), and only during a ride.
+//   Station dive (lane S1, travel/dive.ts): while the dive (or a parked dive) is active its `l2` replaces
+//   the ride's. With a render region (CityApi.setRenderRegion, a page's header band) every pass is
+//   scissored to the band and the L1 copy covers only the band's box; off-screen, nothing is drawn.
 import { useEffect, useMemo, type RefObject } from "react"
 import { useFrame, useThree } from "@react-three/fiber"
 import * as THREE from "three"
@@ -29,6 +32,7 @@ import type { TravelIndex } from "./data"
 import { rideGeometry, sampleRide, type RideGeometry, type RideSample, type RideTrack } from "./geometry"
 import { rideSchedule, scheduleFor, type RideSchedule } from "./schedule"
 import { evalRide, rideFrame, type RideFrame, type RideView } from "./pose"
+import { regionBox, regionBoxOf, type DiveState, type RegionBox } from "./dive"
 
 /** Shared, mutable ride state: one per <City>. setRidePose writes the pose; the frame loop reads it. */
 export interface RideState {
@@ -196,31 +200,37 @@ const fadeVertex = /* glsl */ `
   void main() { gl_Position = vec4(position.xy, 0.0, 1.0); }
 `
 // The copied L1 frame, texel for texel (sRGB values as they sit in the framebuffer: no conversion).
+// uOrigin: the copied box's corner in drawing-buffer px (0, 0 for the full canvas; the band's with a render region).
 const fadeFragment = /* glsl */ `
   uniform sampler2D uL1;
   uniform float uAlpha;
-  void main() { gl_FragColor = vec4(texelFetch(uL1, ivec2(gl_FragCoord.xy), 0).rgb, uAlpha); }
+  uniform vec2 uOrigin;
+  void main() { gl_FragColor = vec4(texelFetch(uL1, ivec2(gl_FragCoord.xy - uOrigin), 0).rgb, uAlpha); }
 `
 
 /** Takes over r3f's render (priority 1). See the file header. */
-export function LayerRenderer({ state, l1, l2, between }: {
+export function LayerRenderer({ state, l1, l2, between, dive = null }: {
   state: RideState
   l1: RefObject<THREE.Object3D | null>
   l2: RefObject<THREE.Object3D | null>
   between: RefObject<THREE.Object3D | null>
+  dive?: DiveState | null
 }) {
   const gl = useThree(s => s.gl)
   const fade = useMemo(() => {
     const material = new THREE.ShaderMaterial({
       vertexShader: fadeVertex, fragmentShader: fadeFragment,
-      uniforms: { uL1: { value: null as THREE.Texture | null }, uAlpha: { value: 0 } },
+      uniforms: { uL1: { value: null as THREE.Texture | null }, uAlpha: { value: 0 }, uOrigin: { value: new THREE.Vector2() } },
       transparent: true, depthTest: false, depthWrite: false,
     })
     const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), material)
     quad.frustumCulled = false
     const scene = new THREE.Scene()
     scene.add(quad)
-    return { material, quad, scene, camera: new THREE.OrthographicCamera(), tex: null as THREE.FramebufferTexture | null, size: new THREE.Vector2() }
+    return {
+      material, quad, scene, camera: new THREE.OrthographicCamera(), tex: null as THREE.FramebufferTexture | null, size: new THREE.Vector2(),
+      box: regionBoxOf(), at: new THREE.Vector2(),
+    }
   }, [])
   useEffect(() => () => { fade.quad.geometry.dispose(); fade.material.dispose(); fade.tex?.dispose() }, [fade])
   // Several gl.render calls per frame during a ride: count them all (the ?perf probe reads gl.info).
@@ -232,7 +242,21 @@ export function LayerRenderer({ state, l1, l2, between }: {
 
   useFrame(({ gl, scene, camera }) => {
     gl.info.reset()
-    const k = state.frame.active ? state.frame.l2 : 1
+    // The page's header band (lane S1): scissor every pass to it; off-screen → draw nothing.
+    let region: RegionBox | null = null
+    if (dive?.region) {
+      const rect = gl.domElement.getBoundingClientRect()
+      region = regionBox(dive, rect, window.scrollY, gl.getPixelRatio(), fade.box)
+      if (region && !region.visible) return
+    }
+    if (region) { gl.setScissorTest(true); gl.setScissor(region.x, region.y, region.w, region.h) }
+    try { drawLayers(gl, scene, camera, region) } finally {
+      if (region) { gl.setScissorTest(false); gl.setScissor(0, 0, gl.domElement.clientWidth, gl.domElement.clientHeight) }
+    }
+  }, 1)
+
+  function drawLayers(gl: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.Camera, region: RegionBox | null) {
+    const k = dive?.frame.active ? dive.frame.l2 : state.frame.active ? state.frame.l2 : 1
     const a = l1.current, b = l2.current, m = between.current
     if (k >= 0.999 || !a || !b) { gl.render(scene, camera); return }
 
@@ -242,14 +266,20 @@ export function LayerRenderer({ state, l1, l2, between }: {
     gl.render(scene, camera)
     // 2. Keep it: framebuffer → texture. RGBA8, no colour space (raw sRGB bytes), nearest, no mips:
     //    the same FramebufferTexture copy three's Lensflare makes from an alpha:false canvas.
-    gl.getDrawingBufferSize(fade.size)
-    const w = Math.max(1, Math.floor(fade.size.x)), h = Math.max(1, Math.floor(fade.size.y))
+    //    With a render region only the band's box is copied (its texel (0, 0) = the box's corner).
+    let w: number, h: number
+    if (region) { w = Math.max(1, region.bw); h = Math.max(1, region.bh); fade.at.set(region.bx, region.by) }
+    else {
+      gl.getDrawingBufferSize(fade.size)
+      w = Math.max(1, Math.floor(fade.size.x)); h = Math.max(1, Math.floor(fade.size.y)); fade.at.set(0, 0)
+    }
     if (!fade.tex || fade.tex.image.width !== w || fade.tex.image.height !== h) {
       fade.tex?.dispose()
       fade.tex = new THREE.FramebufferTexture(w, h)
       fade.material.uniforms.uL1.value = fade.tex
     }
-    gl.copyFramebufferToTexture(fade.tex)
+    fade.material.uniforms.uOrigin.value.copy(fade.at)
+    gl.copyFramebufferToTexture(fade.tex, fade.at)
     // 3. L2 and the entrances on top, depth kept, no clear (a Color background always clears).
     a.visible = false
     b.visible = true
@@ -264,6 +294,6 @@ export function LayerRenderer({ state, l1, l2, between }: {
     gl.autoClear = autoClear
     scene.background = bg
     a.visible = true
-  }, 1)
+  }
   return null
 }

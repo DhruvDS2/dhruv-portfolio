@@ -36,10 +36,11 @@ import type { useRouter } from "next/navigation"
 import type { CityApi, ScreenRect, SectionId, TransitionPhase, TravelPath, TravelTarget } from "@dhruv/city"
 import { TRANSITION } from "@dhruv/city/constants"
 import {
-  getTravelPath, isSectionId, loadTravel, parseTarget, rideCursor, rideSchedule, type RideSchedule, type TravelIndex,
+  deepLinkDive, defaultBandRect, getTravelPath, isSectionId, loadTravel, parseTarget, rideCursor, rideSchedule,
+  type RideSchedule, type TravelIndex,
 } from "@dhruv/city/travel"
 import {
-  BACK, ENTER, applyOverlayState, buildStationTimeline, easeInOut,
+  BACK, ENTER, applyOverlayState, applyStationState, buildStationTimeline, easeInOut,
   type Gsap, type StationCamera, type StationLayerElements, type StationOverlayElements,
 } from "@dhruv/ui/transition"
 import { legRanges, tripLengthM, type LegRange, type RideHudHandle } from "@dhruv/ui/travel"
@@ -89,6 +90,11 @@ export interface TripRecord {
   endedAt: number | null
   /** The segment the trip was cut at by an interrupt, else null. */
   interrupted: string | null
+  /** Where DIVE grew from: "station" (S1's arrival platform after a ride), "chip" (S5's tapped phone
+   *  chip), "label" (the zone slab, map pose), "centre" (S2's fallback), or null (no DIVE ran). */
+  diveFrom: string | null
+  /** That rect (viewport px), as resolved when DIVE first rendered. */
+  diveRect: ScreenRect | null
   /** location.pathname when the trip ended. */
   url: string | null
 }
@@ -260,26 +266,36 @@ function setOverlayLabel(text: string) {
   if (l && l.textContent !== text) l.textContent = text
 }
 
-/** Where DIVE grows from: the tapped phone chip (S5), else the zone's label slab (S1), else S2's centred 20px rect. */
-function diveRect(id: SectionId, phone: boolean): ScreenRect | null {
+/**
+ * Where DIVE grows from (resolved when DIVE first renders):
+ *   after a ride   the arrival platform in the ride camera (S1 getStationRect; s1-to-i "For T4" #3),
+ *   phone chip     the tapped chip (S5 `city:dive-origin`) when no ride preceded,
+ *   otherwise      the zone's label slab in the map pose (S1 getLabelRect), else S2's centred rect.
+ */
+function diveRect(id: SectionId, phone: boolean, afterRide: boolean): ScreenRect | null {
+  const note = (from: string, r: ScreenRect | null) => {
+    if (trip && !trip.record.diveFrom) { trip.record.diveFrom = r ? from : "centre"; trip.record.diveRect = r && { ...r } }
+    return r
+  }
+  if (afterRide) {
+    const r = B?.getApi()?.getStationRect(id) ?? null
+    if (r) return note("station", r)
+  }
   const o = diveOrigin
   if (phone && o && o.id === id && performance.now() - o.at < DIVE_ORIGIN_TTL_MS) {
     diveOrigin = null
-    return o.rect
+    return note("chip", o.rect)
   }
   const r = camera.getLabelRect(id)
   if (r) labelRects.set(id, r)
-  return r
+  return note("label", r)
 }
 /** Where UNDIVE shrinks to: the slab in the map pose (S1), else the rect cached at DIVE time. */
 const undiveRect = (id: SectionId): ScreenRect | null => camera.getLabelRect(id) ?? labelRects.get(id) ?? null
 
-/** On phones the dive starts from a 20px rounded rect (S5); S2's driver rounds 4px → 0. */
-function phoneRadius(e: number) {
-  const clip = B?.overlay()?.clip
-  if (!clip || !clip.style.clipPath) return
-  const r = TRANSITION.phoneDiveRadiusPx * (1 - e)
-  clip.style.clipPath = clip.style.clipPath.replace(/round\s+[\d.]+px\s*\)\s*$/, `round ${r.toFixed(2)}px)`)
+/** Which station the dive latches (sticky in S1): a project page dives into its own station. */
+function setDiveStation(target: TravelTarget) {
+  B?.getApi()?.setDiveStation(parseTarget(target)?.slug ? target : null)
 }
 
 function pathFor(from: SectionId, to: TravelTarget): TravelPath | null {
@@ -324,6 +340,21 @@ function loadIndex(): Promise<TravelIndex | null> {
   return indexLoad
 }
 const ensureLoaded = () => Promise.all([loadGsap(), loadIndex()])
+
+/** The map's own trips are in (City loads travel.json + subway.json after its first settle). */
+const cityPathsReady = () => !!B?.getApi()?.getTravelPath("about", "experience")
+/**
+ * Project trips need the map's subway data and project line (CityApi.getTravelPath); section trips
+ * fall back to travel.json alone. A click that comes in before City has its data waits for it
+ * (≤ CITY_PATHS_WAIT_MS) rather than skipping the ride.
+ */
+const CITY_PATHS_WAIT_MS = 4000
+async function waitForCityPaths(): Promise<void> {
+  const t0 = performance.now()
+  while (!cityPathsReady() && performance.now() - t0 < CITY_PATHS_WAIT_MS) {
+    await new Promise((r) => window.setTimeout(r, 100))
+  }
+}
 
 // ── URL ──────────────────────────────────────────────────────────────────────
 /**
@@ -383,7 +414,10 @@ function enterPhases(target: TravelTarget, r: RideCtx | null) {
   return (ph: TransitionPhase, edge: "start" | "end") => {
     if (finishing && edge === "start") return
     if (edge === "start") setPhaseAttr(ph)
-    if (ph === "dive" && edge === "end") resetRide(r) // t2-to-i: after the dive, pose 0/0
+    if (ph === "dive" && edge === "start") setDiveStation(target)
+    // Fully dived (dive = 1): the ride goes back to pose 0/0 under the latched dive, invisibly, so
+    // UNDIVE later lands on the map (t2-to-i; s1-to-i "For T4" #1: never while 0 < dive < 1).
+    if (ph === "dive" && edge === "end") resetRide(r)
     if (ph === "fold" && edge === "start") { updateUrl(target); holdFor(url) }
     if (ph === "fold" && edge === "end") window.dispatchEvent(new Event(FOLD_END_EVENT))
   }
@@ -407,16 +441,15 @@ function buildMotion(from: Rest, dest: Destination, o: { phone: boolean; fadeHom
     tl.add(child, now())
     seg("undive", "undive", child.duration(), { kind: "map", station: id })
   }
-  const addLeave = (fromTarget: TravelTarget, r: RideCtx) => {
-    // Out of the dive and down through the entrance in one move: dive 1 → 0 while descend 0 → 1,
-    // and the dived overlay (25% teal + big name) fades so the ride is seen clear.
-    const id = sectionOf(fromTarget)
+  const addLeave = (r: RideCtx) => {
+    // Page → page: the descend starts from the dived pose (S1 parks it when a ride starts while
+    // dive = 1; s1-to-i "For T4" #2: no undive, no setDivePose(old, 0)), and the dived overlay
+    // (25% teal + the old name) fades so the ride is seen clear.
     drive(tl, now(), r.sched.descend, (x) => {
       const e = easeInOut(x)
       r.pose.descend = e
       r.pose.ride = 0
       applyRide(r)
-      camera.setDivePose(id, { dive: 1 - e, band: 0 })
       const els = B?.overlay()
       if (!els) return
       if (x >= 1) applyOverlayState(els, "map")
@@ -457,16 +490,15 @@ function buildMotion(from: Rest, dest: Destination, o: { phone: boolean; fadeHom
     const id = sectionOf(target)
     const child = buildStationTimeline({
       gsap: g, phase: ENTER, id, camera, layer, rows: rowsFor(urlFor(target)), label: labelOf(target),
-      fromRect: () => diveRect(id, o.phone), onPhase: enterPhases(target, r),
+      fromRect: () => diveRect(id, o.phone, !!r), onPhase: enterPhases(target, r),
+      fromRadiusPx: o.phone ? TRANSITION.phoneDiveRadiusPx : undefined,
     })
     const start = now()
     tl.add(child, start)
-    // Alongside DIVE, after S2's own setters: the HUD sinks away, phones round the clip from 20px,
-    // and "/"'s content (if still showing) gives way to the layer.
+    // Alongside DIVE: the HUD sinks away and "/"'s content (if still showing) gives way to the layer.
     drive(tl, start, TRANSITION.dive, (x) => {
       const e = easeInOut(x)
       if (r) for (const h of B?.huds() ?? []) h?.setReveal(1 - e)
-      if (o.phone) phoneRadius(e)
       if (o.fadeHome && homeFade > 1 - e) setHomeFade(1 - e)
     })
     seg("dive", "dive", TRANSITION.dive, { kind: "dived", target })
@@ -493,7 +525,7 @@ function buildMotion(from: Rest, dest: Destination, o: { phone: boolean; fadeHom
       else {
         const p = pathFor(sectionOf(cur.target), dest)
         const r = p ? rideCtx(p, o.phone) : null
-        if (r) { addLeave(cur.target, r); addRide(r); addEnter(dest, r) }
+        if (r) { addLeave(r); addRide(r); addEnter(dest, r) }
         else { addUndive(cur.target, false); addEnter(dest, null) }
       }
       break
@@ -689,6 +721,8 @@ function begin(dest: Destination, opts: TravelOptions): Trip | null {
     startedAt: Math.round(performance.now()),
     endedAt: null,
     interrupted: null,
+    diveFrom: null,
+    diveRect: null,
     url: null,
   }
   records.push(record)
@@ -724,6 +758,7 @@ async function navigate(dest: Destination, opts: TravelOptions = {}): Promise<Tr
     return null
   }
   await ensureLoaded()
+  if (dest !== "map" && parseTarget(dest)?.slug && index && !cityPathsReady()) await waitForCityPaths()
   if (token !== navToken) return null // a later click won
   if (!canTravel()) { plainNavigate(dest); return null }
   if (trip) {
@@ -822,18 +857,24 @@ export function routeCommitted(pathname: string) {
   syncRest()
 }
 
-/** Puts the camera and the layer at `rest` with no animation (the deep link: S2's deepLink build). */
+/**
+ * Puts the camera and the layer at `rest` with no animation. A page (deep link, or a route reached
+ * without a trip): S1's deepLinkDive (folded camera on the page's own station, band frame, band
+ * region) + the layer's folded state, which is exactly S3's server HTML.
+ */
 function syncRest() {
   if (restSynced || trip) return
   const api = B?.getApi()
-  if (!api || !B?.overlay()) return
+  const els = layer()
+  if (!api || !els) return
   if (rest.kind === "page") {
-    if (!G) { void loadGsap().then(() => syncRest()); return }
-    const target = rest.target
-    // TODO(S1): swap for S1's deep-link helper when it lands; today the dive stub + S3's server HTML.
-    buildStationTimeline({
-      gsap: G, phase: ENTER, id: sectionOf(target), camera, layer, rows: rowsNow, label: labelOf(target), deepLink: true,
-    })
+    resetRide(null)
+    // The band at scroll 0 frames the station; the region is the band where it is now (S1 follows the scroll).
+    const now = getBandRect() ?? defaultBandRect()
+    const atTop = { ...now, y: now.y + window.scrollY }
+    deepLinkDive(api, rest.target, { band: atTop, region: false })
+    api.setRenderRegion(now)
+    applyStationState(els, "folded", { rows: rowsNow() })
   } else {
     resetRide(null)
     normalize(rest)
@@ -870,6 +911,8 @@ interface TravelDebug {
   duration(): number
   openZone(id: SectionId): void
   openProject(slug: string): void
+  /** The live camera, for QA: S1's station rect (current camera) and slab rect (map pose) for `id`. */
+  probe(id: SectionId): { stationRect: ScreenRect | null; labelRect: ScreenRect | null; band: ScreenRect | null }
 }
 declare global {
   interface Window { __travel?: TravelDebug }
@@ -877,7 +920,7 @@ declare global {
 
 function debugHook(): TravelDebug {
   return {
-    ready: () => !!G && !!index && canTravel(),
+    ready: () => !!G && !!index && canTravel() && cityPathsReady(),
     busy: () => !!trip,
     rest: () => (rest.kind === "page" ? `page:${rest.target}` : `${rest.kind}:${stationOf(rest)}`),
     trips: () => records.slice(),
@@ -893,6 +936,10 @@ function debugHook(): TravelDebug {
     duration: () => trip?.tl.duration() ?? 0,
     openZone: openSection,
     openProject,
+    probe: (id) => {
+      const api = B?.getApi()
+      return { stationRect: api?.getStationRect(id) ?? null, labelRect: api?.getLabelRect(id) ?? null, band: getBandRect() }
+    },
   }
 }
 
@@ -923,20 +970,7 @@ export function bindTravel(binding: TravelBinding): () => void {
     e.stopImmediatePropagation()
     void navigate(d, { source: "popstate" })
   }
-  // PERF (TRANSITIONS-RUN): while a page is open the canvas renders only the band; keep the
-  // region on the band as it scrolls (CityStage pauses the canvas once the band is gone).
-  let raf = 0
-  const onScroll = () => {
-    if (raf) return
-    raf = requestAnimationFrame(() => {
-      raf = 0
-      if (trip || rest.kind !== "page") return
-      const r = getBandRect()
-      if (!r) return
-      const top = Math.max(0, r.y), bottom = Math.min(window.innerHeight, r.y + r.height)
-      if (bottom > top) camera.setRenderRegion({ x: r.x, y: top, width: r.width, height: bottom - top })
-    })
-  }
+  // (The band's render region follows the page scroll and pauses off-screen inside S1's renderer.)
 
   // Input modality for focusOnMap(): the last key press (not a lone modifier) vs the last pointer press.
   const onKeyDown = (e: KeyboardEvent) => {
@@ -948,8 +982,6 @@ export function bindTravel(binding: TravelBinding): () => void {
   window.addEventListener("pointerdown", onPointerDown, true)
   window.addEventListener("click", onClick, true)
   window.addEventListener("popstate", onPop, true)
-  window.addEventListener("scroll", onScroll, { passive: true })
-  window.addEventListener("resize", onScroll)
   window.__travel = debugHook()
   if (committed) { lastReported = null; routeCommitted(committed) }
 
@@ -963,9 +995,6 @@ export function bindTravel(binding: TravelBinding): () => void {
     window.removeEventListener("pointerdown", onPointerDown, true)
     window.removeEventListener("click", onClick, true)
     window.removeEventListener("popstate", onPop, true)
-    window.removeEventListener("scroll", onScroll)
-    window.removeEventListener("resize", onScroll)
-    if (raf) cancelAnimationFrame(raf)
     if (B === binding) B = null
   }
 }

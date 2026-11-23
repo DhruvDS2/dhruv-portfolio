@@ -1,0 +1,57 @@
+{
+  "task": "p2-experience",
+  "when": "2026-11-22T23:30:56.654Z",
+  "browser": "chromium new-headless (ANGLE/Metal GPU)",
+  "url": "http://localhost:3310/experience",
+  "server": "external",
+  "app": {
+    "desktop": {
+      "files": [
+        {
+          "t": 2,
+          "file": "docs/screens/p2-experience/app-desktop-t2s.png"
+        }
+      ],
+      "perf": {
+        "drawCallsMedian": 26,
+        "drawCallsMax": 26,
+        "trianglesMedian": 692826,
+        "fps": 60,
+        "renderedFrames": 119,
+        "offscreenDrawCallsMax": 0,
+        "firstDrawMs": 1159,
+        "longestFrameGapMs": 483,
+        "gpu": "ANGLE (Apple, ANGLE Metal Renderer: Apple M2, Unspecified Version)",
+        "cityPerf": null
+      },
+      "errors": []
+    },
+    "mobile": {
+      "files": [
+        {
+          "t": 2,
+          "file": "docs/screens/p2-experience/app-mobile-t2s.png"
+        }
+      ],
+      "perf": {
+        "drawCallsMedian": 26,
+        "drawCallsMax": 26,
+        "trianglesMedian": 692490,
+        "fps": 60,
+        "renderedFrames": 119,
+        "offscreenDrawCallsMax": 0,
+        "firstDrawMs": 413,
+        "longestFrameGapMs": 83,
+        "gpu": "ANGLE (Apple, ANGLE Metal Renderer: Apple M2, Unspecified Version)",
+        "cityPerf": null
+      },
+      "errors": []
+    }
+  },
+  "preview": {},
+  "variants": {},
+  "data": {
+    "cityBinRawBytes": 1388809,
+    "cityBinGzipBytes": 1120458
+  }
+}

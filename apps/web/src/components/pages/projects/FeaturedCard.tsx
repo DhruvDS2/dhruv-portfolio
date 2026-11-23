@@ -9,17 +9,17 @@ import { BigMetric, ChipList, ContentLink, LineTag, MediaFrame } from "./parts"
  * links. The 3px top edge is the category's route color (the platform edge of its line).
  * References: Framer features grid (bordered cell, quiet hover), Roboto Studio (corner ticks).
  */
-export function FeaturedCard({ item }: { item: FeaturedProject }) {
+export function FeaturedCard({ item, demoLabel, statusLabel }: { item: FeaturedProject; demoLabel: string; statusLabel: string }) {
   const { project: p, demo, metric, category } = item
   return (
     <li className="group/card relative grid grid-cols-1 border border-white/[0.16] bg-white/[0.015] transition-colors duration-150 hover:border-white/[0.4] lg:grid-cols-12">
       <span aria-hidden="true" className="absolute inset-x-0 -top-px h-[3px]" style={{ background: category.color }} />
       <div className="p-4 md:p-6 lg:col-span-7 lg:pr-3">
         {/* lg+: the frame fills the card's height next to the text column (no dead space under it). */}
-        <MediaFrame media={demo} ratio="16/10" className="lg:aspect-auto lg:h-full lg:min-h-[320px]" />
+        <MediaFrame media={demo} ratio="16/10" label={demoLabel} className="lg:aspect-auto lg:h-full lg:min-h-[320px]" />
       </div>
       <div className="flex flex-col gap-5 px-4 pb-6 md:px-6 lg:col-span-5 lg:py-7 lg:pl-5">
-        <LineTag category={category} extra={[p.year, p.status]} />
+        <LineTag category={category} extra={[p.year, statusLabel]} />
         <h3 className="m-0 text-[28px] font-bold leading-[1.05] tracking-[-0.025em] md:text-[34px]">
           <Link href={`/projects/${p.slug}`} className={CARD_LINK}>
             {p.name}

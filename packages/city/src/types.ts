@@ -74,13 +74,18 @@ export interface CityApi {
   resetView(): void
   onHover?(id: SectionId | null): void
   // Station dive (S1 implements; S2/S4 consume; stubs until S1 lands):
-  /** Zone label slab on screen (Vector3.project). While dived or folded it returns the rect in the MAP pose
-   *  (the undive target), not the dollied-in camera's (s2-to-i #2). */
+  /** Zone label slab on screen (Vector3.project). Always the MAP pose: the map params before any ride or
+   *  dive (the UNDIVE target), not the dollied-in camera's (s2-to-i #2, s1-to-i #2). */
   getLabelRect(id: SectionId): ScreenRect | null
   frameBand(id: SectionId, rect: ScreenRect): Promise<void>  // centre the station inside the page's header band
   setRenderRegion(rect: ScreenRect | null): void             // scissor to the band (30fps cap); null = full canvas
   /** Called every frame by the master timeline: pose → camera transform, then invalidate(). S1 implements. */
   setDivePose(id: SectionId, pose: Readonly<DivePose>): void
+  /** The station the dive dollies into, on screen in the CURRENT camera: a TRANSITION.phoneDiveRadiusPx square
+   *  (viewport px). After a ride, the arrival platform. DIVE after a ride grows from here (S1). */
+  getStationRect(id: SectionId): ScreenRect | null
+  /** Dive into a project's station ("project:<slug>") instead of the section's own; null = the section's. Sticky (S1). */
+  setDiveStation(target: TravelTarget | null): void
   // Subway ride (docs/RIDE-RUN.md; T2 implements the camera half, T4 the wiring):
   /** The trip from the current station to `to` (travel.json, extended along the project line for "project:<slug>"). */
   getTravelPath(from: SectionId, to: TravelTarget): TravelPath | null

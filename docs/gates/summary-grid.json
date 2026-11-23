@@ -1,0 +1,54 @@
+[
+  {
+    "label": "Map",
+    "errors": []
+  },
+  {
+    "label": "Ride mid-way (About → Experience)",
+    "errors": []
+  },
+  {
+    "label": "Station dive (mid-dive)",
+    "errors": []
+  },
+  {
+    "label": "About",
+    "errors": []
+  },
+  {
+    "label": "Globe (/about)",
+    "errors": []
+  },
+  {
+    "label": "Projects",
+    "errors": []
+  },
+  {
+    "label": "Project detail (Faxtract)",
+    "errors": []
+  },
+  {
+    "label": "Experience",
+    "errors": []
+  },
+  {
+    "label": "Interests",
+    "errors": []
+  },
+  {
+    "label": "Life",
+    "errors": []
+  },
+  {
+    "label": "Say hi",
+    "errors": []
+  },
+  {
+    "label": "Mobile map (390×844)",
+    "errors": []
+  },
+  {
+    "label": "Mobile About (390×844)",
+    "errors": []
+  }
+]

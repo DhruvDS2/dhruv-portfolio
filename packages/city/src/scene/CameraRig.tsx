@@ -6,6 +6,7 @@ import { CAMERA, FRAMING, ZOOM } from "../constants"
 import { project } from "../projection"
 import { fromTouch, useTouchGestures, type TouchGestureApi } from "../hooks/useTouchGestures"
 import { blendRideCamera, camParams, type RideFrame } from "../travel/pose"
+import { diveNeedsView, diveView, publishCamera, stepDive, type DiveState } from "../travel/dive"
 
 const DEG = Math.PI / 180
 // Correction 1: the mock's tilt=56° is measured from straight down, i.e. 34°
@@ -82,6 +83,9 @@ const _look = new THREE.Vector3()
 // Ride (lane T2): this frame's map params, and what is applied (= map outside a ride).
 const _map = camParams()
 const _cam = camParams()
+// Dive (lane S1): what is applied while diving, and the view it is framed in.
+const _dive = camParams()
+const _view = diveView()
 
 function basis(pitch: number, yaw: number) {
   _euler.set(pitch, yaw, 0, "YXZ")
@@ -115,6 +119,7 @@ export function CameraRig({
   pivot,
   startView = null,
   ride = null,
+  dive = null,
 }: {
   reducedMotion: boolean
   pitchDeg?: number
@@ -126,8 +131,11 @@ export function CameraRig({
   /** The subway ride (travel/RideLayer.tsx): its frame, evaluated earlier in the same frame. Inactive
    *  (pose 0/0) → the map view, untouched; active → blendRideCamera(map, frame). */
   ride?: { frame: RideFrame } | null
+  /** The station dive (travel/dive.ts), blended after the ride: pose 0/0 → the camera above, untouched. */
+  dive?: DiveState | null
 }) {
   const { camera, gl, size } = useThree()
+  const invalidate = useThree(s => s.invalidate)
   // `focus` is the world point drawn at the framing rect's centre (`anchor`, px from the
   // canvas centre). The camera looks at focus − anchor/zoom, so parallax rotates the city
   // in place and zoom-to-cursor keeps the point under the cursor fixed.
@@ -140,6 +148,7 @@ export function CameraRig({
   const parallax = useRef({ yaw: 0, tilt: 0, tYaw: 0, tTilt: 0 })
   // Touch: pan / pinch / double tap (hooks/useTouchGestures). The input effect below fills the api.
   const touchApi = useRef<TouchGestureApi | null>(null)
+  const fitted = useRef(false) // the default view has been fitted (getLabelRect needs real map params)
   const lastTouchMs = useTouchGestures(gl.domElement, touchApi)
   const pitch = pitchDeg * DEG
   const yaw = yawDeg * DEG
@@ -172,6 +181,7 @@ export function CameraRig({
     const e = extent(pts)
     const zoom = Math.min(rw / ((e.maxU - e.minU) * FIT_MARGIN), rh / ((e.maxV - e.minV) * FIT_MARGIN))
     fitZoom.current = zoom
+    fitted.current = true
 
     if (islandPoints) {
       const isl = extent(islandPoints)
@@ -294,6 +304,14 @@ export function CameraRig({
   // The ride's focus, published as camera.userData.focus while riding (window-light fade).
   const rideFocus = useRef(new THREE.Vector3())
 
+  // The dive's setters ask for frames (frameloop "demand" while a page's band region renders).
+  useEffect(() => {
+    if (!dive) return
+    dive.invalidate = invalidate
+    dive.canvas = gl.domElement
+    return () => { dive.invalidate = null; dive.canvas = null }
+  }, [dive, invalidate, gl])
+
   // Apply zoom + placement (+ eased parallax) every frame. Refs only, no React state.
   useFrame(() => {
     const ortho = camera as OrthographicCamera
@@ -308,11 +326,28 @@ export function CameraRig({
     _map.ax = anchor.current.x; _map.ay = anchor.current.y
     _map.pitch = pitch + p.tilt; _map.yaw = yaw + p.yaw
     const riding = !!ride?.frame.active
-    const c = riding ? blendRideCamera(_map, ride!.frame, _cam) : _map
+    // Page → page (lane S1): a ride that starts while dived descends from the parked dive pose.
+    const from = riding && dive?.park ? dive.park : _map
+    const r = riding ? blendRideCamera(from, ride!.frame, _cam) : _map
+    // The station dive (lane S1), after the ride: idle → `r` itself.
+    let c = r
+    if (dive) {
+      let view = null
+      if (diveNeedsView(dive)) {
+        const rect = gl.domElement.getBoundingClientRect()
+        const fr = framingRect(size.width, size.height)
+        _view.width = size.width; _view.height = size.height; _view.rectWidth = fr.x1 - fr.x0
+        _view.phone = size.width < FRAMING.mobileBreakpointPx
+        _view.left = rect.left; _view.top = rect.top; _view.vw = window.innerWidth; _view.vh = window.innerHeight
+        view = _view
+      }
+      c = stepDive(dive, r, ride?.frame ?? null, view, _dive)
+      publishCamera(dive, _map, c, size.width, size.height, pivot[1] * 2, fitted.current)
+    }
     const z = c.zoom
     if (Math.abs(ortho.zoom - z) > 1e-4) { ortho.zoom = z; ortho.updateProjectionMatrix() }
     camera.userData.zoomFactor = z / fitZoom.current
-    camera.userData.focus = riding ? rideFocus.current.set(c.fx, c.fy, c.fz) : focus.current
+    camera.userData.focus = c !== _map ? rideFocus.current.set(c.fx, c.fy, c.fz) : focus.current
     basis(c.pitch, c.yaw)
     camera.quaternion.copy(_q)
     // Look point: offset from focus so focus lands on the framing rect's centre.

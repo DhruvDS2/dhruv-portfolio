@@ -122,6 +122,8 @@ const clamp01 = (v: number) => Math.min(1, Math.max(0, v))
 // keep off each other: the landmark labels (LandmarkLabels, handoff zc-to-i.md) win, the
 // project labels avoid them, and publish their own for anything placed after them.
 const LANDMARK_BOXES = "landmarkLabelBoxes"
+const ZONE_BOXES = "zoneLabelBoxes"
+const OBSTACLES: unknown[] = []
 const PROJECT_BOXES = "projectLabelBoxes"
 const isBox = (b: unknown): b is Box =>
   Array.isArray(b) && b.length === 4 && b.every(v => typeof v === "number")
@@ -315,8 +317,14 @@ function Line({ path, stations, reducedMotion, onOpen, mountAt }: {
     const fade = reducedMotion ? 1 : Math.min(1, delta / MOTION.labelFadeS)
     const lineHalf = 0.5 * w.core * LINE_STYLE.coreFrac * w.scale + LINE_STYLE.casingPx * w.scale + LABEL.lineClearPx
     st.placed.length = 0
+    // Obstacles: the placed landmark labels and the zone label slabs (Lane E publishes
+    // cam.userData.zoneLabelBoxes, same convention; e-to-i.md #4). One scratch array, no per-frame alloc.
     const shared: unknown = cam.userData[LANDMARK_BOXES]
-    const landmarkBoxes: readonly unknown[] = Array.isArray(shared) ? shared : []
+    const zoneShared: unknown = cam.userData[ZONE_BOXES]
+    OBSTACLES.length = 0
+    if (Array.isArray(shared)) for (const b of shared) OBSTACLES.push(b)
+    if (Array.isArray(zoneShared)) for (const b of zoneShared) OBSTACLES.push(b)
+    const landmarkBoxes: readonly unknown[] = OBSTACLES
     const wantLabel = (k: number) => marks.alpha[k] > 0.5 && (k === hv || stations[k].featured)
     const order = st.order, placedAt = st.placedAt
     order.length = 0

@@ -1,10 +1,11 @@
 import Link from "next/link"
 import type { ReactNode } from "react"
+import { pageLabels } from "@/content/pages"
 import type { CaseStudy, StopRef } from "@/content/types"
 import { BigMetric, ChipList, ContentLink, LineTag, MediaFrame, PageGrid, Ph } from "./parts"
 
 /**
- * /projects/[slug]: sign → hero video → problem → approach → results (metric cards) → stack →
+ * /projects/[slug]: sign (the project's name, S3 shell) → hero video → problem → approach → results (metric cards) → stack →
  * links → next/prev "next stop" (PAGES-RUN §C). Server component, no client JS except a demo
  * video when one exists. Layout reference: Roboto Studio case study (numbered 1:3 rows,
  * centered next-project block), details.so, logged in docs/INSPIRATION.md.
@@ -12,14 +13,16 @@ import { BigMetric, ChipList, ContentLink, LineTag, MediaFrame, PageGrid, Ph } f
 export function CaseStudyBody({ cs }: { cs: CaseStudy }) {
   const p = cs.project
   const h = cs.headings
+  const L = pageLabels.projects
+  // At either end of the project line the empty slot links back to /projects.
+  const end = { label: L.endOfLine, name: L.allProjects }
   return (
     <PageGrid>
+      {/* The project's name is the station sign's h1 (S3 shell, NESTED names), so the page opens
+          on the line tag + one-liner, not a second copy of the name. */}
       <header data-row className="col-span-12 flex flex-col gap-5 lg:col-span-10">
-        <LineTag category={cs.category} extra={[p.year, p.status]} />
-        {/* TODO(S3): the station sign shows the project name as the page's h1. When S3's shell
-            lands, pass p.name to its sign (documented prop/slot) and drop this h2. */}
-        <h2 className="m-0 text-[clamp(40px,6vw,72px)] font-bold leading-[0.98] tracking-[-0.04em]">{p.name}</h2>
-        <p className="m-0 max-w-[60ch] text-[20px] leading-[1.4] text-[var(--sg-ink)] md:text-[22px]">{p.tagline}</p>
+        <LineTag category={cs.category} extra={[p.year]} />
+        <p className="m-0 max-w-[60ch] text-[20px] leading-[1.4] text-[var(--sg-ink)] md:text-[24px]">{p.tagline}</p>
         {p.route && (
           <p className="m-0 flex items-center gap-3 font-mono text-[12px] font-medium tracking-[0.08em]">
             {p.route[0]}
@@ -27,6 +30,16 @@ export function CaseStudyBody({ cs }: { cs: CaseStudy }) {
             {p.route[1]}
           </p>
         )}
+        <dl className="m-0 flex flex-wrap gap-x-8 gap-y-2 font-mono text-[12px] uppercase tracking-[0.08em]">
+          <div className="flex gap-2">
+            <dt className="text-[var(--sg-ink-2)]">{h.date}</dt>
+            <dd className="m-0 text-[var(--sg-ink)]"><Ph text={cs.date} /></dd>
+          </div>
+          <div className="flex gap-2">
+            <dt className="text-[var(--sg-ink-2)]">{h.status}</dt>
+            <dd className="m-0 text-[var(--sg-ink)]">{L.status[p.status]}</dd>
+          </div>
+        </dl>
         {cs.context.length > 0 && (
           <div className="max-w-[68ch] border-l border-white/[0.18] pl-4">
             <p className="m-0 font-mono text-[11px] uppercase tracking-[0.1em] text-[var(--sg-ink-2)]">{h.context}</p>
@@ -36,15 +49,17 @@ export function CaseStudyBody({ cs }: { cs: CaseStudy }) {
       </header>
 
       <div data-row className="col-span-12">
-        <MediaFrame media={cs.hero} ratio="16/9" />
+        <MediaFrame media={cs.hero} ratio="16/9" label={L.demo} />
       </div>
 
       <NumberedRow n={1} id="cs-problem" title={h.problem}><Prose paras={cs.problem} /></NumberedRow>
       <NumberedRow n={2} id="cs-approach" title={h.approach}><Prose paras={cs.approach} /></NumberedRow>
       <NumberedRow n={3} id="cs-results" title={h.results}>
+        {/* 1px hairlines between cards come from the gap over a light background; an odd last
+            card spans both columns so no empty grey cell shows. */}
         <ul className="m-0 grid list-none grid-cols-1 gap-px border border-white/[0.16] bg-white/[0.16] p-0 sm:grid-cols-2">
           {cs.metrics.map((s, i) => (
-            <li key={`${s.value}-${i}`} className="break-words bg-[var(--sg-bg)] p-5 md:p-6">
+            <li key={`${s.value}-${i}`} className="break-words bg-[var(--sg-bg)] p-5 sm:last:odd:col-span-2 md:p-6">
               <BigMetric stat={s} size="md" />
             </li>
           ))}
@@ -59,8 +74,8 @@ export function CaseStudyBody({ cs }: { cs: CaseStudy }) {
       </NumberedRow>
 
       <nav data-row aria-label={`${h.prev} / ${h.next}`} className="col-span-12 grid grid-cols-1 gap-4 sm:grid-cols-2">
-        <StopLink stop={cs.prev} label={h.prev} dir="prev" />
-        <StopLink stop={cs.next} label={h.next} dir="next" />
+        <StopLink stop={cs.prev} label={h.prev} dir="prev" end={end} />
+        <StopLink stop={cs.next} label={h.next} dir="next" end={end} />
       </nav>
     </PageGrid>
   )
@@ -86,21 +101,26 @@ function Prose({ paras }: { paras: string[] }) {
   )
 }
 
-/** "Next stop" signage: a black panel under a thin white rule (the nav band's rule, DESIGN.md §4). */
-function StopLink({ stop, label, dir }: { stop: StopRef | null; label: string; dir: "prev" | "next" }) {
-  if (!stop) return <div aria-hidden="true" className="hidden sm:block" />
+/**
+ * "Next stop" signage: a black panel under a thin white rule (the nav band's rule, DESIGN.md §4).
+ * Prev/next follow projects.ts order; past either end it reads "End of the line" → /projects.
+ */
+function StopLink({ stop, label, dir, end }: {
+  stop: StopRef | null; label: string; dir: "prev" | "next"; end: { label: string; name: string }
+}) {
   const right = dir === "next"
+  const href = stop ? `/projects/${stop.slug}` : "/projects"
   return (
     <Link
-      href={`/projects/${stop.slug}`}
-      rel={dir}
-      className={`group/stop flex flex-col gap-2 border-t-[1.5px] border-[var(--sg-ink)] pt-3 pb-2 text-inherit no-underline ${right ? "sm:items-end sm:text-right" : ""}`}
+      href={href}
+      rel={stop ? dir : undefined}
+      className={`group/stop flex flex-col gap-2 border-t-[1.5px] border-[var(--sg-ink)] pt-3 pb-2 text-inherit no-underline outline-offset-4 focus-visible:outline-2 focus-visible:outline-[var(--sg-ink)] ${right ? "sm:items-end sm:text-right" : ""}`}
     >
       <span className="font-mono text-[12px] uppercase tracking-[0.08em] text-[var(--sg-ink-2)]">
-        {!right && <span aria-hidden="true">← </span>}{label}{right && <span aria-hidden="true"> →</span>}
+        {!right && <span aria-hidden="true">← </span>}{stop ? label : end.label}{right && <span aria-hidden="true"> →</span>}
       </span>
       <span className="text-[24px] font-bold leading-tight tracking-[-0.02em] underline decoration-transparent decoration-2 underline-offset-[6px] group-hover/stop:decoration-[var(--sg-ink-2)] md:text-[28px]">
-        {stop.name}
+        {stop ? stop.name : end.name}
       </span>
     </Link>
   )
