@@ -1,8 +1,31 @@
 // travelTo: THE navigation function (lane T4; docs/RIDE-RUN.md, docs/TRANSITIONS-RUN.md §A–B,
-// decisions.md #19; the trip itself is the city final run's layer split, lane C4, docs/CITY-FINAL-RUN.md
-// decision 4). Every navigation between "/" and the section pages is a real subway trip on ONE gsap
-// master timeline that drives the r3f camera and layers (CityApi pose setters, no camera tweens), the
-// station page layer (@dhruv/ui/transition), the ride HUD (@dhruv/ui/travel) and the URL:
+// decisions.md #19). Every navigation between "/" and the section pages runs on ONE gsap master timeline
+// that drives the r3f camera and scene (CityApi pose setters, no camera tweens), the page DOM and the URL.
+//
+// ── REALISM RUN navigation (lane R4, decision 68; NAV.mode "platform", the default) ──────────────────
+//   map → page       DIVE → STAIRS → REVEAL: ONE eased camera move (setPlatformPose, NAV.toPlatform dive 1.2 +
+//                    stairs 1.1 s, split at s1 = dive / (dive + stairs)): the map dives to the section's street
+//                    entrance, goes down the stairs and onto the platform; "/"'s copy fades over the first 30%;
+//                    URL at STAIRS start; the page (#content) fades in (REVEAL 0.35 s; held ≤ HOLD_MS for the
+//                    route); focus at REVEAL end (FOLD_END_EVENT → the h1).
+//   page → page      ARRIVE → DOORS → DOORCLIP: the train pulls in (setTrainPose arrive, linear time: the
+//                    braking curve is in the scene) while the page fades; the doors open (eased); URL at
+//                    DOORCLIP start (held for the route); the next platform grows out of the door (the canvas
+//                    draws its view inside the rect: setPlatformClip; #content's clip-path is the same rect:
+//                    S2's clip maths, growRect / growInset); the camera is then on the new platform.
+//   same platform    CONCEAL → REVEAL (e.g. /projects ↔ /projects/<slug>, both at 14 St-Union Sq).
+//   page → map       CONCEAL → EXIT-STAIRS → PULLOUT: the page fades, then ONE eased move back up the stairs and
+//                    out to the overview (NAV.exit 0.9 + 1.1 s); URL "/" at PULLOUT start; "/" fades back in
+//                    over the last half. Pose 0/0 is the map exactly.
+//   phones           every duration × NAV.phoneScale.
+//   interrupts       a new destination during a camera move retargets from where the camera IS (no jump):
+//                    back out along the same path, then down to the new one; during CONCEAL / REVEAL / the
+//                    train, the segment finishes first (S4's rule), then the new trip starts from there.
+//   reduced motion   no camera flight: a TRANSITION.reducedMotionFade (0.2 s) crossfade, the camera cuts.
+//   deep link        the end state, no animation: the camera on the page's platform.
+//
+// ── City final run (lane C4), DORMANT behind ?travel=split (NAV.mode "split") ───────────────────────────
+// The layer split below is kept as it was (decision 68: dormant, not deleted):
 //
 //   map → page    SEPARATE → RIDE → REJOIN → DIVE → FOLD
 //   page → page   UNFOLD → SEPARATE (out of the parked dive) → RIDE → REJOIN → DIVE → FOLD
@@ -38,13 +61,13 @@
 import type { gsap } from "gsap"
 import type { useRouter } from "next/navigation"
 import type { CityApi, ScreenRect, SectionId, TransitionPhase, TravelPath, TravelTarget } from "@dhruv/city"
-import { TRANSITION } from "@dhruv/city/constants"
+import { NAV, TRANSITION } from "@dhruv/city/constants"
 import {
-  deepLinkDive, defaultBandRect, getTravelPath, isSectionId, loadTravel, parseTarget, rideCursor, tripSchedule,
-  type TripSchedule, type TravelIndex,
+  deepLinkDive, defaultBandRect, getTravelPath, hasPlatformExtras, isSectionId, loadTravel, parseTarget, poseAt, rideCursor,
+  tripSchedule, type PlatformStatus, type TripSchedule, type TravelIndex,
 } from "@dhruv/city/travel"
 import {
-  BACK, ENTER, applyOverlayState, applyStationState, buildStationTimeline, easeInOut,
+  BACK, ENTER, applyOverlayState, applyStationState, buildStationTimeline, centreRect, easeInOut, easeOut, growInset, growRect,
   type Gsap, type StationCamera, type StationLayerElements, type StationOverlayElements,
 } from "@dhruv/ui/transition"
 import { legRanges, tripLengthM, type LegRange, type RideHudHandle } from "@dhruv/ui/travel"
@@ -61,7 +84,12 @@ export interface TravelOptions {
   source?: string
   /** QA: build the trip paused at 0; window.__travel.seek() scrubs it (no FOLD hold while scrubbing). */
   paused?: boolean
+  /** QA: this trip's navigation model (default: the page's, NAV.mode or ?travel=split). */
+  mode?: TravelMode
 }
+
+/** The navigation model: the realism run's platforms (default) or the city final run's layer split (dormant). */
+export type TravelMode = "platform" | "split"
 
 type Router = Pick<ReturnType<typeof useRouter>, "push" | "prefetch">
 
@@ -81,6 +109,8 @@ export interface TravelBinding {
 /** One trip, as recorded for QA (window.__travel.trips()). */
 export interface TripRecord {
   id: number
+  /** The navigation model this trip ran on. */
+  mode: TravelMode
   source: string
   from: string
   to: string
@@ -95,7 +125,8 @@ export interface TripRecord {
   /** The segment the trip was cut at by an interrupt, else null. */
   interrupted: string | null
   /** Where DIVE grew from: "station" (S1's arrival platform after a ride), "chip" (S5's tapped phone
-   *  chip), "label" (the zone slab, map pose), "centre" (S2's fallback), or null (no DIVE ran). */
+   *  chip), "label" (the zone slab, map pose), "centre" (S2's fallback), or null (no DIVE ran).
+   *  Platform mode: where DOORCLIP grew from: "door" (the train's open door), "centre" (fallback). */
   diveFrom: string | null
   /** That rect (viewport px), as resolved when DIVE first rendered. */
   diveRect: ScreenRect | null
@@ -112,8 +143,13 @@ type Rest =
   | { kind: "close"; path: TravelPath; target: TravelTarget }
   | { kind: "dived"; target: TravelTarget }
   | { kind: "page"; target: TravelTarget }
+  /** Platform mode: the camera at `s` on the map ↔ platform path of `target`'s station, the page hidden. */
+  | { kind: "descent"; target: TravelTarget; s: number }
+  /** Platform mode: a train stands at `from`'s platform (doors open or not), bound for `to`; the page hidden. */
+  | { kind: "train"; from: TravelTarget; to: TravelTarget; open: boolean }
 
 type SegName = "unfold" | "undive" | "separate" | "ride" | "rejoin" | "return" | "dive" | "fold" | "fade"
+  | "stairs" | "reveal" | "conceal" | "exit-stairs" | "pullout" | "arrive" | "doors" | "doorclip"
 interface Seg { name: SegName; start: number; end: number; after: Rest }
 
 /** One trip on the scene: its path, schedule and the pose the master writes every frame. */
@@ -127,6 +163,7 @@ interface RideCtx {
 
 interface Trip {
   id: number
+  mode: TravelMode
   dest: Destination
   tl: gsap.core.Timeline
   segs: Seg[]
@@ -163,6 +200,10 @@ let finishing = false
 let replaying = false
 let homeFade = 1
 let lastReported: string | null = null
+/** The page's navigation model (bindTravel: ?travel=split → "split", else NAV.mode). */
+let MODE: TravelMode = NAV.mode
+/** The model that produced `rest` (a QA trip in the other model is normalised first). */
+let restMode: TravelMode = NAV.mode
 let diveOrigin: { id: SectionId; rect: ScreenRect; at: number } | null = null
 const labelRects = new Map<SectionId, ScreenRect>()
 const records: TripRecord[] = []
@@ -175,6 +216,7 @@ function stationOf(r: Rest): SectionId {
     case "map": return r.station
     case "under": return r.ride ? sectionOf(r.target) : r.path.from
     case "close": return sectionOf(r.target)
+    case "train": return sectionOf(r.from)
     default: return sectionOf(r.target)
   }
 }
@@ -212,7 +254,7 @@ function prefersReducedMotion(): boolean {
 }
 const isPhone = () => window.innerWidth < TRANSITION.phoneBreakpointPx
 
-function setPhaseAttr(phase: TransitionPhase) {
+function setPhaseAttr(phase: TransitionPhase | string) {
   document.documentElement.setAttribute(PHASE_ATTR, phase)
 }
 function clearPhaseAttr() {
@@ -360,6 +402,13 @@ const cityPathsReady = () => !!B?.getApi()?.getTravelPath("about", "experience")
  * (≤ CITY_PATHS_WAIT_MS) rather than skipping the ride.
  */
 const CITY_PATHS_WAIT_MS = 4000
+/** Platform mode: the map's platforms (platforms.json, or its stand-ins) are in, so the camera has a path. */
+async function waitForPlatforms(): Promise<void> {
+  const t0 = performance.now()
+  while (!platformApi()?.platformSource() && performance.now() - t0 < CITY_PATHS_WAIT_MS) {
+    await new Promise((r) => window.setTimeout(r, 100))
+  }
+}
 async function waitForCityPaths(): Promise<void> {
   const t0 = performance.now()
   while (!cityPathsReady() && performance.now() - t0 < CITY_PATHS_WAIT_MS) {
@@ -395,13 +444,13 @@ function plainNavigate(d: Destination) {
 }
 
 // ── Building a trip ──────────────────────────────────────────────────────────
-interface Built { tl: gsap.core.Timeline; segs: Seg[]; ride: RideCtx | null }
+interface Built { tl: gsap.core.Timeline; segs: Seg[]; ride: RideCtx | null; path?: TravelPath | null }
 
 function newTimeline(g: Gsap) {
   const tl = g.timeline({ paused: true })
   const segs: Seg[] = []
   let at = 0
-  const seg = (name: SegName, phase: TransitionPhase, dur: number, after: Rest) => {
+  const seg = (name: SegName, phase: TransitionPhase | string, dur: number, after: Rest) => {
     const s: Seg = { name, start: at, end: at + dur, after }
     tl.call(() => { if (!finishing) setPhaseAttr(phase) }, [], s.start)
     tl.call(() => { rest = after }, [], s.end)
@@ -622,6 +671,315 @@ function buildReduced(from: Rest, dest: Destination): Built {
   return { tl, segs, ride: null }
 }
 
+// ── Platform mode (REALISM RUN, decision 68; lane R4) ────────────────────────
+/** Page fade in / out on the platform (tuning, R4). The camera moves are NAV's. */
+const REVEAL_S = 0.35
+const CONCEAL_S = 0.25
+/** "/"'s copy is gone by this share of the dive; the page fades out over this share of the train's arrival. */
+const HOME_FADE_SHARE = 0.3
+const TRAIN_FADE_SHARE = 0.3
+
+interface PlatformTimes {
+  dive: number; stairs: number; reveal: number; conceal: number
+  exitStairs: number; pullOut: number; arrive: number; doors: number; doorClip: number
+}
+function platformTimes(phone: boolean): PlatformTimes {
+  const k = phone ? NAV.phoneScale : 1
+  return {
+    dive: NAV.toPlatform.dive * k, stairs: NAV.toPlatform.stairs * k, reveal: REVEAL_S * k, conceal: CONCEAL_S * k,
+    exitStairs: NAV.exit.stairs * k, pullOut: NAV.exit.pullOut * k,
+    arrive: NAV.train.arrive * k, doors: NAV.train.doors * k, doorClip: NAV.train.doorClip * k,
+  }
+}
+
+/** Camera segments: an interrupt retargets from where the camera is instead of jumping to the segment end. */
+const CAMERA_SEGS: ReadonlySet<SegName> = new Set(["dive", "stairs", "exit-stairs", "pullout"])
+
+/** Where the running camera move is on its path (the interrupt's starting point). */
+let live: { target: TravelTarget; s: number } | null = null
+
+const cityApi = () => B?.getApi() ?? null
+const platformApi = () => { const a = cityApi(); return hasPlatformExtras(a) ? a : null }
+const _pose = { dive: 0, stairs: 0 }
+function setCameraS(target: TravelTarget, s: number) {
+  if (live && live.target === target) live.s = s
+  else live = { target, s }
+  cityApi()?.setPlatformPose(sectionOf(target), poseAt(s, _pose))
+}
+const smooth01 = (v: number) => { const t = Math.min(1, Math.max(0, v)); return t * t * (3 - 2 * t) }
+
+/** The page layer in platform mode is #content itself (every route; R3's platform DOM or S3's shell inside). */
+function setContent(opacity: number, clip: string | null = null) {
+  const el = document.getElementById("content")
+  if (!el) return
+  el.style.opacity = opacity >= 1 ? "" : String(Math.max(0, Math.round(opacity * 1000) / 1000))
+  el.style.visibility = opacity <= 0 ? "hidden" : ""
+  el.style.clipPath = clip ?? ""
+}
+const clearContent = () => setContent(1, null)
+
+/** The train's signs for a trip from `from`: the first leg's GTFS route + where that train takes you. */
+function trainSign(from: SectionId, to: TravelTarget) {
+  const p = pathFor(from, to)
+  const leg = p?.legs.find((l) => /^[0-9A-Z]+$/.test(l.routeId))
+  return { path: p, sign: leg ? { routeId: leg.routeId, color: leg.color, destination: leg.stationNames[leg.stationNames.length - 1] ?? "" } : null }
+}
+
+function buildPlatform(from: Rest, dest: Destination, o: { phone: boolean }): Built {
+  const g = G!
+  const { tl, segs, seg, now } = newTimeline(g)
+  const T = platformTimes(o.phone)
+  let path: TravelPath | null = null
+
+  /** Down from s0 to the platform: one easeInOut move (the dive and the stairs share it, so it never stops at
+   *  the entrance). From the map, "/"'s copy fades out over the first HOME_FADE_SHARE; URL at the stairs. */
+  const addDescend = (target: TravelTarget, s0: number, fadeHome: boolean) => {
+    const at = now()
+    const full = s0 <= 0
+    const dur = full ? T.dive + T.stairs : Math.max(0.3, (T.dive + T.stairs) * (1 - s0))
+    drive(tl, at, dur, (x) => {
+      setCameraS(target, s0 + (1 - s0) * easeInOut(x))
+      setContent(fadeHome && committed === "/" ? 1 - smooth01(x / HOME_FADE_SHARE) : 0)
+    })
+    tl.call(() => { if (!finishing) updateUrl(target) }, [], at + (full ? T.dive : 0))
+    if (full) {
+      seg("dive", "dive", T.dive, { kind: "descent", target, s: 0.5 })
+      seg("stairs", "stairs", T.stairs, { kind: "descent", target, s: 1 })
+    } else seg("stairs", "stairs", dur, { kind: "descent", target, s: 1 })
+  }
+  /** Up from s0 to the map: one easeInOut move; URL "/" at the pull-out; "/" fades back over the last half. */
+  const addExit = (target: TravelTarget, s0: number) => {
+    const at = now()
+    const id = sectionOf(target)
+    const full = s0 >= 1
+    const dur = full ? T.exitStairs + T.pullOut : Math.max(0.3, (T.exitStairs + T.pullOut) * s0)
+    drive(tl, at, dur, (x) => {
+      setCameraS(target, s0 * (1 - easeInOut(x)))
+      setContent(committed === "/" ? smooth01((x - 0.5) / 0.5) : 0)
+      if (x >= 1) live = null
+    })
+    tl.call(() => { if (!finishing) updateUrl("map") }, [], at + (full ? T.exitStairs : 0))
+    if (full) {
+      seg("exit-stairs", "exit", T.exitStairs, { kind: "descent", target, s: 0.5 })
+      seg("pullout", "pullout", T.pullOut, { kind: "map", station: id })
+    } else seg("pullout", "pullout", dur, { kind: "map", station: id })
+  }
+  /** The page appears on the platform: URL (if not yet) + hold for the route, fade in, focus signal. */
+  const addReveal = (target: TravelTarget) => {
+    const url = urlFor(target)
+    tl.call(() => { if (!finishing) { updateUrl(target); holdFor(url) } }, [], now())
+    drive(tl, now(), T.reveal, (x) => {
+      cityApi()?.setPlatformPose(sectionOf(target), { dive: 1, stairs: 1 })
+      setContent(committed === url ? easeOut(x) : 0)
+    })
+    seg("reveal", "reveal", T.reveal, { kind: "page", target })
+    tl.call(() => window.dispatchEvent(new Event(FOLD_END_EVENT)), [], now())
+  }
+  const addConceal = (target: TravelTarget) => {
+    drive(tl, now(), T.conceal, (x) => setContent(1 - x))
+    seg("conceal", "conceal", T.conceal, { kind: "descent", target, s: 1 })
+  }
+  /** The train from `fromT`'s platform to `toT`: arrive (from `stage`), doors, then the doorway clip. */
+  const addTrain = (fromT: TravelTarget, toT: TravelTarget, stage: "arrive" | "doors" | "clip") => {
+    const A = sectionOf(fromT), to = sectionOf(toT)
+    const ts = trainSign(A, toT)
+    path = ts.path
+    const sign = () => { platformApi()?.setTrainSign(ts.sign) }
+    tl.call(sign, [], now())
+    if (stage === "arrive") {
+      drive(tl, now(), T.arrive, (x) => { // ease "none": the braking curve is in the scene (train/consist.ts)
+        if (x <= 0) sign()
+        cityApi()?.setPlatformPose(A, { dive: 1, stairs: 1 })
+        cityApi()?.setTrainPose(A, { arrive: x, doors: 0 })
+        setContent(1 - smooth01(x / TRAIN_FADE_SHARE))
+      })
+      seg("arrive", "arrive", T.arrive, { kind: "train", from: fromT, to: toT, open: false })
+    }
+    if (stage !== "clip") {
+      drive(tl, now(), T.doors, (x) => {
+        cityApi()?.setTrainPose(A, { arrive: 1, doors: easeInOut(x) })
+        setContent(0)
+      })
+      seg("doors", "doors", T.doors, { kind: "train", from: fromT, to: toT, open: true })
+    }
+    // The doorway: the next platform grows out of the open door (canvas: its view inside the rect; DOM: the
+    // new page's #content clipped to the same rect, S2's clip maths).
+    const url = urlFor(toT)
+    tl.call(() => { if (!finishing) { updateUrl(toT); holdFor(url) } }, [], now())
+    let r0: ScreenRect | null = null
+    const grown: ScreenRect = { x: 0, y: 0, width: 0, height: 0 }
+    drive(tl, now(), T.doorClip, (x) => {
+      const a = cityApi(), pa = platformApi()
+      const W = window.innerWidth, H = window.innerHeight
+      if (!r0) {
+        const r = a?.getPlatformRect(A, "door") ?? pa?.getTrainDoorRect(A) ?? null
+        if (trip && !trip.record.diveFrom) { trip.record.diveFrom = r ? "door" : "centre"; trip.record.diveRect = r && { ...r } }
+        r0 = r ?? centreRect(W, H)
+      }
+      if (x >= 1) {
+        a?.setPlatformPose(to, { dive: 1, stairs: 1 })
+        pa?.setPlatformClip(null, null)
+        a?.setTrainPose(A, { arrive: 0, doors: 0 })
+        clearContent()
+        return
+      }
+      const p = easeInOut(x)
+      a?.setPlatformPose(A, { dive: 1, stairs: 1 })
+      a?.setTrainPose(A, { arrive: 1, doors: 1 })
+      pa?.setPlatformClip(to, growRect(r0, W, H, p, grown))
+      const el = document.getElementById("content")
+      const box = el?.getBoundingClientRect()
+      setContent(committed === url ? 1 : 0, growInset(r0, W, H, p, 0, 0, box && { x: box.left, y: box.top, width: box.width, height: box.height }))
+    })
+    seg("doorclip", "doorclip", T.doorClip, { kind: "page", target: toT })
+    tl.call(() => window.dispatchEvent(new Event(FOLD_END_EVENT)), [], now())
+  }
+  /** The train standing at `fromT` goes (an interrupted trip turning back): a cut, the page is hidden. */
+  const cutTrain = (fromT: TravelTarget) => {
+    tl.call(() => { cityApi()?.setTrainPose(sectionOf(fromT), { arrive: 0, doors: 0 }); platformApi()?.setPlatformClip(null, null) }, [], now())
+  }
+
+  const cur = from
+  switch (cur.kind) {
+    case "map":
+    case "under":
+    case "close":
+      if (dest === "map") break
+      addDescend(dest, 0, true)
+      addReveal(dest)
+      break
+    case "page":
+    case "dived":
+      if (dest === cur.target && cur.kind === "page") break
+      if (dest === "map") { addConceal(cur.target); addExit(cur.target, 1); break }
+      if (sectionOf(dest) === sectionOf(cur.target)) { addConceal(cur.target); addReveal(dest); break }
+      addTrain(cur.target, dest, "arrive")
+      break
+    case "descent": {
+      const here = cur.target
+      if (dest === "map") { addExit(here, cur.s); break }
+      if (sectionOf(dest) === sectionOf(here)) { addDescend(dest, cur.s, false); addReveal(dest); break }
+      if (cur.s >= 1) { addTrain(here, dest, "arrive"); break } // on the platform already: take the train
+      addExit(here, cur.s)
+      addDescend(dest, 0, true)
+      addReveal(dest)
+      break
+    }
+    case "train": {
+      if (dest === "map") { cutTrain(cur.from); addExit(cur.from, 1); break }
+      if (sectionOf(dest) === sectionOf(cur.from)) { cutTrain(cur.from); addReveal(dest); break }
+      addTrain(cur.from, dest, cur.open ? "clip" : "doors")
+      break
+    }
+  }
+  return { tl, segs, ride: null, path }
+}
+
+/** Reduced motion, platform mode: no camera flight; the camera cuts and the page crossfades (0.2 s). */
+function buildReducedPlatform(from: Rest, dest: Destination): Built {
+  const g = G!
+  const { tl, segs, seg } = newTimeline(g)
+  const here = stationOf(from)
+  const F = TRANSITION.reducedMotionFade
+  const reset = () => {
+    platformApi()?.setPlatformClip(null, null)
+    cityApi()?.setTrainPose(here, { arrive: 0, doors: 0 })
+  }
+  if (dest === "map") {
+    if (from.kind === "map") return { tl, segs, ride: null }
+    drive(tl, 0, F, (x) => {
+      if (x < 1) { setContent(1 - x); return }
+      reset()
+      cityApi()?.setPlatformPose(here, { dive: 0, stairs: 0 })
+      clearContent()
+    })
+    tl.call(() => { if (!finishing) updateUrl("map") }, [], F) // after the fade: the page must not vanish first
+    seg("fade", "undive", F, { kind: "map", station: here })
+    return { tl, segs, ride: null }
+  }
+  if (from.kind === "page" && from.target === dest) return { tl, segs, ride: null }
+  const id = sectionOf(dest), url = urlFor(dest)
+  tl.call(() => {
+    reset()
+    cityApi()?.setPlatformPose(id, { dive: 1, stairs: 1 })
+    setContent(0)
+    if (!finishing) { updateUrl(dest); holdFor(url) }
+  }, [], 0)
+  drive(tl, 0, F, (x) => {
+    cityApi()?.setPlatformPose(id, { dive: 1, stairs: 1 })
+    setContent(committed === url ? x : 0)
+  })
+  seg("fade", "fold", F, { kind: "page", target: dest })
+  tl.call(() => window.dispatchEvent(new Event(FOLD_END_EVENT)), [], F)
+  return { tl, segs, ride: null }
+}
+
+/** Platform mode: the scene and the page exactly at a resting state (after an interrupt, a deep link, a
+ *  route reached without a trip, or a QA trip in the split model). */
+function normalizePlatform(r: Rest) {
+  const a = cityApi()
+  platformApi()?.setPlatformClip(null, null)
+  switch (r.kind) {
+    case "map":
+    case "under":
+    case "close":
+      live = null
+      a?.setTrainPose(stationOf(r), { arrive: 0, doors: 0 })
+      a?.setPlatformPose(stationOf(r), { dive: 0, stairs: 0 })
+      clearContent()
+      break
+    case "page":
+    case "dived":
+      live = null
+      a?.setTrainPose(stationOf(r), { arrive: 0, doors: 0 })
+      a?.setPlatformPose(stationOf(r), { dive: 1, stairs: 1 })
+      clearContent()
+      break
+    case "descent":
+      a?.setTrainPose(stationOf(r), { arrive: 0, doors: 0 })
+      setCameraS(r.target, r.s)
+      setContent(0)
+      break
+    case "train":
+      a?.setPlatformPose(stationOf(r), { dive: 1, stairs: 1 })
+      a?.setTrainPose(stationOf(r), { arrive: 1, doors: r.open ? 1 : 0 })
+      setContent(0)
+      break
+  }
+}
+
+/** Leaving one model for the other (QA trips): put the other model's scene state back to rest. */
+function adoptMode(mode: TravelMode) {
+  if (mode === restMode) return
+  const id = stationOf(rest)
+  let r: Rest
+  switch (rest.kind) {
+    case "page": case "dived": r = { kind: "page", target: rest.target }; break
+    case "descent": r = rest.s >= 1 ? { kind: "page", target: rest.target } : { kind: "map", station: id }; break
+    case "train": r = { kind: "page", target: rest.from }; break
+    default: r = { kind: "map", station: id }
+  }
+  rest = r
+  if (mode === "platform") {
+    // The split model's parked dive / trip / band region and S2's overlay go back to the map.
+    resetRide(null)
+    cityApi()?.setDivePose(id, { dive: 0, band: 0 })
+    cityApi()?.setRenderRegion(null)
+    const els = B?.overlay()
+    if (els) applyOverlayState(els, "map")
+    normalizePlatform(r)
+  } else {
+    live = null
+    platformApi()?.setPlatformClip(null, null)
+    cityApi()?.setTrainPose(id, { arrive: 0, doors: 0 })
+    cityApi()?.setPlatformPose(id, { dive: 0, stairs: 0 })
+    clearContent()
+    restSynced = false
+    syncRestSplit()
+  }
+  restMode = mode
+}
+
 // ── Running, holding, interrupting ───────────────────────────────────────────
 /** FOLD start: wait (≤ HOLD_MS) for the new route to render, so FOLD folds the real page. */
 function holdFor(url: string) {
@@ -647,7 +1005,8 @@ function rerender(t: Trip) {
 }
 
 /** The layer and camera exactly at a resting state (after an interrupt's jump). */
-function normalize(r: Rest) {
+function normalize(r: Rest, mode: TravelMode = restMode) {
+  if (mode === "platform") { normalizePlatform(r); return }
   const els = B?.overlay()
   const id = stationOf(r)
   switch (r.kind) {
@@ -682,6 +1041,8 @@ function complete(t: Trip) {
   window.clearTimeout(t.holdTimer)
   rest = t.segs[t.segs.length - 1]!.after
   restSynced = true
+  restMode = t.mode
+  if (t.mode === "platform") { live = null; clearContent() } // every platform trip ends with its page shown
   clearPhaseAttr()
   B?.setHud(null)
   setHomeFade(1)
@@ -692,21 +1053,29 @@ function complete(t: Trip) {
   t.resolve()
 }
 
-/** S4's interrupt rule: finish the current phase now, stop, rest there. */
+/** S4's interrupt rule: finish the current phase now, stop, rest there. Platform mode: a camera move stops
+ *  where the camera IS (the next trip retargets from there along the same path: no jump). */
 function interrupt(t: Trip) {
   t.tl.eventCallback("onComplete", null)
   window.clearTimeout(t.holdTimer)
   t.holding = null
   const time = t.tl.time()
   const s = t.segs.find((x) => time < x.end) ?? t.segs[t.segs.length - 1]!
-  finishing = true
-  try { t.tl.seek(s.end, false) } finally { finishing = false }
-  t.tl.kill()
+  const here = live
+  if (t.mode === "platform" && here && CAMERA_SEGS.has(s.name)) {
+    t.tl.kill()
+    rest = here.s <= 0 ? { kind: "map", station: sectionOf(here.target) } : { kind: "descent", target: here.target, s: here.s }
+  } else {
+    finishing = true
+    try { t.tl.seek(s.end, false) } finally { finishing = false }
+    t.tl.kill()
+    rest = s.after
+  }
   t.done = true
   if (trip === t) trip = null
-  rest = s.after
   restSynced = true
-  normalize(rest)
+  restMode = t.mode
+  normalize(rest, t.mode)
   if (rest.kind !== "under") B?.setHud(null)
   clearPhaseAttr()
   endRecord(t, s.name)
@@ -722,9 +1091,15 @@ function begin(dest: Destination, opts: TravelOptions): Trip | null {
   if (!G || !B) return null
   const rm = prefersReducedMotion()
   const phone = isPhone()
+  // QA's paused (scrubbed) trips default to the split model: every pre-realism capture and check was written
+  // for it (tests/home.spec.ts scrubs to the middle of a "ride"); pass `mode` for the platform model.
+  const mode: TravelMode = opts.mode ?? (opts.paused ? "split" : MODE)
   if (window.scrollY > 0) window.scrollTo({ top: 0, left: 0, behavior: "instant" }) // FOLD/UNFOLD assume scrollY 0
+  adoptMode(mode)
   const from = rest
-  const built = rm ? buildReduced(from, dest) : buildMotion(from, dest, { phone, fadeHome: committed === "/" })
+  const built = mode === "platform"
+    ? (rm ? buildReducedPlatform(from, dest) : buildPlatform(from, dest, { phone }))
+    : (rm ? buildReduced(from, dest) : buildMotion(from, dest, { phone, fadeHome: committed === "/" }))
   if (!built.segs.length) {
     built.tl.kill()
     if (dest !== "map") updateUrl(dest)
@@ -732,9 +1107,10 @@ function begin(dest: Destination, opts: TravelOptions): Trip | null {
   }
   let resolve: () => void = () => {}
   const promise = new Promise<void>((r) => { resolve = r })
-  const p = built.ride?.path ?? null
+  const p = built.ride?.path ?? built.path ?? null
   const record: TripRecord = {
     id: ++tripSeq,
+    mode,
     source: opts.source ?? "api",
     from: from.kind === "page" ? urlFor(from.target) : `${from.kind}:${stationOf(from)}`,
     to: urlFor(dest),
@@ -756,11 +1132,11 @@ function begin(dest: Destination, opts: TravelOptions): Trip | null {
   records.push(record)
   if (records.length > 30) records.shift()
   const t: Trip = {
-    id: record.id, dest, tl: built.tl, segs: built.segs, ride: built.ride, record,
+    id: record.id, mode, dest, tl: built.tl, segs: built.segs, ride: built.ride, record,
     done: false, scrub: !!opts.paused, holding: null, holdTimer: 0, promise, resolve,
   }
   trip = t
-  B.setHud(built.ride && !rm ? { path: built.ride.path, phone } : null)
+  B.setHud(mode === "split" && built.ride && !rm ? { path: built.ride.path, phone } : null)
   if (dest !== "map") B.router.prefetch(urlFor(dest))
   t.tl.eventCallback("onComplete", () => complete(t))
   if (!opts.paused) t.tl.play()
@@ -787,6 +1163,7 @@ async function navigate(dest: Destination, opts: TravelOptions = {}): Promise<Tr
   }
   await ensureLoaded()
   if (dest !== "map" && parseTarget(dest)?.slug && index && !cityPathsReady()) await waitForCityPaths()
+  if ((opts.mode ?? MODE) === "platform" && !opts.paused && hasPlatformExtras(cityApi()) && !platformApi()?.platformSource()) await waitForPlatforms()
   if (token !== navToken) return null // a later click won
   if (!canTravel()) { plainNavigate(dest); return null }
   if (trip) {
@@ -869,7 +1246,7 @@ export function routeCommitted(pathname: string) {
     const d = destForPath(prev)
     focusOnMap(d && d !== "map" ? sectionOf(d) : stationOf(rest))
   }
-  if (pathname !== "/") setHomeFade(1)
+  if (pathname !== "/" && !(trip && trip.mode === "platform")) setHomeFade(1)
   const t = trip
   if (t && !t.done) {
     if (t.holding === pathname) release(t)
@@ -891,6 +1268,14 @@ export function routeCommitted(pathname: string) {
  * region) + the layer's folded state, which is exactly S3's server HTML.
  */
 function syncRest() {
+  if (restSynced || trip) return
+  if (restMode === "split") { syncRestSplit(); return }
+  if (!B?.getApi()) return
+  normalizePlatform(rest)
+  restSynced = true
+  publishStation()
+}
+function syncRestSplit() {
   if (restSynced || trip) return
   const api = B?.getApi()
   const els = layer()
@@ -928,19 +1313,25 @@ function installOn(api: CityApi) {
 
 // ── Debug / QA hook ──────────────────────────────────────────────────────────
 interface TravelDebug {
+  /** The page's navigation model. */
+  mode(): TravelMode
   ready(): boolean
   busy(): boolean
   rest(): string
   trips(): TripRecord[]
   last(): TripRecord | null
-  start(path: string, o?: { paused?: boolean; source?: string }): Promise<TripRecord | null>
+  start(path: string, o?: { paused?: boolean; source?: string; mode?: TravelMode }): Promise<TripRecord | null>
   seek(seconds: number): void
   play(): void
   duration(): number
   openZone(id: SectionId): void
   openProject(slug: string): void
   /** The live camera, for QA: S1's station rect (current camera) and slab rect (map pose) for `id`. */
-  probe(id: SectionId): { stationRect: ScreenRect | null; labelRect: ScreenRect | null; band: ScreenRect | null }
+  probe(id: SectionId): {
+    stationRect: ScreenRect | null; labelRect: ScreenRect | null; band: ScreenRect | null
+    /** Platform mode: the platform camera and train as the scene last drew them, the train's door on screen. */
+    platform: PlatformStatus | null; door: ScreenRect | null; source: string | null
+  }
 }
 declare global {
   interface Window { __travel?: TravelDebug }
@@ -948,7 +1339,8 @@ declare global {
 
 function debugHook(): TravelDebug {
   return {
-    ready: () => !!G && !!index && canTravel() && cityPathsReady(),
+    mode: () => MODE,
+    ready: () => !!G && !!index && canTravel() && cityPathsReady() && (MODE === "split" || !!platformApi()?.platformSource()),
     busy: () => !!trip,
     rest: () => (rest.kind === "page" ? `page:${rest.target}` : `${rest.kind}:${stationOf(rest)}`),
     trips: () => records.slice(),
@@ -956,7 +1348,7 @@ function debugHook(): TravelDebug {
     start: async (path, o = {}) => {
       const d = destForPath(path)
       if (!d) return null
-      const t = await navigate(d, { source: o.source ?? "debug", paused: o.paused })
+      const t = await navigate(d, { source: o.source ?? "debug", paused: o.paused, mode: o.mode })
       return t?.record ?? null
     },
     seek: (s) => { const t = trip; if (t) { t.scrub = true; t.tl.pause(); t.tl.seek(s, false) } },
@@ -966,7 +1358,11 @@ function debugHook(): TravelDebug {
     openProject,
     probe: (id) => {
       const api = B?.getApi()
-      return { stationRect: api?.getStationRect(id) ?? null, labelRect: api?.getLabelRect(id) ?? null, band: getBandRect() }
+      const pa = platformApi()
+      return {
+        stationRect: api?.getStationRect(id) ?? null, labelRect: api?.getLabelRect(id) ?? null, band: getBandRect(),
+        platform: pa?.platformStatus() ?? null, door: pa?.getTrainDoorRect(id) ?? null, source: pa?.platformSource() ?? null,
+      }
     },
   }
 }
@@ -979,6 +1375,10 @@ function debugHook(): TravelDebug {
  */
 export function bindTravel(binding: TravelBinding): () => void {
   B = binding
+  // ?travel=split brings back the city final run's layer split (decision 68: dormant, not deleted).
+  const asked = new URLSearchParams(window.location.search).get("travel")
+  MODE = asked === "split" || asked === "platform" ? asked : NAV.mode
+  if (!trip) restMode = MODE
 
   // Links not rendered through <TravelLink> (page content, the home index, plain <a>).
   const onClick = (e: MouseEvent) => {

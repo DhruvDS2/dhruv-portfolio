@@ -1,18 +1,20 @@
-// travelTo QA (lane T4; docs/RIDE-RUN.md QA + the end-to-end loop, queue-1122 item 1; segments updated to
-// the city final run's layer split by lane C4, docs/CITY-FINAL-RUN.md decision 4): every entry point is
-// the same subway trip, and the whole loop runs on the real S1 dive camera:
-//   nav / zone click / keys → separate → ride → rejoin → DIVE → FOLD → page → back (footer, Esc, browser) → map
+// travelTo QA for the REALISM RUN navigation (lane R4, decision 68; replaces T4/C4's layer-split spec, which
+// lives on as the dormant ?travel=split check at the end):
+//   map → page        nav / zone click / keys → DIVE → STAIRS → REVEAL (one camera move down to the platform)
+//   page → page       ARRIVE → DOORS → DOORCLIP (the train; the next platform grows out of its door)
+//   page → map (Exit) CONCEAL → EXIT-STAIRS → PULLOUT (Esc, the footer link, browser back)
 //
-//   BASE_URL=http://localhost:3141 npx playwright test tests/travel.spec.ts
+//   BASE_URL=http://localhost:3174 npx playwright test tests/travel.spec.ts
 //
-// Reads the trips lib/travel.ts records on window.__travel (path, planned timeline duration, segments,
-// where DIVE grew from, final URL) and probes the live camera (S1 getStationRect: the station on screen
-// in the CURRENT camera). Durations are the master timeline's planned seconds, not wall time.
+// Reads the trips lib/travel.ts records on window.__travel (segments, planned duration, the doorway's origin,
+// final URL) and probes the scene (window.__travel.probe(id).platform: the platform camera and the train as
+// the scene last drew them). Durations are the master timeline's planned seconds, not wall time.
 import { expect, test, type Page } from "@playwright/test"
 
 interface Rect { x: number; y: number; width: number; height: number }
 interface TripRecord {
   id: number
+  mode: "platform" | "split"
   source: string
   from: string
   to: string
@@ -27,7 +29,13 @@ interface TripRecord {
   diveRect: Rect | null
   url: string | null
 }
+interface PlatformStatus {
+  id: string | null; dive: number; stairs: number; active: boolean; underground: boolean
+  eye: [number, number, number] | null; inset: string | null
+  train: { id: string | null; arrive: number; doors: number; routeId: string | null; destination: string | null }
+}
 interface TravelDebug {
+  mode(): string
   ready(): boolean
   busy(): boolean
   rest(): string
@@ -35,17 +43,19 @@ interface TravelDebug {
   last(): TripRecord | null
   openZone(id: string): void
   openProject(slug: string): void
-  probe(id: string): { stationRect: Rect | null; labelRect: Rect | null; band: Rect | null }
+  probe(id: string): { platform: PlatformStatus | null; door: Rect | null; source: string | null; stationRect: Rect | null; band: Rect | null }
 }
 type W = Window & { __travel?: TravelDebug }
 
-/** A route with the live map: the CityApi, gsap and travel.json are in. */
+// NAV (packages/city/src/constants.ts) + the page fades (lib/travel.ts REVEAL_S / CONCEAL_S).
+const NAV = { dive: 1.2, stairs: 1.1, arrive: 1.9, doors: 0.55, doorClip: 0.75, exitStairs: 0.9, pullOut: 1.1, phone: 0.8 }
+const REVEAL = 0.35, CONCEAL = 0.25
+
 async function open(page: Page, path = "/") {
   await page.goto(path, { waitUntil: "commit" })
   await page.waitForFunction(() => (window as W).__travel?.ready() === true, null, { timeout: 180_000, polling: 250 })
 }
 
-/** Waits for trip number `n` (1-based, in this document) to end; returns its record. */
 async function tripEnded(page: Page, n: number): Promise<TripRecord> {
   await page.waitForFunction((k) => {
     const t = (window as W).__travel!.trips()
@@ -54,46 +64,58 @@ async function tripEnded(page: Page, n: number): Promise<TripRecord> {
   return page.evaluate((k) => (window as W).__travel!.trips()[k - 1]!, n)
 }
 
-/** The real dive camera ran: S1 holds the station at the centre of the page's band (FOLD end pose). */
-async function stationInBand(page: Page, id: string) {
+const status = (page: Page, id: string) => page.evaluate((i) => (window as W).__travel!.probe(i).platform!, id)
+
+/** The camera stands on `id`'s platform (the scene's last frame): pose 1/1, drawn underground, no train. */
+async function onPlatform(page: Page, id: string) {
   await expect.poll(async () => {
-    const p = await page.evaluate((i) => (window as W).__travel!.probe(i), id)
-    if (!p.stationRect || !p.band) return `no rect (${JSON.stringify(p)})`
-    const sx = p.stationRect.x + p.stationRect.width / 2, sy = p.stationRect.y + p.stationRect.height / 2
-    const bx = p.band.x + p.band.width / 2, by = p.band.y + p.band.height / 2
-    const off = Math.hypot(sx - bx, sy - by)
-    return off < 48 ? "centred in the band" : `station ${Math.round(sx)},${Math.round(sy)} vs band ${Math.round(bx)},${Math.round(by)}`
-  }, { timeout: 20_000 }).toBe("centred in the band")
+    const p = await status(page, id)
+    return p && p.id === id && p.dive === 1 && p.stairs === 1 && p.active && p.underground && p.inset === null && p.train.id === null
+      ? "on the platform" : JSON.stringify(p)
+  }, { timeout: 20_000 }).toBe("on the platform")
+}
+/** Back on the map: pose 0/0, the orthographic map drawn, no train. */
+async function onMap(page: Page) {
+  await expect.poll(async () => {
+    const p = await status(page, "about")
+    return p && p.id === null && !p.active && p.train.id === null ? "map" : JSON.stringify(p)
+  }, { timeout: 20_000 }).toBe("map")
 }
 
-/** The page is really on screen: "/"'s fade is gone, the panel sits under the band, the h1 has focus. */
-async function pageOnScreen(page: Page, height: number) {
+/** The page is on screen: #content fully shown (no fade, no clip), the h1 has focus. */
+async function pageOnScreen(page: Page) {
   await expect.poll(() => page.evaluate(() => document.activeElement?.id)).toBe("station-h1")
-  expect(await page.evaluate(() => getComputedStyle(document.getElementById("content")!).opacity)).toBe("1")
-  const top = await page.evaluate(() => document.querySelector('[data-shell="panel"]')!.getBoundingClientRect().top)
-  expect(top).toBeGreaterThan(0)
-  expect(top).toBeLessThan(height * 0.5)
+  const st = await page.evaluate(() => { const c = getComputedStyle(document.getElementById("content")!); return [c.opacity, c.visibility, c.clipPath] })
+  expect(st).toEqual(["1", "visible", "none"])
 }
 
 const sectionsNav = (page: Page) => page.getByRole("navigation", { name: "Sections" })
 const names = (t: TripRecord) => t.segments.map((s) => s.name)
-/** A segment's planned seconds. */
 const seg = (t: TripRecord, name: string) => {
   const s = t.segments.find((x) => x.name === name)
   return s ? s.end - s.start : NaN
 }
 
-test.describe("travelTo end to end (desktop 1440×900)", () => {
-  test("nav, the keyboard zone layer and a zone click: same path, duration and URL, on the real dive", async ({ page }) => {
-    // 1. The nav (SiteNav).
+test.describe("platform navigation end to end (desktop 1440×900)", () => {
+  test("nav, the keyboard zone layer and a zone click: the same move down to the platform", async ({ page }) => {
     await open(page)
+    expect(await page.evaluate(() => (window as W).__travel!.mode())).toBe("platform")
+    expect(await page.evaluate(() => (window as W).__travel!.probe("about").source)).not.toBeNull()
+
+    // 1. The nav.
     await sectionsNav(page).getByRole("link", { name: "Experience" }).click()
+    // Mid-move the camera is on its way: the dive, then the stairs (underground).
+    await page.waitForFunction(() => document.documentElement.getAttribute("data-station-phase") === "stairs", null, { timeout: 30_000, polling: 30 })
+    const mid = await status(page, "experience")
+    expect(mid.id).toBe("experience")
+    expect(mid.dive).toBe(1)
+    expect(mid.active).toBe(true)
     const nav = await tripEnded(page, 1)
     await expect(page).toHaveURL(/\/experience$/)
-    await pageOnScreen(page, 900)
-    await stationInBand(page, "experience")
+    await pageOnScreen(page)
+    await onPlatform(page, "experience")
 
-    // 2. The keyboard zone layer (ZoneKeys): focus the key, Enter.
+    // 2. The keyboard zone layer (focus the key, Enter).
     await open(page)
     const key = page.getByRole("navigation", { name: "Map zones" }).getByRole("link", { name: "Experience" })
     await key.focus()
@@ -101,123 +123,138 @@ test.describe("travelTo end to end (desktop 1440×900)", () => {
     const keys = await tripEnded(page, 1)
     await expect(page).toHaveURL(/\/experience$/)
 
-    // 3. A zone click: the handler CityStage hands <City onSectionOpen> (what the raycaster calls).
+    // 3. A zone click (the handler CityStage hands <City onSectionOpen>).
     await open(page)
     await page.evaluate(() => (window as W).__travel!.openZone("experience"))
     const zone = await tripEnded(page, 1)
     await expect(page).toHaveURL(/\/experience$/)
-    await stationInBand(page, "experience")
+    await onPlatform(page, "experience")
 
     expect([nav.source, keys.source, zone.source]).toEqual(["nav", "keys", "zone"])
     for (const t of [nav, keys, zone]) {
+      expect(t.mode).toBe("platform")
       expect(t.interrupted).toBeNull()
       expect(t.from).toBe("map:about")
       expect(t.url).toBe("/experience")
-      expect(names(t)).toEqual(["separate", "ride", "rejoin", "dive", "fold"])
-      // DIVE grew from the arrival station in the trip's close street view (S1's 20px square).
-      expect(t.diveFrom).toBe("station")
-      expect(t.diveRect?.width).toBe(20)
+      expect(names(t)).toEqual(["dive", "stairs", "reveal"])
+      expect(seg(t, "dive")).toBeCloseTo(NAV.dive, 3)
+      expect(seg(t, "stairs")).toBeCloseTo(NAV.stairs, 3)
+      expect(seg(t, "reveal")).toBeCloseTo(REVEAL, 3)
     }
-    expect(nav.path).not.toBeNull()
-    expect(keys.path).toEqual(nav.path)
-    expect(zone.path).toEqual(nav.path)
     expect(keys.duration).toBe(nav.duration)
     expect(zone.duration).toBe(nav.duration)
-    // About → Experience on the 2 (T1): separate 1.1 + ride 1.90 (TRAVEL 1.3–2.6 s by length) + rejoin 1.4
-    // + ENTER 2.24 s.
-    expect(nav.path!.legs).toEqual(["2: Times Sq-42 St → Wall St"])
-    expect(seg(nav, "separate")).toBeCloseTo(1.1, 2)
-    expect(seg(nav, "rejoin")).toBeCloseTo(1.4, 2)
-    expect(seg(nav, "ride")).toBeGreaterThanOrEqual(1.3)
-    expect(seg(nav, "ride")).toBeLessThanOrEqual(2.6)
-    expect(nav.duration).toBeGreaterThan(6)
-    expect(nav.duration).toBeLessThan(7)
+    expect(nav.duration).toBeCloseTo(NAV.dive + NAV.stairs + REVEAL, 3)
   })
 
-  test("back (browser, Esc, footer), forward, page → page and an interrupt", async ({ page }) => {
+  test("platform → platform by train, Exit, back / forward and an interrupt", async ({ page }) => {
     await open(page)
-    await sectionsNav(page).getByRole("link", { name: "Experience" }).click()
+    await sectionsNav(page).getByRole("link", { name: "About" }).click()
     await tripEnded(page, 1)
-    await expect(page).toHaveURL(/\/experience$/)
+    await onPlatform(page, "about")
 
-    // Browser back = the reverse trip (UNFOLD → UNDIVE), then "/".
-    await page.goBack({ waitUntil: "commit" })
-    const back = await tripEnded(page, 2)
-    expect(back.source).toBe("popstate")
-    expect(names(back)).toEqual(["unfold", "undive"])
-    await expect(page).toHaveURL(/\/$/)
-    // "You are here": the next trip leaves from Wall St, so forward to /experience needs no ride.
-    expect(await page.evaluate(() => (window as W).__travel!.rest())).toBe("map:experience")
+    // The train: About (Times Sq) → Projects (Union Sq) on the N. Mid-trip, the train stands at the platform
+    // with its doors open and its signs set; then the next platform grows out of the door.
+    await sectionsNav(page).getByRole("link", { name: "Projects" }).click()
+    await page.waitForFunction(() => document.documentElement.getAttribute("data-station-phase") === "doorclip", null, { timeout: 30_000, polling: 20 })
+    const during = await status(page, "about")
+    expect(during.train.id).toBe("about")
+    expect(during.train.arrive).toBe(1)
+    expect(during.train.doors).toBe(1)
+    expect(during.train.routeId).toBe("N")
+    expect(during.train.destination).toBe("14 St-Union Sq")
+    const train = await tripEnded(page, 2)
+    expect(names(train)).toEqual(["arrive", "doors", "doorclip"])
+    expect(seg(train, "arrive")).toBeCloseTo(NAV.arrive, 3)
+    expect(seg(train, "doors")).toBeCloseTo(NAV.doors, 3)
+    expect(seg(train, "doorclip")).toBeCloseTo(NAV.doorClip, 3)
+    expect(train.path?.legs[0]).toBe("N: Times Sq-42 St → 14 St-Union Sq")
+    // The doorway grew from the train's open door (a door-sized rect near the middle of the screen).
+    expect(train.diveFrom).toBe("door")
+    expect(train.diveRect!.width).toBeGreaterThan(20)
+    expect(train.diveRect!.height).toBeGreaterThan(train.diveRect!.width)
+    await expect(page).toHaveURL(/\/projects$/)
+    await pageOnScreen(page)
+    await onPlatform(page, "projects")
 
-    await page.goForward({ waitUntil: "commit" })
-    const fwd = await tripEnded(page, 3)
-    expect(fwd.source).toBe("popstate")
-    expect(names(fwd)).toEqual(["dive", "fold"])
-    expect(fwd.diveFrom).toBe("label") // no ride: DIVE grows from the zone slab (map pose)
-    await expect(page).toHaveURL(/\/experience$/)
-    await stationInBand(page, "experience")
-
-    // Page → page: UNFOLD → separate from the parked dive → ride → rejoin → DIVE → FOLD.
-    await sectionsNav(page).getByRole("link", { name: "Life" }).click()
-    const p2p = await tripEnded(page, 4)
-    expect(names(p2p)).toEqual(["unfold", "separate", "ride", "rejoin", "dive", "fold"])
-    expect(p2p.path?.from).toBe("experience")
-    expect(p2p.diveFrom).toBe("station")
-    await expect(page).toHaveURL(/\/life$/)
-    await pageOnScreen(page, 900)
-    await stationInBand(page, "life")
-
-    // Esc on a page = back to the map.
+    // Exit (Esc) = up the stairs and out to the overview.
     await page.keyboard.press("Escape")
-    const esc = await tripEnded(page, 5)
-    expect(esc.source).toBe("esc")
-    expect(names(esc)).toEqual(["unfold", "undive"])
+    const exit = await tripEnded(page, 3)
+    expect(exit.source).toBe("esc")
+    expect(names(exit)).toEqual(["conceal", "exit-stairs", "pullout"])
+    expect(seg(exit, "exit-stairs") + seg(exit, "pullout")).toBeCloseTo(NAV.exitStairs + NAV.pullOut, 3)
     await expect(page).toHaveURL(/\/$/)
+    await onMap(page)
+    expect(await page.evaluate(() => (window as W).__travel!.rest())).toBe("map:projects")
 
-    // Interrupt: a click during the trip finishes the current segment, then retargets from there: a new
-    // trip that separates from the split (or rejoined) state as it is.
+    // Browser back = down to /projects again; forward = the Exit again.
+    await page.goBack({ waitUntil: "commit" })
+    const back = await tripEnded(page, 4)
+    expect(back.source).toBe("popstate")
+    expect(names(back)).toEqual(["dive", "stairs", "reveal"])
+    await expect(page).toHaveURL(/\/projects$/)
+    await onPlatform(page, "projects")
+    await page.goForward({ waitUntil: "commit" })
+    const fwd = await tripEnded(page, 5)
+    expect(fwd.source).toBe("popstate")
+    expect(names(fwd)).toEqual(["conceal", "exit-stairs", "pullout"])
+    await expect(page).toHaveURL(/\/$/)
+    await onMap(page)
+
+    // Interrupt mid-dive: the camera turns back from where it IS (no jump) and dives to the new station.
     await sectionsNav(page).getByRole("link", { name: "Say hi" }).click()
-    await page.waitForFunction(() => (window as W).__travel!.trips()[5] !== undefined &&
-      document.documentElement.getAttribute("data-station-phase") === "ride" &&
-      (window as W).__travel!.busy(), null, { timeout: 30_000, polling: 50 })
+    await page.waitForFunction(() => {
+      const t = (window as W).__travel!
+      return t.trips()[5] !== undefined && t.busy() && document.documentElement.getAttribute("data-station-phase") === "dive"
+    }, null, { timeout: 30_000, polling: 20 })
+    await page.waitForTimeout(500)
+    const before = await status(page, "say-hi")
+    expect(before.id).toBe("say-hi")
+    expect(before.dive).toBeGreaterThan(0)
     await sectionsNav(page).getByRole("link", { name: "About" }).click()
     const cut = await tripEnded(page, 6)
     expect(cut.to).toBe("/say-hi")
-    expect(["separate", "ride", "rejoin"]).toContain(cut.interrupted)
+    expect(["dive", "stairs"]).toContain(cut.interrupted)
     const retarget = await tripEnded(page, 7)
     expect(retarget.to).toBe("/about")
-    expect(names(retarget)).toEqual(["separate", "ride", "rejoin", "dive", "fold"])
-    expect(retarget.path?.from).toBe(cut.interrupted === "separate" ? "life" : "say-hi")
+    expect(names(retarget)).toEqual(["pullout", "dive", "stairs", "reveal"])
+    expect(retarget.from).toMatch(/^descent:say-hi/)
     await expect(page).toHaveURL(/\/about$/)
-    await stationInBand(page, "about")
+    await pageOnScreen(page)
+    await onPlatform(page, "about")
 
-    // The footer's "Back to the map".
+    // The footer's "Back to the map" is an Exit too.
     await page.locator('[data-shell="footer"]').getByRole("link", { name: /Back to the map/ }).click()
     const foot = await tripEnded(page, 8)
     expect(foot.source).toBe("footer")
-    expect(names(foot)).toEqual(["unfold", "undive"])
+    expect(names(foot)).toEqual(["conceal", "exit-stairs", "pullout"])
     await expect(page).toHaveURL(/\/$/)
+    await onMap(page)
   })
 
-  test("a project station rides the project line to /projects/<slug>; a deep link is the end state", async ({ page }) => {
+  test("a project station goes down to the Projects platform; a deep link is the end state", async ({ page }) => {
     await open(page)
     await page.evaluate(() => (window as W).__travel!.openProject("faxtract"))
     const proj = await tripEnded(page, 1)
     expect(proj.source).toBe("zone")
-    expect(proj.path?.legs.at(-1)).toBe("project: 14 St-Union Sq → Faxtract")
-    expect(proj.diveFrom).toBe("station")
+    expect(names(proj)).toEqual(["dive", "stairs", "reveal"])
     await expect(page).toHaveURL(/\/projects\/faxtract$/)
-    await pageOnScreen(page, 900)
-    await stationInBand(page, "projects")
+    await pageOnScreen(page)
+    await onPlatform(page, "projects")
 
-    // Deep link: no trip, the folded end state (S1 deepLinkDive) on the page's own station.
+    // Deep link: no trip, the camera already on the platform, the page as the server rendered it.
     await open(page, "/projects/faxtract")
     expect(await page.evaluate(() => (window as W).__travel!.trips().length)).toBe(0)
     expect(await page.evaluate(() => (window as W).__travel!.rest())).toBe("page:project:faxtract")
-    await stationInBand(page, "projects")
+    await onPlatform(page, "projects")
+    // Same platform, another page: no train, the page swaps in place.
+    await sectionsNav(page).getByRole("link", { name: "Projects" }).click()
+    const same = await tripEnded(page, 1)
+    expect(names(same)).toEqual(["conceal", "reveal"])
+    await expect(page).toHaveURL(/\/projects$/)
+    await onPlatform(page, "projects")
   })
 
-  test("reduced motion: one 200 ms crossfade, no ride, no HUD, camera cut to the band", async ({ page }) => {
+  test("reduced motion: one 200 ms crossfade, no camera flight, the camera cuts to the platform", async ({ page }) => {
     await page.emulateMedia({ reducedMotion: "reduce" })
     await open(page)
     await sectionsNav(page).getByRole("link", { name: "Projects" }).click()
@@ -228,37 +265,64 @@ test.describe("travelTo end to end (desktop 1440×900)", () => {
     expect(rm.duration).toBeCloseTo(0.2, 3)
     await expect(page).toHaveURL(/\/projects$/)
     await expect(page.locator("[data-ride-hud]")).toHaveCount(0)
-    await stationInBand(page, "projects")
+    await onPlatform(page, "projects")
+    await sectionsNav(page).getByRole("link", { name: "Life" }).click()
+    const rm2 = await tripEnded(page, 2)
+    expect(names(rm2)).toEqual(["fade"])
+    await onPlatform(page, "life")
+    await page.keyboard.press("Escape")
+    const rm3 = await tripEnded(page, 3)
+    expect(names(rm3)).toEqual(["fade"])
+    await expect(page).toHaveURL(/\/$/)
+    await onMap(page)
+  })
+
+  test("?travel=split keeps the city final run's layer split (dormant)", async ({ page }) => {
+    await open(page, "/?travel=split")
+    expect(await page.evaluate(() => (window as W).__travel!.mode())).toBe("split")
+    await sectionsNav(page).getByRole("link", { name: "Experience" }).click()
+    const t = await tripEnded(page, 1)
+    expect(t.mode).toBe("split")
+    expect(names(t)).toEqual(["separate", "ride", "rejoin", "dive", "fold"])
+    await expect(page).toHaveURL(/\/experience$/)
   })
 })
 
-test.describe("travelTo end to end (phone 390×844)", () => {
+test.describe("platform navigation end to end (phone 390×844)", () => {
   test.use({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, hasTouch: true })
 
-  test("chip → ride ×0.7 → dive → page → back pill", async ({ page }) => {
+  test("chip → down to the platform ×0.8 → train → the Back to map pill", async ({ page }) => {
     await open(page)
     const chip = page.getByRole("navigation", { name: "Stations" }).getByRole("link", { name: "Experience" })
     await chip.click()
-    // The phone HUD (S5's "Next stop" slot) announces stops during the ride.
-    await page.waitForFunction(() => [...document.querySelectorAll("[data-ride-hud] [role=status]")].some((e) => !!e.textContent),
-      null, { timeout: 30_000, polling: 50 })
     const t = await tripEnded(page, 1)
     expect(t.source).toBe("chip")
     expect(t.phone).toBe(true)
-    expect(names(t)).toEqual(["separate", "ride", "rejoin", "dive", "fold"])
-    // The ride is ×0.7 on phones (TRAVEL.phoneScale): 1.90 s → 1.33 s; separate and rejoin are not scaled.
-    expect(seg(t, "ride")).toBeCloseTo(1.329, 2)
-    expect(seg(t, "separate")).toBeCloseTo(1.1, 2)
-    expect(t.duration).toBeCloseTo(6.069, 1)
-    expect(t.diveFrom).toBe("station")
+    expect(names(t)).toEqual(["dive", "stairs", "reveal"])
+    expect(seg(t, "dive")).toBeCloseTo(NAV.dive * NAV.phone, 3)
+    expect(seg(t, "stairs")).toBeCloseTo(NAV.stairs * NAV.phone, 3)
+    expect(t.duration).toBeCloseTo((NAV.dive + NAV.stairs + REVEAL) * NAV.phone, 3)
     await expect(page).toHaveURL(/\/experience$/)
-    await pageOnScreen(page, 844)
-    await stationInBand(page, "experience")
+    await pageOnScreen(page)
+    await onPlatform(page, "experience")
 
-    // The "Back to map" pill: history back to "/" (popstate → the reverse trip).
+    // The train to Say hi (Wall St → South Ferry), phone timings.
+    await page.evaluate(() => (window as W & { __travel: { start(p: string, o: object): Promise<unknown> } }).__travel.start("/say-hi", { source: "chip" }))
+    const train = await tripEnded(page, 2)
+    expect(names(train)).toEqual(["arrive", "doors", "doorclip"])
+    expect(train.duration).toBeCloseTo((NAV.arrive + NAV.doors + NAV.doorClip) * NAV.phone, 3)
+    expect(train.diveFrom).toBe("door")
+    await expect(page).toHaveURL(/\/say-hi$/)
+    await onPlatform(page, "say-hi")
+
+    // The "Back to map" pill (S5's toMap): the previous entry is /experience, not "/", so it is travelToMap:
+    // the Exit, up the stairs and out, at phone timings.
     await page.getByRole("link", { name: "Back to map" }).click()
-    const back = await tripEnded(page, 2)
-    expect(names(back)).toEqual(["unfold", "undive"])
+    const back = await tripEnded(page, 3)
+    expect(back.source).toBe("back")
+    expect(names(back)).toEqual(["conceal", "exit-stairs", "pullout"])
+    expect(back.duration).toBeCloseTo((CONCEAL + NAV.exitStairs + NAV.pullOut) * NAV.phone, 3)
     await expect(page).toHaveURL(/\/$/)
+    await onMap(page)
   })
 })
