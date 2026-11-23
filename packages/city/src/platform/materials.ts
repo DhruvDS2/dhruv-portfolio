@@ -59,7 +59,7 @@ function stationLit(mat: MeshStandardMaterial): MeshStandardMaterial {
           vec3 Np = normalize( vPNormal );
           vec3 V = normalize( uCamLocal - vPLocal );
           vec3 Rf = reflect( -V, Np );
-          float shin = mix( 90.0, 5.0, material.roughness );
+          float shin = mix( 26.0, 2.5, material.roughness ); // a soft sheen, not a mirror line
           float lineD = 0.0, lineS = 0.0;
           for ( int i = 0; i < 3; i ++ ) {
             vec2 d = vec2( P_ROWS[ i ].x - vPLocal.y, P_ROWS[ i ].y - vPLocal.z );
@@ -70,7 +70,7 @@ function stationLit(mat: MeshStandardMaterial): MeshStandardMaterial {
             vec2 r = Rf.yz; float rr = dot( r, r );
             float t = rr > 1e-4 ? max( dot( d, r ) / rr, 0.0 ) : 0.0;
             vec2 miss = d - r * t;
-            lineS += P_ROWS[ i ].z * step( 1e-4, ndl ) * exp( - dot( miss, miss ) * shin ) / ( 1.0 + 0.3 * dist );
+            lineS += P_ROWS[ i ].z * step( 1e-4, ndl ) * exp( - dot( miss, miss ) * shin ) / ( 1.0 + 0.5 * dist );
           }
           vec3 lineTint = mix( ${LINE_NIGHT}, ${LINE_DAY}, uDay );
           float bounce = 0.05 * max( - Np.y, 0.0 );
@@ -89,7 +89,7 @@ function stationLit(mat: MeshStandardMaterial): MeshStandardMaterial {
           }
           ao *= 1.0 - 0.22 * exp( - abs( ${L.ceilY.toFixed(2)} - vPLocal.y ) / 0.25 );
           reflectedLight.indirectDiffuse += material.diffuseColor * lineTint * ( 0.55 * lineD + bounce );
-          reflectedLight.indirectSpecular += lineTint * lineS * 0.32 * ( 1.0 - material.roughness );
+          reflectedLight.indirectSpecular += lineTint * lineS * 0.2 * ( 1.0 - material.roughness );
           reflectedLight.indirectDiffuse *= ao;
           reflectedLight.indirectSpecular *= ao;
         }`)

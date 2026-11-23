@@ -70,6 +70,14 @@ export class Geo {
     this.quad(c(1, -1), d, scale(t, 2), side, col)
     this.quad(c(-1, -1), d, scale(t, 2), scale(side, -1), col)
   }
+  /** Four arbitrary (planar) corners p0 p1 p2 p3 facing `nrm`; UV0 = (along `uAxis`, y) in metres. */
+  quad4(pts: [V3, V3, V3, V3], nrm: V3, col: V3, uAxis: V3 = [1, 0, 0], rect?: UVRect) {
+    const base = this.p.length / 3
+    const r = rect ?? { u0: 0, v0: 0, u1: 1, v1: 1 }, cu = (r.u0 + r.u1) / 2, cv = (r.v0 + r.v1) / 2
+    for (const q of pts) { this.p.push(...q); this.n.push(...nrm); this.uv.push(dot(q, uAxis), q[1]); this.uv1.push(cu, cv); this.c.push(...col) }
+    if (dot(cross(add(pts[1], scale(pts[0], -1)), add(pts[2], scale(pts[0], -1))), nrm) >= 0) this.i.push(base, base + 1, base + 2, base, base + 2, base + 3)
+    else this.i.push(base, base + 2, base + 1, base, base + 3, base + 2)
+  }
   /** One triangle facing `nrm` (UV1 = the rect's centre). */
   tri(a: V3, b: V3, c: V3, nrm: V3, col: V3, rect?: UVRect) {
     const base = this.p.length / 3
@@ -100,11 +108,11 @@ export interface PlatformBuild {
 }
 
 const TUNNEL = 40          // the trackway continues this far beyond each end, fading to black
-const COL_GREEN = "#3A4A3C"           // weathered olive-grey green (W 4 St; JUDGE r1)
+const COL_GREEN = "#38503F"           // weathered olive-grey green (W 4 St; JUDGE r1), ×1.7 in lin() below to land near #323E2F rendered
 const FLOOR = lin("#C9D0D8")          // cools the beige concrete map to the reference's grey
 const CEIL = lin("#9A7A52")             // × the beige concrete map ≈ #4A3B28 warm brown-grey albedo (JUDGE r1)
 const BEAM = lin("#8A6C48")
-const SOOT = lin("#5A4C3E", 0.55)       // soot-black concrete below the tile and at the edge (#1C1813–#241E17 rendered)
+const SOOT = lin("#5A4C3E", 1.0)       // soot-black concrete below the tile and at the edge (#1C1813–#241E17 rendered)
 const YELLOW = "#E3B21C"
 
 export function buildPlatform(def: PlatformRecord, narrow: boolean): PlatformBuild {
@@ -123,7 +131,9 @@ export function buildPlatform(def: PlatformRecord, narrow: boolean): PlatformBui
   const tread = (runM - L.landingM) / (nRisers - 2), landingAt = Math.floor(nRisers / 2)
   const sOf = (k: number) => k * tread + (k > landingAt ? L.landingM - tread : 0) // horizontal start of riser k from the foot
   const xAt = (s: number) => foot.x - dir * s                                       // up the stairs = −dir
-  const sz0 = L.stairZ - L.stairW / 2, sz1 = L.stairZ + L.stairW / 2
+  const sz0 = L.stairZ - L.stairW / 2
+  // the stairwell runs from the inner wall (the parapet's stair face) to the back wall: treads span it wall to wall
+  const SW0 = sz0 - 0.15 + 0.3, SWW = L.backZ - SW0
   const stairY = (s: number) => { // the nosing line height at horizontal distance s from the foot
     for (let k = nRisers - 1; k >= 0; k--) if (s >= sOf(k)) return Math.min(L.depth, (k + 1) * rise)
     return 0
@@ -170,14 +180,16 @@ export function buildPlatform(def: PlatformRecord, narrow: boolean): PlatformBui
       // platform face (−Z) and stair face (+Z) of the parapet, then the upper stairwell walls (above the ceiling)
       tile.quad([xA, 0, pz], [xB - xA, 0, 0], [0, top, 0], [0, 0, -1], grey(0.86), { uvOrigin: [-xA, 0] })
       tile.quad([xA, 0, pz + 0.3], [xB - xA, 0, 0], [0, top, 0], [0, 0, 1], grey(0.82), { uvOrigin: [xA, 0] })
-      const loA = Math.max(L.ceilY, stairY(sA) - 0.4), hiA = Math.min(L.depth, stairY(sA) + 2.6)
-      if (hiA > L.ceilY && loA < L.depth) {
-        const lo = Math.max(L.ceilY, loA - 0.6)
-        tile.quad([xA, lo, pz + 0.3], [xB - xA, 0, 0], [0, hiA - lo, 0], [0, 0, 1], grey(0.8), { uvOrigin: [xA, lo] })
-        tile.quad([xA, lo, L.backZ], [xB - xA, 0, 0], [0, hiA - lo, 0], [0, 0, -1], grey(0.8), { uvOrigin: [-xA, lo] })
-        // the stairwell's soffit (sloped ceiling) above the treads
-        const hiB = Math.min(L.depth, stairY(sB) + 2.6)
-        if (stairY(sB) + 2.6 < L.depth) concrete.quad([xA, hiA, pz + 0.3], [xB - xA, hiB - hiA, 0], [0, 0, L.backZ - pz - 0.3], [0, -1, 0], grey(0.5))
+      // Upper stairwell walls (both sides) from the platform ceiling up to a smooth soffit 2.6 m over the stair line,
+      // clipped at the street; trapezoids, so the walls meet the sloped soffit with no saw-tooth gaps.
+      const lineA = (L.depth * sA) / runM, lineB = (L.depth * sB) / runM
+      const hiA = Math.min(L.depth, lineA + 2.6), hiB = Math.min(L.depth, lineB + 2.6)
+      if (hiB > L.ceilY || hiA > L.ceilY) {
+        const a = Math.max(L.ceilY, hiA), b = Math.max(L.ceilY, hiB)
+        const zi = pz + 0.3
+        tile.quad4([[xA, L.ceilY, zi], [xB, L.ceilY, zi], [xB, b, zi], [xA, a, zi]], [0, 0, 1], grey(0.8), [dir, 0, 0])
+        tile.quad4([[xA, L.ceilY, L.backZ], [xB, L.ceilY, L.backZ], [xB, b, L.backZ], [xA, a, L.backZ]], [0, 0, -1], grey(0.8), [-dir, 0, 0])
+        if (lineB + 2.6 < L.depth + 0.3 && b > L.ceilY) concrete.quad4([[xA, a, zi], [xB, b, zi], [xB, b, L.backZ], [xA, a, L.backZ]], [0, -1, 0], grey(0.5))
       }
     }
     // At the street: a sidewalk patch around the opening, and the entrance railing (both long sides + the closed
@@ -189,9 +201,9 @@ export function buildPlatform(def: PlatformRecord, narrow: boolean): PlatformBui
     const walk = (xa: number, xb: number, za: number, zb: number) => {
       if (xb - xa > 0.01 && zb - za > 0.01) concrete.quad([xa, Y, za], [xb - xa, 0, 0], [0, 0, zb - za], [0, 1, 0], lin("#B9B4AA", 0.95), { uvOrigin: [xa, za] })
     }
-    walk(oMin - 4, oMax + 4, zA - 3.5, zA); walk(oMin - 4, oMax + 4, zB, zB + 2.5)
-    walk(oMin - 4, oMin, zA, zB); walk(oMax, oMax + 4, zA, zB)
-    const rail = lin("#3A4A3C"), RW = { u0: 0.1, u1: 0.4, v0: 0.1, v1: 0.9 }
+    walk(oMin - 4, oMax + 4, zA - 3.5, zA + 0.3); walk(oMin - 4, oMax + 4, zB, zB + 2.5)
+    walk(oMin - 4, oMin, zA + 0.3, zB); walk(oMax, oMax + 4, zA + 0.3, zB)
+    const rail = lin(COL_GREEN, 1.7), RW = { u0: 0.1, u1: 0.4, v0: 0.1, v1: 0.9 }
     // open ironwork: top + bottom rails, square posts every 0.9 m, thin balusters every 0.14 m
     const railRun = (xa: number, xb: number, za: number, zb: number) => {
       for (const [y0, y1] of [[L.depth + 0.98, L.depth + 1.05], [L.depth + 0.1, L.depth + 0.14]]) column.box([xa, y0, za], [xb, y1, zb], rail, { rect: RW })
@@ -244,10 +256,10 @@ export function buildPlatform(def: PlatformRecord, narrow: boolean): PlatformBui
       const sNext = k + 1 < nRisers ? sOf(k + 1) : s + 0.6
       const xA = xAt(s), xB = xAt(sNext)
       // riser (faces the foot, i.e. +dir)
-      concrete.quad([xA, y0, sz0], [0, 0, L.stairW], [0, rise, 0], [dir, 0, 0], grey(0.44), { uvOrigin: [sz0, y0] })
+      concrete.quad([xA, y0, SW0], [0, 0, SWW], [0, rise, 0], [dir, 0, 0], grey(0.44), { uvOrigin: [SW0, y0] })
       // tread
-      concrete.quad([xA, y1, sz0], [xB - xA, 0, 0], [0, 0, L.stairW], [0, 1, 0], grey(k === landingAt ? 0.6 : 0.56), { uvOrigin: [xA, sz0] })
-      concrete.quad([xA - dir * 0.001, y1 + 0.002, sz0], [-dir * 0.05, 0, 0], [0, 0, L.stairW], [0, 1, 0], lin(YELLOW, 0.95))
+      concrete.quad([xA, y1, SW0], [xB - xA, 0, 0], [0, 0, SWW], [0, 1, 0], grey(k === landingAt ? 0.6 : 0.56), { uvOrigin: [xA, SW0] })
+      concrete.quad([xA - dir * 0.001, y1 + 0.002, SW0], [-dir * 0.05, 0, 0], [0, 0, SWW], [0, 1, 0], lin(YELLOW, 0.95))
     }
     // ties (sleepers) under the running rails, into the tunnels
     for (let x = -H - TUNNEL, k = 0; x <= H + TUNNEL; x += 0.61, k++) {
@@ -295,7 +307,7 @@ export function buildPlatform(def: PlatformRecord, narrow: boolean): PlatformBui
       steel.box([x - 0.02, L.railTopY + 0.07, L.thirdRailZ + 0.16], [x + 0.02, L.railTopY + 0.2, L.thirdRailZ + 0.2], grey(0.3), { skip: "ny" })
     }
     // stair handrails, both sides, 0.9 m over the nosing line
-    for (const z of [sz0 + 0.06, sz1 - 0.06]) {
+    for (const z of [SW0 + 0.08, L.backZ - 0.08]) {
       steel.beam([xAt(-0.3), 0.95, z], [xAt(runM + 0.3), L.depth + 0.95, z], 0.05, 0.05, grey(0.7))
     }
     // fluorescent rows: continuous runs of 4 ft (1.22 m) tubes hung just under the beams (TUBE_ROWS: above the
@@ -326,7 +338,7 @@ export function buildPlatform(def: PlatformRecord, narrow: boolean): PlatformBui
   // ── Columns (green steel H-columns, yellow base over a black kick band, as at W 4 St); the ceiling's exposed
   // beams (transverse, every bay) and the girder over the column line, painted dark ──────────────────────────
   {
-    const green = lin(COL_GREEN), cz = L.columnZ, top = L.ceilY - 0.42
+    const green = lin(COL_GREEN, 1.7), cz = L.columnZ, top = L.ceilY - 0.42
     const xs = columnXs(def)
     const W1 = { u0: 0.1, u1: 0.4, v0: 0.1, v1: 0.9 }
     const yellow = lin(YELLOW, 1.05), kick = grey(0.015)
