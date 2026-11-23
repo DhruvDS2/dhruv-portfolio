@@ -44,3 +44,4 @@ Saved verbatim from Dhruv's message, so a crash can't lose it (the Nov 21 queue 
 - 17:44 P2 merged. Running: E, P3, P6. Free slot → P4 deploy prep.
 - 17:50 Lane E merged. USAGE LIMIT: P3, P6 (City.tsx build order), P4 told to commit WIP and stop on their branches; nothing of theirs merged.
 - 18:01 usage limit reset: resumed P6 (verify staged mounts + Lane E follow-ups + .bin gzip stretch), P3 (2 keyboard bugs, footer label, full suite + verify), P4 (deploy prep 1–7). Paused WIPs: P6 49ac03a, P3 c380671, P4 3b4093e.
+- 18:11 P4 merged (deploy prep, no deploy). Running: P6, P3.
