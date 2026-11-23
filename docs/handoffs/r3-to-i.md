@@ -35,4 +35,16 @@ Branch `lane/r3-platform` (from `next` b6fab0d, `next` merged at 74292cb/71392fc
 - Train path: the `track` sidecar + local ±X.
 
 ## 5. Numbers, captures, open items
-(filled after captures)
+- **Draw calls:** 9 while a platform is drawn (tile, concrete, ballast, steel, column, tube, sign, mosaic + 1 troika BatchedText for every word on every sign, column plate and LED row), 0 when none is active. ~15k triangles. **60 fps** desktop 1440×900 and 390×844 @3× in every capture (`docs/screens/r3/round-1/perf.json`, Chromium new-headless on the Metal GPU). Real-phone fps not measured (no device); the scene is static geometry with 9 calls, so ≥ 45 is expected.
+- **Captures (JUDGE round 0's list), `docs/screens/r3/round-1/`:**
+  1. at rest, `about-rest-{night,day}-{desktop,phone}.png`, `projects-rest-{night,day}-{desktop,phone}.png` (8);
+  2. the money-shot framing without a train, `about-along-{night,day}-desktop.png`. The train with open doors is R4's: frame it with `platformEstablishingView`;
+  3. sign + column base + tactile edge, `about-detail-{night,day}-desktop.png`;
+  4. the LED board, `about-board-night-desktop.png`;
+  5. no WebGL (RULES 4), `about-nowebgl-desktop.png` (/about with `--disable-webgl`: `data-webgl="off"`, overlay off, plain page).
+- `npm run check` passes (the build prerenders /dev/platform as a 404 in production).
+- **Open / FOR DHRUV:**
+  - Column ID plates show the bay number counted from the station's end. NYC stencils station codes ("W4"), but there is no official code list in our data, so none is invented.
+  - The LED board's minutes are the scheduled ride time, not a live countdown.
+  - `signStreet` is duplicated in `apps/web/src/components/platform/boards.ts` (server-safe, no three.js) and `packages/city/src/platform/build.ts`.
+  - Inter Tight woff lives in `public/textures/platform/` (R3's folder); move it to `public/fonts/` if preferred (one constant, `SIGN_FONT_URL`).

@@ -6,7 +6,7 @@
   "theme": "dark",
   "size": "desktop",
   "calls": 9,
-  "triangles": 15103,
+  "triangles": 15231,
   "fps": 60,
   "ready": true
  },
@@ -17,7 +17,7 @@
   "theme": "dark",
   "size": "phone",
   "calls": 9,
-  "triangles": 15043,
+  "triangles": 15171,
   "fps": 60,
   "ready": true
  },
@@ -28,7 +28,7 @@
   "theme": "light",
   "size": "desktop",
   "calls": 9,
-  "triangles": 15103,
+  "triangles": 15231,
   "fps": 60,
   "ready": true
  },
@@ -39,7 +39,7 @@
   "theme": "light",
   "size": "phone",
   "calls": 9,
-  "triangles": 15043,
+  "triangles": 15171,
   "fps": 60,
   "ready": true
  },
@@ -50,8 +50,8 @@
   "theme": "dark",
   "size": "desktop",
   "calls": 9,
-  "triangles": 15229,
-  "fps": 60,
+  "triangles": 15351,
+  "fps": 59,
   "ready": true
  },
  {
@@ -61,7 +61,7 @@
   "theme": "dark",
   "size": "phone",
   "calls": 9,
-  "triangles": 15169,
+  "triangles": 15291,
   "fps": 60,
   "ready": true
  },
@@ -72,7 +72,7 @@
   "theme": "light",
   "size": "desktop",
   "calls": 9,
-  "triangles": 15229,
+  "triangles": 15351,
   "fps": 60,
   "ready": true
  },
@@ -83,7 +83,7 @@
   "theme": "light",
   "size": "phone",
   "calls": 9,
-  "triangles": 15169,
+  "triangles": 15291,
   "fps": 60,
   "ready": true
  },
@@ -94,7 +94,7 @@
   "theme": "dark",
   "size": "desktop",
   "calls": 9,
-  "triangles": 15103,
+  "triangles": 15231,
   "fps": 60,
   "ready": true
  },
@@ -105,7 +105,18 @@
   "theme": "light",
   "size": "desktop",
   "calls": 9,
-  "triangles": 15103,
+  "triangles": 15231,
+  "fps": 60,
+  "ready": true
+ },
+ {
+  "name": "about-board-night-desktop",
+  "id": "about",
+  "view": "content",
+  "theme": "dark",
+  "size": "desktop",
+  "calls": 9,
+  "triangles": 15231,
   "fps": 60,
   "ready": true
  },
@@ -118,7 +129,8 @@
   "calls": 9,
   "triangles": 15103,
   "fps": 60,
-  "ready": true
+  "ready": true,
+  "note": "from the first round-1 run (detail view unchanged since)"
  },
  {
   "name": "about-detail-day-desktop",
@@ -129,18 +141,8 @@
   "calls": 9,
   "triangles": 15103,
   "fps": 60,
-  "ready": true
- },
- {
-  "name": "about-board-night-desktop",
-  "id": "about",
-  "view": "content",
-  "theme": "dark",
-  "size": "desktop",
-  "calls": 9,
-  "triangles": 15103,
-  "fps": 60,
-  "ready": true
+  "ready": true,
+  "note": "from the first round-1 run"
  },
  {
   "name": "about-nowebgl-desktop",
