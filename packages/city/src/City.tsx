@@ -37,6 +37,7 @@ import { palette, setTheme } from "./theme"
 import { createPlatformState, setPlatformData, stubPlatforms } from "./travel/platform"
 import { loadPlatforms } from "./platform/runtime"
 import { DoorwayPlatform } from "./travel/Doorway"
+import { PlatformWarmup } from "./travel/Warmup"
 import { Train, createTrainState } from "./train"
 import { Platforms } from "./platform/Platforms"
 
@@ -429,6 +430,7 @@ export function City({
           <Train train={train} platform={platform} />
           <Platforms />{/* R3: the active station platform underground (0 draw calls while none is active) */}
           <DoorwayPlatform state={platform} />{/* R4: the doorway's next platform (0 calls except platform → platform) */}
+          <PlatformWarmup ready={settled && stage >= 2} />{/* R4: platform + car shaders compiled at idle */}
           <ReadyProbe ready={settled} onReady={fireReady} />
           {dev.perf && <PerfProbe overlay={perfRef} />}
         </Suspense>

@@ -26,13 +26,18 @@ export function DoorwayPlatform({ state }: { state: PlatformState }) {
   useEffect(() => {
     const sync = () => {
       const want = state.prepared && state.prepared !== getActivePlatform() ? state.prepared : null
-      if (want) { linger.current = LINGER_FRAMES; setShown(want) }
+      if (want) { linger.current = LINGER_FRAMES; setShown(want); prepareLook(want) }
     }
     state.onVisible.add(sync)
     sync()
     return () => { state.onVisible.delete(sync) }
   }, [state])
+  // The platform you stand on: its atlases built half a second after you arrive (the camera at rest, the page
+  // shown), so a train trip never builds them mid-move.
+  const rest = useRef(0)
   useFrame(() => {
+    if (state.id && state.dive >= 1 && state.stairs >= 1 && !state.prepared) { if (++rest.current === 30) prepareLook(state.id) }
+    else rest.current = 0
     if (!shown) return
     const want = state.prepared && state.prepared !== getActivePlatform() ? state.prepared : null
     if (want === shown) { linger.current = LINGER_FRAMES; return }
@@ -50,13 +55,16 @@ export function DoorwayPlatform({ state }: { state: PlatformState }) {
 // them per pass with stationLook(): this station's own atlases (built here with R3's atlas functions, cached per
 // station once the sign font is in) and heading.
 const looks = new Map<SectionId, { sign: CanvasTexture; mosaic: CanvasTexture }>()
-let fontIn = false
 let fontAsked = false
-export function stationLook(gl: WebGLRenderer, id: SectionId | null): void {
-  if (!id) return
+/** Builds (once, cached) a station's sign + mosaic atlases; rebuilt once when the sign font arrives. */
+export function prepareLook(id: SectionId | null) {
+  if (!id) return null
   const def = getPlatformDef(id) as PlatformRecord | null
-  if (!def) return
-  if (!fontAsked) { fontAsked = true; void signFontReady().then(() => { fontIn = true; looks.clear() }) }
+  if (!def) return null
+  if (!fontAsked) {
+    fontAsked = true
+    void signFontReady().then(() => { for (const l of looks.values()) { l.sign.dispose(); l.mosaic.dispose() } looks.clear() })
+  }
   let look = looks.get(id)
   if (!look) {
     const bullets = def.bullets ?? def.routes.map(r => ({ label: r, color: "#808183" }))
@@ -64,8 +72,14 @@ export function stationLook(gl: WebGLRenderer, id: SectionId | null): void {
     sign.channel = 1
     mosaic.channel = 1
     look = { sign, mosaic }
-    if (fontIn) looks.set(id, look)
+    looks.set(id, look)
   }
+  return { def, look }
+}
+export function stationLook(gl: WebGLRenderer, id: SectionId | null): void {
+  const p = prepareLook(id)
+  if (!p) return
+  const { def, look } = p
   const mats = platformMaterials(gl)
   if (mats.sign.map !== look.sign) mats.sign.map = look.sign
   if (mats.mosaic.map !== look.mosaic) mats.mosaic.map = look.mosaic
