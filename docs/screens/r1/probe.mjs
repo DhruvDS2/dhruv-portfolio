@@ -10,6 +10,11 @@
  *            draw calls (median/max, WebGL draw calls on the page's canvases) and fps over the last 2 s
  *   travel   "/" → window.__travel.openZone("experience") (the real trip): fps + draw calls during it
  *   rm       reduced motion (Times Sq close-up): two frames 2.5 s apart must be pixel-identical
+ *   round1   the JUDGE's round-1 list (docs/gates/judge/round-0.md on lane/judge, "R1 (night, dark)"): the overview
+ *            (desktop + phone 390×844 @3, bloom on / ?bloom=0, each also with ?labels=0), the Times Sq and Wall St
+ *            gate views, the six landmarks at zoom 6 (One WTC 4,420) with bloom on / off, Central Park and the
+ *            Hudson piers; 7 s after __travel.ready(); per capture: draw calls, fps and the JUDGE's pixel
+ *            statistics (luma mean / p95, share of px with L > 0.5, warm share of those) on a city crop.
  * Per-frame draw calls are counted by wrapping the WebGL draw entry points (as docs/screens/c2/probe.mjs).
  */
 import { chromium } from "playwright"
@@ -31,6 +36,30 @@ const VPS = opt("--vp", "desktop,mobile").split(",")
 const VP = {
   desktop: { width: 1440, height: 900, deviceScaleFactor: 1 },
   mobile: { width: 390, height: 844, deviceScaleFactor: 2, isMobile: true, hasTouch: true },
+  phone3: { width: 390, height: 844, deviceScaleFactor: 3, isMobile: true, hasTouch: true },
+}
+// The JUDGE's round-1 views (round-0.md): [file name, ?cam, extra flags, viewports].
+const ROUND1 = [
+  ["overview", "", "", ["desktop", "phone3"]],
+  ["overview-bloom0", "", "bloom=0", ["desktop", "phone3"]],
+  ["overview-nolabels", "", "labels=0", ["desktop", "phone3"]],
+  ["overview-bloom0-nolabels", "", "bloom=0&labels=0", ["desktop", "phone3"]],
+  ["times-sq", "cam=-73.9855,40.7580,5", "", ["desktop"]],
+  ["times-sq-nolabels", "cam=-73.9855,40.7580,5", "labels=0", ["desktop"]],
+  ["wall-st", "cam=-74.0091,40.7068,5", "", ["desktop"]],
+  ["wall-st-nolabels", "cam=-74.0091,40.7068,5", "labels=0", ["desktop"]],
+  ...[["esb", "-73.9856,40.7483,6"], ["chrysler", "-73.9753,40.7517,6"], ["270park", "-73.9760,40.7560,6"],
+    ["432park", "-73.9719,40.7616,6"], ["vanderbilt", "-73.9787,40.7530,6"], ["owtc", "-74.0133,40.7131,4,420"]]
+    .flatMap(([n, c]) => [[n, `cam=${c}`, "", ["desktop"]], [`${n}-bloom0`, `cam=${c}`, "bloom=0", ["desktop"]]]),
+  ["central-park", "cam=-73.9654,40.7829,4", "", ["desktop"]],
+  ["central-park-nolabels", "cam=-73.9654,40.7829,4", "labels=0", ["desktop"]],
+  ["hudson-piers", "cam=-74.0110,40.7250,5", "", ["desktop"]],
+  ["hudson-piers-nolabels", "cam=-74.0110,40.7250,5", "labels=0", ["desktop"]],
+]
+// City crops for the statistics (CSS px): right of the desktop hero copy, under the nav; the overview's island.
+const CROP = {
+  overview: { desktop: [620, 72, 1100, 760], phone3: [0, 330, 390, 772] },
+  close: { desktop: [480, 72, 1440, 900], phone3: [0, 330, 390, 772] },
 }
 const GPU_ARGS = ["--use-angle=metal", "--ignore-gpu-blocklist", "--enable-gpu"]
 // name → ?cam=lon,lat,zoom[,heightM] (hooks/useDevParams.ts). Landmark close-ups frame the crown.
@@ -120,6 +149,33 @@ async function pixelDiff(browser, a, b) {
   return r
 }
 
+/** The JUDGE's night statistics on a crop of a PNG: luma (Rec. 709, 0–1) mean / p95, % px with L > 0.5, warm share of those. */
+async function pixelStats(browser, file, crop, dpr) {
+  const ctx = await browser.newContext()
+  const page = await ctx.newPage()
+  const data = `data:image/png;base64,${(await readFile(path.join(OUT, file))).toString("base64")}`
+  const r = await page.evaluate(async ([data, crop, dpr]) => {
+    const img = await new Promise(res => { const i = new Image(); i.onload = () => res(i); i.src = data })
+    const c = document.createElement("canvas"); c.width = img.width; c.height = img.height
+    const x = c.getContext("2d"); x.drawImage(img, 0, 0)
+    const [x0, y0, x1, y1] = crop.map(v => Math.round(v * dpr))
+    const px = x.getImageData(x0, y0, Math.min(img.width, x1) - x0, Math.min(img.height, y1) - y0).data
+    const L = [], hist = new Uint32Array(256)
+    let lit = 0, warm = 0, n = 0, sum = 0
+    for (let i = 0; i < px.length; i += 4) {
+      const r = px[i] / 255, g = px[i + 1] / 255, b = px[i + 2] / 255
+      const l = 0.2126 * r + 0.7152 * g + 0.0722 * b
+      sum += l; n++; hist[Math.min(255, Math.round(l * 255))]++
+      if (l > 0.5) { lit++; if (r - b > 0.12) warm++ }
+    }
+    let acc = 0, p95 = 0
+    for (let k = 0; k < 256; k++) { acc += hist[k]; if (acc >= 0.95 * n) { p95 = k / 255; break } }
+    return { lumaMean: +(sum / n).toFixed(3), lumaP95: +p95.toFixed(3), litPct: +((100 * lit) / n).toFixed(2), warmShareOfLit: lit ? +((100 * warm) / lit).toFixed(1) : 0 }
+  }, [data, crop, dpr])
+  await ctx.close()
+  return r
+}
+
 const browser = await chromium.launch({ channel: "chromium", args: GPU_ARGS })
 const gpu = await (async () => {
   const p = await browser.newPage()
@@ -167,6 +223,24 @@ for (const suite of SUITES_ARG.split(",")) {
       const fr = await frames(page)
       out.captures[`travel ${vp}`] = { restBefore: rest, during: stats(fr, start, end), wallSeconds: Math.round(end - start) / 1000, errors: uniq(rec.errors), pageErrors: uniq(rec.pageErrors) }
       log("travel", vp, JSON.stringify(out.captures[`travel ${vp}`].during), "rest", JSON.stringify(rest))
+      await ctx.close()
+    }
+  }
+
+  if (suite === "round1") {
+    for (const [name, cam, flags, vps] of ROUND1) for (const vp of vps) {
+      const qs = [cam, flags, EXTRA].filter(Boolean).join("&")
+      const { ctx, page, rec } = await newPage(browser, vp)
+      await page.goto(`${BASE}/${qs ? "?" + qs : ""}`, { waitUntil: "commit", timeout: 60000 })
+      await page.waitForFunction(() => window.__travel?.ready() === true, null, { timeout: 120000, polling: 250 }).catch(() => {})
+      await page.waitForTimeout(7000)
+      const png = await shot(page, `${name}-${vp}.png`)
+      const fr = await frames(page)
+      const s = stats(fr, fr[fr.length - 1][0] - 2000)
+      const crop = (name.startsWith("overview") ? CROP.overview : CROP.close)[vp] ?? CROP.close.desktop
+      const px = await pixelStats(browser, png, crop, VP[vp].deviceScaleFactor)
+      out.captures[`${name} ${vp}`] = { q: qs, png, ...s, pixels: { crop, ...px }, errors: uniq(rec.errors), pageErrors: uniq(rec.pageErrors) }
+      log(name, vp, JSON.stringify(s), JSON.stringify(px), rec.pageErrors.length ? `PAGE ERRORS ${uniq(rec.pageErrors).join(" | ")}` : "")
       await ctx.close()
     }
   }

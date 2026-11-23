@@ -20,8 +20,10 @@ import { landmarkFragmentShader, landmarkVertexShader } from "./modelShader"
 import { landmarkScene } from "./sites"
 import { sceneState, whenIdle } from "./state"
 import { fogUniforms } from "../shaders/fog"
+import { CROWN_PAD_PX, crownStore } from "../labels/crowns"
 
 const srgb = (hex: string) => new THREE.Color(hex).convertLinearToSRGB()
+const _c = new THREE.Vector3()
 
 interface LandmarkModelsProps {
   city: CityData
@@ -44,6 +46,15 @@ function Models({ city, reducedMotion = false, verticalScale = VERTICAL.scaleDef
   const time = useRef(0)
   const win = useMemo(() => createWindowUniforms(), [])
   const scene = useMemo(() => landmarkScene(city), [city])
+
+  // Crown boxes (labels/crowns.ts): per lit model, its lights in the top 40% of its height (crowns, spires, lit
+  // tops), as a local box (x, z around the model's centre; y in real metres).
+  const crowns = useMemo(() => scene.models.flatMap(m => {
+    const ls = (m.spec.lights ?? []).filter(l => l.y[0] >= 0.6 * m.spec.roofM)
+    if (!ls.length) return []
+    const r = 0.5 * Math.max(m.footprint.w, m.footprint.d)
+    return [{ cx: m.centre[0], cz: m.centre[1], r, y0: Math.min(...ls.map(l => l.y[0])), y1: Math.max(...ls.map(l => l.y[1])) }]
+  }), [scene])
 
   const { geometry, p90, light } = useMemo(() => {
     const geo = new THREE.BufferGeometry()
@@ -128,8 +139,23 @@ function Models({ city, reducedMotion = false, verticalScale = VERTICAL.scaleDef
 
   // Rise intro: on CityBuildings' clock (landmarks/state.ts), so a late mount still rises with
   // the blocks around it; until the buildings start, hold at 0.
-  useFrame(({ clock }) => {
+  useFrame(({ clock, camera, gl: renderer }) => {
     time.current = reducedMotion ? 0 : clock.elapsedTime
+    // Publish the lit crowns' screen boxes (CSS px, y down) for the map UI to avoid (labels/crowns.ts).
+    const mesh = meshRef.current, out = crownStore(root)
+    out.length = 0
+    if (mesh?.visible) {
+      const w = renderer.domElement.clientWidth, h = renderer.domElement.clientHeight, vs = material.uniforms.uVScale.value
+      for (const c of crowns) {
+        let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity
+        for (let k = 0; k < 8; k++) {
+          _c.set(c.cx + (k & 1 ? c.r : -c.r), (k & 2 ? c.y1 : c.y0) * vs, c.cz + (k & 4 ? c.r : -c.r)).applyMatrix4(mesh.matrixWorld).project(camera)
+          const sx = (_c.x * 0.5 + 0.5) * w, sy = (0.5 - _c.y * 0.5) * h
+          x0 = Math.min(x0, sx); x1 = Math.max(x1, sx); y0 = Math.min(y0, sy); y1 = Math.max(y1, sy)
+        }
+        out.push([x0 - CROWN_PAD_PX, y0 - CROWN_PAD_PX, x1 + CROWN_PAD_PX, y1 + CROWN_PAD_PX])
+      }
+    }
     const u = material.uniforms.uRise
     if (reducedMotion || u.value >= 1) return
     const start = sceneState(city).riseStart

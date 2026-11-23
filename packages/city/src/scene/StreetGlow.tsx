@@ -26,9 +26,11 @@ import { STREETS_URL, useStreets } from "./StreetLights"
 
 /** Tuning (R1). Per road class: 0 street, 1 major, 2 avenue, 3 highway. Colours are display sRGB. */
 export const STREET_GLOW = {
-  color: ["#C98235", "#F09A3E", "#FFA748", "#FFB257"] as const,
-  bright: [0.6, 0.86, 1.0, 1.0] as const,
-  minPx: [1, 1.25, 1.6, 1.6] as const,   // CSS px, full width
+  // Matched to the night aerials: orange sodium-amber side streets, avenues and highways brighter and whiter
+  // (lamps + headlights).
+  color: ["#D98A3A", "#F7A24A", "#FFBE6E", "#FFC982"] as const,
+  bright: [0.5, 0.88, 1.0, 1.0] as const,
+  minPx: [1, 1.5, 2, 2] as const,         // CSS px, full width (JUDGE round 0: avenues ≥ 2 px at the overview)
   widthK: 0.8,                            // lit share of the paved width
   liftM: 0.6,                             // above street level (the land fill sits at −1)
   poolM: 18,                              // lamp pools along the street (36 m per kerb, staggered: streets.mjs)

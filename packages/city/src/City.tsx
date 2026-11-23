@@ -13,6 +13,8 @@ import { CityBuildings } from "./scene/Buildings"
 import { StreetLights } from "./scene/StreetLights"
 import { CarLights } from "./scene/CarLights"
 import { StreetGlow } from "./scene/StreetGlow"
+import { Water } from "./scene/Water"
+import { Parks } from "./scene/Parks"
 import { SceneFog } from "./scene/shaders/fog"
 import { AdaptiveResolution } from "./scene/AdaptiveResolution"
 import { LandmarkModels } from "./scene/landmarks/LandmarkModels"
@@ -384,6 +386,8 @@ export function City({
             {stage >= 1 && <Haze verticalScale={vs} />}{/* the "more city" beyond the scope edge (C1), never interactive */}
             {cityData && stage >= 1 && <CityBuildings city={cityData} reducedMotion={reducedMotion} verticalScale={vs} />}
             {stage >= 2 && <StreetGlow reducedMotion={reducedMotion} />}{/* R1: avenues glow amber at night */}
+            {stage >= 2 && <Water reducedMotion={reducedMotion} />}{/* R1: night water + park ground (one quad) */}
+            {stage >= 2 && <Parks verticalScale={vs} />}{/* R1: park trees + path lamps (one draw) */}
             {stage >= 2 && <StreetLights verticalScale={vs} reducedMotion={reducedMotion} />}
             {stage >= 2 && <CarLights verticalScale={vs} reducedMotion={reducedMotion} />}
             {cityData && stage >= 2 && <LandmarkModels city={cityData} reducedMotion={reducedMotion} verticalScale={vs} />}

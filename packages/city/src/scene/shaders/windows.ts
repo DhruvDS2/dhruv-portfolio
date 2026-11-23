@@ -105,7 +105,7 @@ export const FACADE = {
  * Night building tones (R1 tuning; decision 67: realistic emissive at night replaces the grayscale tokens for
  * the buildings). Darker than THEME.dark's roofs/sides, so the lights carry the city; THEME.light stays the day.
  */
-export const NIGHT_TONES = { roof: "#181B20", topTall: "#23262C", sideA: "#14161A", sideB: "#0D0F12" } as const
+export const NIGHT_TONES = { roof: "#0F1215", topTall: "#15181C", sideA: "#121417", sideB: "#0B0D0F" } as const // JUDGE r0: roofs L ≤ 0.06
 
 /** Where NIGHT.windowsLitCore applies (R1 tuning): soft discs, lat/lon of the districts' centres, metres. */
 export const WINDOW_CORE = [
@@ -123,11 +123,31 @@ export const WINDOW_CORE = [
  *   floors share of floors mostly dark (× darkMul), bays: columns per office bay and its busy/quiet ×
  */
 export const FACADE_TYPES = [
-  { name: "glass", grid: [3, 4], pane: [0.84, 0.58], lit: 1.05, bright: [0.8, 1.0], mix: [0.52, 0.44, 0.02, 0.0], floors: 0.14, darkMul: 0.15, bays: [6, 0.75, 1.25] },
-  { name: "masonry", grid: [4, 3.6], pane: [0.5, 0.42], lit: 1.0, bright: [0.72, 0.97], mix: [0.16, 0.52, 0.28, 0.0], floors: 0.12, darkMul: 0.3, bays: [4, 0.45, 1.55] },
-  { name: "residential", grid: [4.5, 3.2], pane: [0.42, 0.46], lit: 0.88, bright: [0.62, 0.92], mix: [0.04, 0.14, 0.7, 0.08], floors: 0.05, darkMul: 0.5, bays: [1, 1, 1] },
+  { name: "glass", grid: [3, 4], pane: [0.84, 0.6], lit: 1.05, bright: [0.78, 1.0], mix: [0.58, 0.34, 0.06, 0.0], floors: 0.14, darkMul: 0.15, bays: [6, 0.75, 1.25] },
+  { name: "masonry", grid: [4, 3.6], pane: [0.56, 0.5], lit: 1.0, bright: [0.7, 0.97], mix: [0.34, 0.4, 0.24, 0.0], floors: 0.12, darkMul: 0.3, bays: [4, 0.45, 1.55] },
+  { name: "residential", grid: [4.5, 3.2], pane: [0.5, 0.52], lit: 0.88, bright: [0.62, 0.92], mix: [0.22, 0.36, 0.34, 0.06], floors: 0.05, darkMul: 0.5, bays: [1, 1, 1] },
 ] as const
-const NIGHT_COLORS = { cool: "#D8E6F4", warmWhite: "#F6D9A2", warm: "#FFC473", tv: "#9DB8EE" } as const
+// Colour temperature matched to the night aerials (docs/reference/target, local only; JUDGE round 0: ~70% neutral
+// or cool white, ~30% warm): cool LED (~5500 K), neutral white (~4000 K), warm incandescent (~2700 K), TV blue.
+const NIGHT_COLORS = { cool: "#D6E5F7", warmWhite: "#F4EAD6", warm: "#FFC67E", tv: "#9DB8EE" } as const
+/** Night LOD (R1; JUDGE round 0: "window cells ≥ 2 px at zoom 5, not 1 px specks"): blocks ≥ this many CSS px
+ *  (WINDOWS.minBlockPx by day) and panes ≥ NIGHT_PANE_PX where their block leaves room. */
+const NIGHT_BLOCK_PX = 3
+const NIGHT_PANE_PX = 2
+
+/**
+ * Facade accents (R1 tuning; night only; the reference aerials' "colourful facade lighting"):
+ *   crowns      a seeded share of towers ≥ minM get a coloured LED band over the top `band` of their height
+ *               (a generic rendering share, not any building's documented scheme; landmarks keep their own)
+ *   billboards  around Times Square (within radiusM of the projection origin, which IS Times Square:
+ *               projection.ts LAT0/LON0), the street-facing lower floors carry bright screen panels that
+ *               cross-fade slowly (frozen under reduced motion, with the window flicker clock)
+ */
+export const ACCENTS = {
+  crowns: { minM: 140, share: 0.16, band: 0.06, colors: ["#FF4FD8", "#4A86FF", "#45E3FF", "#FF4646", "#9A6BFF", "#FFFFFF", "#5CF08A"] },
+  billboards: { radiusM: 190, fromM: 5, toM: 42, panelM: [14, 26] as const, lit: 0.8, periodS: 7,
+    colors: ["#FF3D8B", "#2F8BFF", "#FFFFFF", "#FFD23F", "#46F0FF", "#FF5A2E", "#B05CFF", "#4DFF8C"] },
+} as const
 /** Storefronts (ground floor of glass / masonry): lit share, pane (w, h of the cell), brightness. */
 const SHOP = { lit: 0.5, pane: [0.9, 0.55], bright: 0.92 } as const
 /** Overview fill: × the mean light of the windows a block can't draw. */
@@ -140,6 +160,7 @@ const glf = (v: number) => {
 const glv3 = (hex: string, scale = 1) => `vec3(${srgbOf(hex, scale).map(glf).join(", ")})`
 const W = WINDOWS
 const FT = FACADE_TYPES
+const A = ACCENTS
 const CORE_GLSL = WINDOW_CORE.map(c => {
   const [x, z] = project(c.lon, c.lat)
   return `    c = max(c, 1.0 - smoothstep(${glf(c.inner)}, ${glf(c.outer)}, length(xz - vec2(${glf(x)}, ${glf(z)})) / WIN_UPM)); // ${c.name}`
@@ -356,6 +377,48 @@ export const WINDOW_LIGHTS_GLSL = /* glsl */ `
     // By day a pane is dark glass on the light facade (no light), at a fixed strength.
     return mix(vec4(col * min(bright, 1.0), on), vec4(WIN_GLASS, on * ${glf(FACADE.glassAmount)}), uWinDay);
   }
+
+  // Facade accents (R1, ACCENTS): coloured LED crowns on a seeded share of towers, and the Times Square
+  // billboards. Night only (× (1 − uWinDay)). → vec4(sRGB colour, amount), mixed over the face like a window.
+  const vec3 ACC_CROWN[${A.crowns.colors.length}] = vec3[${A.crowns.colors.length}](${A.crowns.colors.map(c => glv3(c)).join(", ")});
+  const vec3 ACC_BOARD[${A.billboards.colors.length}] = vec3[${A.billboards.colors.length}](${A.billboards.colors.map(c => glv3(c)).join(", ")});
+  vec4 facadeAccent(vec3 worldPos, vec3 worldNormal, vec2 originXZ, float faceHalfW, uint seed, float heightM,
+                    float streetY, float vScale) {
+    float night = 1.0 - uWinDay;
+    if (night <= 0.0 || abs(worldNormal.y) > 0.3) return vec4(0.0);
+    float hM = (worldPos.y - streetY) / max(vScale, 1e-4);
+    uvec4 h = winHash(uvec4(seed, 0x6A09E667u, 0xBB67AE85u, 0x3C6EF372u));
+    // Coloured crown band.
+    if (heightM >= ${glf(A.crowns.minM)} && winU01(h.x) < ${glf(A.crowns.share)} && hM >= heightM * ${glf(1 - A.crowns.band)} && hM <= heightM) {
+      return vec4(ACC_CROWN[int(h.y % ${A.crowns.colors.length}u)] * 0.95, night * 0.9);
+    }
+    // Times Square billboards: lower floors of the buildings around the projection origin.
+    float dTsq = length(originXZ) / WIN_UPM;
+    if (dTsq < ${glf(A.billboards.radiusM)} && hM >= ${glf(A.billboards.fromM)} && hM <= min(${glf(A.billboards.toM)}, heightM - 2.0)) {
+      vec2 nxz = normalize(worldNormal.xz);
+      vec2 t = vec2(-nxz.y, nxz.x);
+      float u = dot(worldPos.xz - originXZ, t) / WIN_UPM + (faceHalfW > 0.0 ? faceHalfW / WIN_UPM : 0.0);
+      uint face = uint(int(floor(atan(nxz.y, nxz.x) * (16.0 / 3.14159265) + 0.5)) & 31);
+      // Panels: columns of a seeded width, two tiers split at a seeded height.
+      float pw = mix(${glf(A.billboards.panelM[0])}, ${glf(A.billboards.panelM[1])}, winU01(winHash(uvec4(seed, face, 0x510E527Fu, 1u)).x));
+      float col = floor(u / pw);
+      float split = mix(15.0, 26.0, winU01(h.z));
+      float tier = hM < split ? 0.0 : 1.0;
+      uvec4 p = winHash(uvec4(seed, face, uint(int(col) + 4096), uint(tier)));
+      if (winU01(p.x) > ${glf(A.billboards.lit)}) return vec4(0.0);
+      // A 1 m dark frame around each panel (scaled to the face), and a slow cross-fade between two colours.
+      float fu = fract(u / pw) * pw, fv = tier < 0.5 ? hM - ${glf(A.billboards.fromM)} : hM - split;
+      float top = tier < 0.5 ? split - ${glf(A.billboards.fromM)} : min(${glf(A.billboards.toM)}, heightM - 2.0) - split;
+      if (fu < 1.0 || fu > pw - 1.0 || fv < 1.0 || fv > top - 1.0) return vec4(0.0);
+      float ph = uWinTime / ${glf(A.billboards.periodS)} + winU01(p.y) * 8.0;
+      float k = smoothstep(0.35, 0.65, fract(ph));
+      int n = ${A.billboards.colors.length};
+      int i0 = int(p.z % uint(n)), i1 = int((p.z + 1u + uint(floor(ph)) * 3u) % uint(n));
+      vec3 c = mix(ACC_BOARD[i0], ACC_BOARD[i1], k * step(0.5, winU01(p.w)));
+      return vec4(c, night);
+    }
+    return vec4(0.0);
+  }
 `
 
 export interface WindowUniforms {
@@ -415,8 +478,9 @@ export function updateWindowUniforms(
   // camera's right / up axes (matrixWorld columns 0 and 1).
   u.uWinScreenX.value.set(m[0], m[1], m[2]).normalize().multiplyScalar((p[0] * _vp.z) / 2)
   u.uWinScreenY.value.set(m[4], m[5], m[6]).normalize().multiplyScalar((p[5] * _vp.w) / 2)
-  u.uWinMinPx.value = W.minBlockPx * pr
-  u.uWinPanePx.value = Math.max(1, Math.round(pr))
+  const dayNow = themeUniforms.uDay.value
+  u.uWinMinPx.value = (W.minBlockPx + (NIGHT_BLOCK_PX - W.minBlockPx) * (1 - dayNow)) * pr
+  u.uWinPanePx.value = Math.max(1, Math.round(pr)) * (dayNow < 0.5 ? NIGHT_PANE_PX : 1)
 
   // Where the view direction through the framed focus meets street level.
   const focus = camera.userData.focus

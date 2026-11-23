@@ -61,6 +61,12 @@ function readTuning() {
   return { threshold: num("bloomT", out.threshold), intensity: num("bloomI", out.intensity), radius: num("bloomR", out.radius) }
 }
 
+/** Review-only: ?labels=0 hides the map UI (the overlays below: labels, markers, slabs, the project line), for
+ *  captures of the city alone (the JUDGE's "once with labels and slabs hidden"). Read once. */
+export function uiHidden(): boolean {
+  return !readGlowFlag("labels", true)
+}
+
 /** Is the night bloom on for this page (the URL flags)? Read once. */
 export function bloomEnabled(): boolean {
   return readGlowFlag(BLOOM.param, true) && readGlowFlag(BLOOM.aliasParam, true)
@@ -129,6 +135,18 @@ function collectOverlays(root: THREE.Object3D, out: Overlay[]): Overlay[] {
 export function NightBloom() {
   const scene = useThree(s => s.scene)
   const enabled = useMemo(() => bloomEnabled(), [])
+  const hideUi = useMemo(() => uiHidden(), [])
+  // ?bloom=0 with ?labels=0: no bloom, just the frame without its UI.
+  useEffect(() => {
+    if (enabled || !hideUi) return
+    const list: Overlay[] = []
+    setCityRender(scene, (gl, root, camera) => {
+      const overlays = collectOverlays(root, (list.length = 0, list))
+      for (const o of overlays) o.visible = false
+      try { gl.render(root, camera) } finally { for (const o of overlays) o.visible = true }
+    })
+    return () => setCityRender(scene, null)
+  }, [enabled, hideUi, scene])
   const pass = useMemo(() => {
     if (!enabled) return null
     const tune = readTuning()
@@ -197,7 +215,9 @@ export function NightBloom() {
     setCityRender(scene, (gl, root, camera) => {
       if (!pass.ok || themeUniforms.uDay.value >= NIGHT_BLOOM.daySwitch || !setup(gl)) {
         bloomShared.texture = null
-        gl.render(root, camera)
+        const hidden = hideUi ? collectOverlays(root, (pass.overlays.length = 0, pass.overlays)) : []
+        for (const o of hidden) o.visible = false
+        try { gl.render(root, camera) } finally { for (const o of hidden) o.visible = true }
         return
       }
       const main = pass.main!, half = pass.half!
@@ -224,7 +244,7 @@ export function NightBloom() {
         gl.render(pass.fs, pass.cam)
         // 5. the overlays on top, in their render order
         overlays.sort((a, b) => a.renderOrder - b.renderOrder)
-        for (const o of overlays) gl.render(o, camera)
+        if (!hideUi) for (const o of overlays) gl.render(o, camera)
         bloomShared.texture = pass.blur.texture
         bloomShared.frame++
       } catch (e) {
@@ -246,7 +266,7 @@ export function NightBloom() {
       pass.bright.dispose(); pass.composite.dispose(); pass.quad.dispose()
       pass.main = null; pass.half = null; pass.w = 0; pass.h = 0; pass.ready = false
     }
-  }, [scene, pass])
+  }, [scene, pass, hideUi])
 
   return null
 }

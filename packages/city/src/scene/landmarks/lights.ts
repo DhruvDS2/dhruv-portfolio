@@ -17,11 +17,16 @@
 // bloom (scene/NightBloom.tsx) catches every light by brightness. Kept in the specs as documentation.
 
 export const CROWN_COLORS = {
-  red: "#E23B2E",
-  white: "#F4F1E8",
-  blue: "#2D62E0",
+  red: "#FF3A2C",        // R1: full-strength so the tiers pass the night bloom's threshold
+  white: "#FFF8EC",
+  blue: "#3A6DFF",
   ledWhite: "#EEF3F8",   // One WTC's spire and edges, 270 Park's crown: cool LED white
   goldWhite: "#F7DFA6",  // Chrysler's crown
+  // R1 (REALISM RUN): rendering choices for the run's named looks.
+  flood: "#F4DDB2",      // ESB's warm-white facade floodlights
+  glassLit: "#BFD6FF",   // One WTC's lit glass taper (cool, as in the downtown reference aerial)
+  spireViolet: "#7B74FF", // One WTC's spire, dim blue-violet (the reference aerial)
+  topWhite: "#FFF0D6",   // 432 Park's lit top
 } as const
 
 interface LightBase {
@@ -63,6 +68,10 @@ export interface EdgeLight extends LightBase {
   dir: 1 | -1
   /** Line width in CSS px. */
   widthPx: number
+  /** R1: the triangle's face also glows at this share of the light (0 = edge line only), brighter toward the top … */
+  fill?: number
+  /** … behind vertical mullions: (spacing m, how much darker). */
+  mullions?: readonly [number, number]
 }
 
 /** Lit masts (spire kind) are drawn at least this wide on screen (CSS px): a sub-pixel antenna
@@ -94,7 +103,7 @@ export function packLight(l: CrownLight): { a: V4; b: V4; c: V4 } {
   switch (l.kind) {
     case "flood": return { a, b: [l.top, l.piers?.[0] ?? 0, l.piers?.[1] ?? 0, l.bottom], c: [l.piers?.[2] ?? 0, 0, 0, 0] }
     case "spire": return { a, b: [l.base, l.beaconM, l.blink ? 1 : 0, 0], c: z }
-    case "edge": return { a, b: [l.dir, l.widthPx, 0, 0], c: z }
+    case "edge": return { a, b: [l.dir, l.widthPx, l.fill ?? 0, l.mullions?.[0] ?? 0], c: [l.mullions?.[1] ?? 0, 0, 0, 0] }
     case "chevron": return { a, b: [l.count, l.wallFrac, l.thickness, l.fill], c: z }
   }
 }

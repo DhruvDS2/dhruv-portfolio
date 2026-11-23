@@ -1,12 +1,12 @@
 "use client"
 // Street lights (city final run, decision 5; lane C2): amber points along the avenues and cross streets,
 // placed like real poles (~36 m along each kerb, the two kerbs staggered) from the REAL street geometry:
-// NYC Street Centerline inkn-q76z → scripts/data/streets.mjs → public/data/streets.bin (STR1, header
-// there), clipped to the scope (bounds.json).
+// NYC Street Centerline inkn-q76z → scripts/data/streets.mjs → public/data/streets.bin (STR2 since R1, header
+// there; it also carries the street glow's pieces, StreetGlow.tsx), clipped to the scope (bounds.json).
 //
 // ONE draw call: a THREE.Points with a small ShaderMaterial. Each light is a square of whole device
-// pixels (1 CSS px), snapped to the pixel grid, flat colour, no falloff, no halo (DESIGN.md §1: small,
-// dim, pixel-sharp; no glow). Depth-tested against the buildings (a pole behind a block is hidden),
+// pixels (1 CSS px), snapped to the pixel grid, flat colour, no falloff (R1: warm-white lamp heads, bright
+// enough at close-ups for the night bloom; the amber glow under them is StreetGlow.tsx). Depth-tested against the buildings (a pole behind a block is hidden),
 // depthWrite off, raycast off. Pole height = POLE_M × verticalScale, like every height in the city.
 // LOD: each pole has a stable random rank; only the share whose spacing on screen stays ≥ MIN_GAP_PX is
 // drawn, so the overview is a calm dotted grid and a close-up shows every pole. Fog: three's chunks.

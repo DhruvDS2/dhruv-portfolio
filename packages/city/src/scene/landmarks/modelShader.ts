@@ -16,9 +16,8 @@
 // crownLight() draws flood bands, spires + beacon, chamfer edges and chevrons keyed to the
 // model's real heights. Theme: uDay (theme.ts, 0 night / 1 day) mixes the body colours to the
 // light palette and fades the crown lights to DAY_LIGHT.
-// Glow (CrownGlow.tsx): landmarkFragmentShader(specs, { glow }) is the bloom source: the whole
-// landmark mesh drawn into the glow pass's own target, crown light only (× the light's glow
-// share, LANDMARK_GLOW models only), every other fragment black, so the models still occlude.
+// Glow: since the REALISM RUN (R1) the night bloom (NightBloom.tsx) thresholds the whole frame, so the crowns
+// only need to be bright; the { glow } source variant below is unused (kept for C3's history, never compiled).
 // Fog (C2's scene fog, shaders/fog.ts): the main material opts in (fog: true) so the bodies fade
 // like the boxes around them; the crown lights are mixed in AFTER the fog (lights carry through
 // haze, and the skyline reads at the top of the view, like the unfogged bloom).
@@ -251,6 +250,12 @@ export function landmarkFragmentShader(specs: ModelSpec[], opts: { glow?: readon
       float px = d / max(abs(dd.x) + abs(dd.y), 1e-5);            // framebuffer px inside the edge
       float lw = B.y * uWinPanePx;
       amt = (1.0 - smoothstep(lw - 0.5, lw + 0.5, px)) * step(0.0, d);
+      // R1: the lit glass between the edges, brighter toward the top, behind vertical mullions.
+      if (B.z > 0.0) {
+        float fill = B.z * mix(0.75, 1.0, v);
+        if (B.w > 0.0) fill *= 1.0 - LM_LIGHT_C[li].x * stripe(u / B.w + 0.5, 0.3);
+        amt = max(amt, fill);
+      }
     } else if (kind == 4) {           // chevron: one per face on each ring's wall
       if (!side) return vec4(0.0);
       float ring = clamp(h, 0.0, 0.99999) * B.x;
@@ -264,7 +269,9 @@ export function landmarkFragmentShader(specs: ModelSpec[], opts: { glow?: readon
       float stroke = 1.0 - smoothstep(halfT - fw, halfT + fw, abs(dl));
       float fill = B.w * (1.0 - smoothstep(-fw, fw, dl));
       // Too small to resolve → its mean coverage (no shimmer at the overview).
-      amt = mix(max(stroke, fill), B.z + 0.4 * B.w, smoothstep(0.25, 0.6, fw / max(B.z, 1e-3)));
+      // R1: unresolved, the crown reads as one bright gold-white spot (as it does in night aerials), not as
+      // the chevrons' mean coverage (~0.56, which left it too dim to see at the overview).
+      amt = mix(max(stroke, fill), 0.92, smoothstep(0.25, 0.6, fw / max(B.z, 1e-3)));
       amt *= step(fr, B.y);                                       // walls only, shoulders stay steel
     }
     return vec4(col, amt * A.y);

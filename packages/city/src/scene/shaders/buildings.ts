@@ -151,6 +151,9 @@ export const buildingsFragmentShader = /* glsl */ `
       // Lane E's zone hover/focus: the windows of the hovered zone brighten (R1: up to white at night).
       win.rgb = min(win.rgb * mix(1.0, uZoneBoost, vZoneLevel * (1.0 - uDay)), vec3(1.0));
       color = mix(color, win.rgb, win.a);
+      // R1: coloured crowns + the Times Square billboards (night only).
+      vec4 acc = facadeAccent(vWorldPos, n, vOrigin, vFaceHalfW, vSeed, vHeight, vStreetY, uVScale);
+      color = mix(color, acc.rgb, acc.a);
 #endif
     }
     gl_FragColor = vec4(color, 1.0);
