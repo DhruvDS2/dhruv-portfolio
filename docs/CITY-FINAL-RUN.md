@@ -63,3 +63,18 @@ Commit, then freeze.
 - **Lane order (4 slots):** C1, C3, C4, C5 start now; C2 starts when C1 lands (tiles chunk the cropped data).
 - **Ownership:** C1 = scripts/data/*, public/data/*, scene/Haze.tsx, the Boroughs/plane bounds; C2 = Buildings + shaders/*, street + car lights, fog chunk, tiles/LOD, adaptive DPR; C3 = scene/landmarks/*, crowns + glow; C4 = travel/*, CameraRig, SubwayLines/subwayStyle/Trains/Entrances, GridPlane (slabs + edges + lift), apps/web/src/lib/travel.ts; C5 = theme.ts, the app (page.tsx, layout, Nav toggle, globals/ui palettes, page-reveal colours). City.tsx: each lane adds only its own mount/prop lines; Lane I resolves conflicts at merge.
 - **"Lines hidden at rest" is implemented by C4** (it owns the subway layer); C5 verifies it on the home page.
+
+## Dhruv's follow-ups (Nov 22, saved verbatim)
+> Prefer proven libraries over custom code: GSAP (timeline), postprocessing SelectiveBloom (landmark crowns only), drei/three-stdlib (instancing, LOD, PerformanceMonitor for adaptive DPR), troika-three-text. Don't hand-roll what these already do.
+
+> SEQUENCING for CITY-FINAL-RUN: start only C1 (scope + data) and C5 (home + theme) now. HOLD C2, C3, C4 until I pick a direction after the comparison below.
+>
+> COMPARISON LANE "MB" (time-boxed: 45 min hard stop, isolated worktree .worktrees/dp-mb, branch spike/mapbox, NEVER merge into next):
+> - Security exception for this lane only: network access to api.mapbox.com and *.tiles.mapbox.com. Read the token from apps/web/.env.local (NEXT_PUBLIC_MAPBOX_TOKEN). Never print or commit it.
+> - Build a standalone page /dev/mapbox using mapbox-gl v3 with the Standard style, lightPreset "night", the camera framed on Manhattan below 110th.
+> - Recreate the About → Experience trip as closely as Mapbox allows: flyTo from Times Sq to Wall St; the route drawn as a line layer (or a Three.js custom layer) in the 1/2/3 colour with a moving train dot; the next-stop HUD reused from T3.
+> - Try the layer-split idea and report honestly whether it's possible (it probably isn't with Mapbox buildings).
+> - Deliver docs/gates/mapbox-comparison.md with: side-by-side screenshots (ours vs Mapbox): overview, close-up at Times Sq, close-up at Wall St, mid-trip; one MP4 of each trip; fps on both; a short pros/cons table: look, our ability to restyle, layer split, perf, cost/attribution, work left to finish.
+> - Then stop. No other lane touches dp-mb.
+
+Orchestrator: C1 + C5 running; C3 and C4 (started minutes earlier) told to commit WIP and hold; C2 not started; MB running in dp-mb (decisions 52–55).
