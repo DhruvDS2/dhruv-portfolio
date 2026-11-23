@@ -63,6 +63,28 @@
     "offsetM": 2.92
    },
    "shapeId": "1..N15R",
+   "next": [
+    {
+     "to": "projects",
+     "minutes": 5
+    },
+    {
+     "to": "interests",
+     "minutes": 9
+    },
+    {
+     "to": "life",
+     "minutes": 10
+    },
+    {
+     "to": "say-hi",
+     "minutes": 13
+    },
+    {
+     "to": "experience",
+     "minutes": 14
+    }
+   ],
    "bullets": [
     {
      "label": "1",
@@ -121,6 +143,28 @@
     "offsetM": 9.33
    },
    "shapeId": "1..N15R",
+   "next": [
+    {
+     "to": "about",
+     "minutes": 8
+    },
+    {
+     "to": "projects",
+     "minutes": 13
+    },
+    {
+     "to": "life",
+     "minutes": 18
+    },
+    {
+     "to": "say-hi",
+     "minutes": 19
+    },
+    {
+     "to": "experience",
+     "minutes": 20
+    }
+   ],
    "bullets": [
     {
      "label": "1",
@@ -172,6 +216,28 @@
     "offsetM": 1.99
    },
    "shapeId": "6..N03R",
+   "next": [
+    {
+     "to": "about",
+     "minutes": 9
+    },
+    {
+     "to": "projects",
+     "minutes": 10
+    },
+    {
+     "to": "interests",
+     "minutes": 18
+    },
+    {
+     "to": "experience",
+     "minutes": 19
+    },
+    {
+     "to": "say-hi",
+     "minutes": 22
+    }
+   ],
    "bullets": [
     {
      "label": "6",
@@ -225,6 +291,28 @@
     "offsetM": 10.13
    },
    "shapeId": "5..N46R",
+   "next": [
+    {
+     "to": "about",
+     "minutes": 6
+    },
+    {
+     "to": "experience",
+     "minutes": 9
+    },
+    {
+     "to": "life",
+     "minutes": 10
+    },
+    {
+     "to": "say-hi",
+     "minutes": 11
+    },
+    {
+     "to": "interests",
+     "minutes": 14
+    }
+   ],
    "bullets": [
     {
      "label": "4",
@@ -284,6 +372,28 @@
     "offsetM": 6.16
    },
    "shapeId": "3..N01R",
+   "next": [
+    {
+     "to": "projects",
+     "minutes": 8
+    },
+    {
+     "to": "say-hi",
+     "minutes": 9
+    },
+    {
+     "to": "about",
+     "minutes": 13
+    },
+    {
+     "to": "life",
+     "minutes": 17
+    },
+    {
+     "to": "interests",
+     "minutes": 20
+    }
+   ],
    "bullets": [
     {
      "label": "2",
@@ -338,6 +448,28 @@
     "offsetM": 0.54
    },
    "shapeId": "1..N15R",
+   "next": [
+    {
+     "to": "experience",
+     "minutes": 9
+    },
+    {
+     "to": "projects",
+     "minutes": 10
+    },
+    {
+     "to": "about",
+     "minutes": 12
+    },
+    {
+     "to": "interests",
+     "minutes": 19
+    },
+    {
+     "to": "life",
+     "minutes": 22
+    }
+   ],
    "bullets": [
     {
      "label": "1",

@@ -17,7 +17,7 @@
  *     stops.txt      stop_id, stop_name, stop_lat, stop_lon, location_type, parent_station
  *     calendar.txt   service_id, monday … sunday              the one Mon–Fri service ("Weekday")
  *     trips.txt      route_id, trip_id, service_id, shape_id
- *     stop_times.txt trip_id, stop_id, departure_time
+ *     stop_times.txt trip_id, stop_id, arrival_time, departure_time, stop_sequence
  *     routes.txt     route_id, route_short_name, route_color   the sign's bullets (sidecar `bullets`)
  *     shapes.txt     shape_id, shape_pt_sequence, shape_pt_lat, shape_pt_lon
  *   data-raw/streets.geojson  NYC Street Centerline (CSCL) inkn-q76z, Manhattan, constructed (the download and the
@@ -61,7 +61,8 @@
  *   the descent direction (down the stairs) in the same convention.
  *   Sidecar fields (not in the frozen PlatformDef): entrance.source "mta", entrance.type (entrance_type),
  *   entrance.street (the street the stair runs along, null = along the track), track { x, y, z } (rail-top centre opposite the platform centre) + track.offsetM (from the GTFS shape),
- *   shapeId, bullets [{ label, color }] (route_short_name + route_color, one per name: 6X shows as the 6).
+ *   shapeId, next [{ to, minutes }] (the LED board: scheduled in-train minutes to each other section along T1's
+ *   travel.json route, median of weekday 10:00–15:00 trips per leg, transfers add 0, rounded up), bullets [{ label, color }] (route_short_name + route_color, one per name: 6X shows as the 6).
  */
 import { readFileSync, writeFileSync, mkdirSync, existsSync } from "fs"
 import path from "path"
@@ -144,11 +145,17 @@ const trips = new Map(readGtfs(GTFS, "trips.txt", ["route_id", "trip_id", "servi
   .filter(t => t.service_id === weekday[0]).map(t => [t.trip_id, t]))
 const routeTrips = new Map() // stop → Map(route → n)
 const shapeTrips = new Map() // stop → Map(shape → n)
-for (const r of readGtfs(GTFS, "stop_times.txt", ["trip_id", "stop_id", "departure_time"])) {
-  const p = parentOf.get(r.stop_id)
-  if (!wanted.has(p)) continue
+const legRoutes = new Set(travel.paths.flatMap(p => p.legs.map(l => l.routeId)))
+const tripTimes = new Map()  // trip → [{ seq, name, arr, dep }] for the routes travel.json rides (LED board minutes)
+for (const r of readGtfs(GTFS, "stop_times.txt", ["trip_id", "stop_id", "arrival_time", "departure_time", "stop_sequence"])) {
   const t = trips.get(r.trip_id)
   if (!t) continue
+  const p = parentOf.get(r.stop_id)
+  if (legRoutes.has(t.route_id)) {
+    if (!tripTimes.has(r.trip_id)) tripTimes.set(r.trip_id, [])
+    tripTimes.get(r.trip_id).push({ seq: +r.stop_sequence, name: stopById.get(p)?.stop_name, arr: gtfsSeconds(r.arrival_time), dep: gtfsSeconds(r.departure_time) })
+  }
+  if (!wanted.has(p)) continue
   const dep = gtfsSeconds(r.departure_time)
   if (dep < WINDOW_S[0] || dep >= WINDOW_S[1]) continue
   const bump = (m, k) => m.set(k, (m.get(k) ?? 0) + 1)
@@ -156,6 +163,29 @@ for (const r of readGtfs(GTFS, "stop_times.txt", ["trip_id", "stop_id", "departu
   bump(routeTrips.get(p), t.route_id)
   if (t.shape_id) bump(shapeTrips.get(p), t.shape_id)
 }
+// LED board minutes: scheduled in-train time of each travel.json trip (T1's route), leg by leg: the median, over the
+// weekday trips of the leg's route that leave its boarding stop between 10:00 and 15:00, of (arrival at the alighting
+// stop − departure from the boarding stop). Transfers add nothing (no walking time is invented); rounded up to a minute.
+const tripsByRoute = new Map()
+for (const [id, rows] of tripTimes) {
+  rows.sort((a, b) => a.seq - b.seq)
+  const rt = trips.get(id).route_id
+  if (!tripsByRoute.has(rt)) tripsByRoute.set(rt, [])
+  tripsByRoute.get(rt).push(rows)
+}
+function legSeconds(leg) {
+  const from = leg.stationNames[0], to = leg.stationNames.at(-1), samples = []
+  for (const rows of tripsByRoute.get(leg.routeId) ?? []) {
+    const i = rows.findIndex(r => r.name === from)
+    if (i < 0 || rows[i].dep < WINDOW_S[0] || rows[i].dep >= WINDOW_S[1]) continue
+    const j = rows.findIndex((r, k) => k > i && r.name === to)
+    if (j > i) samples.push(rows[j].arr - rows[i].dep)
+  }
+  if (!samples.length) throw new Error(`no ${leg.routeId} trip ${from} → ${to} in the midday window`)
+  samples.sort((a, b) => a - b)
+  return samples[Math.floor(samples.length / 2)]
+}
+const rideMinutes = new Map(travel.paths.map(p => [`${p.from}|${p.to}`, Math.ceil(p.legs.reduce((s, l) => s + legSeconds(l), 0) / 60)]))
 const shapeFor = new Map()
 for (const sid of wanted) {
   const counts = [...(shapeTrips.get(sid) ?? [])].sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1))
@@ -301,6 +331,9 @@ for (const id of SECTIONS) {
     platform: { x: r2(C.x), y: -depthM, z: r2(C.z), heading: r4(heading), lengthM, widthM },
     track: { x: r2(T.x), y: r2(-depthM - RAIL_TOP_BELOW_FLOOR_M), z: r2(T.z), offsetM: r2(trackOffset) },
     shapeId,
+    // The LED board: the other sections, soonest first, with the scheduled ride time (minutes, GTFS).
+    next: SECTIONS.filter(o => o !== id).map(o => ({ to: o, minutes: rideMinutes.get(`${id}|${o}`) }))
+      .sort((a, b) => a.minutes - b.minutes || SECTIONS.indexOf(a.to) - SECTIONS.indexOf(b.to)),
     // The sign's bullets: route_short_name + route_color (routes.txt), one per name; the diamond expresses (6X, 7X, FX) show as their base bullet, as on the platform signs.
     bullets: [...new Map(routes.map(r => routeInfo.get(r)).filter(Boolean).map(r => [r.route_short_name.replace(/^(\w+)X$/, "$1"), `#${r.route_color.toUpperCase()}`])).entries()]
       .map(([label, color]) => ({ label, color })),
