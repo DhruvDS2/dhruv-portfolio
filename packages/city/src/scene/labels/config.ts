@@ -40,7 +40,7 @@ export const LABEL_STYLE = {
   descentEm: 0.3,         // … and descender, for the collision box
   color: COLORS.ink,
   colorDay: THEME_SCENE.light.labelInk, // light theme ink (THEME.light.ink); same opacity
-  opacity: 0.7,           // "COLORS.ink at reduced opacity"
+  opacity: 0.75,          // "COLORS.ink at reduced opacity"; 0.75 keeps night labels ≥ 4.5:1 over the tallest roofs (p3-to-i #3)
   offsetPx: [6, 4] as const, // label baseline-left, from the marker's centre: right, up
   padPx: 3,               // collision padding around each label box
   showPadPx: 6,           // a hidden label needs this much clearance to come back (no flicker)

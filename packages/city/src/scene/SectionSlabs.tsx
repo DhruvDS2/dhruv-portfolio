@@ -4,7 +4,7 @@
 // the stem down to the anchor) is drawn by the zone layer's tint mesh (zones/index.tsx), from the same
 // per-frame layout (zones/state.ts), so face and text never disagree by a pixel.
 //
-//   text     the bullet letter (black on #F6BC26, white otherwise), the section name (ink) and the
+//   text     the bullet letter (white or #0B0B0B, whichever contrasts more), the section name (ink) and the
 //            subtitle (ink at ZONE_LABEL.subOpacity), JetBrains Mono, constant CSS px (desktop 11/13/11,
 //            phones 10/11 without the subtitle), billboarded upright and drawn over everything (depthTest
 //            off) in ONE troika BatchedText draw call. Troika text only, never drei <Html>.
@@ -32,7 +32,15 @@ function batchHex(css: string) {
 }
 const INK = batchHex(COLORS.ink)
 // The route bullet's letter, as @dhruv/ui's bulletInk: black on the N Q R W yellow, white otherwise.
-const letterInk = (accent: string) => batchHex(accent.toUpperCase() === "#F6BC26" ? "#0B0B0B" : "#FFFFFF")
+// Same rule as @dhruv/ui ink.ts (bulletInk): white or #0B0B0B, whichever contrasts more (WCAG 1.4.3;
+// p3-to-i #2). Inlined, not imported: @dhruv/ui already imports @dhruv/city/constants.
+const lum = (hex: string) => {
+  const n = parseInt(hex.slice(1), 16)
+  const c = [n >> 16, (n >> 8) & 255, n & 255].map((v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4 })
+  return 0.2126 * c[0]! + 0.7152 * c[1]! + 0.0722 * c[2]!
+}
+const inkFor = (accent: string) => (1.05 / (lum(accent) + 0.05) >= (lum(accent) + 0.05) / (lum("#0B0B0B") + 0.05) ? "#FFFFFF" : "#0B0B0B")
+const letterInk = (accent: string) => batchHex(inkFor(accent))
 
 // Members per zone, in draw order: letter, name, subtitle. Font sizes are the desktop px; phones scale.
 const PARTS = 3
