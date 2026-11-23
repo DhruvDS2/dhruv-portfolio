@@ -115,9 +115,17 @@ export function StreetLights({ verticalScale = VERTICAL.scaleDefault, reducedMot
     if (!data) return null
     const { count, x, z } = data.lights
     const xz = new Int16Array(count * 2)
-    for (let i = 0; i < count; i++) { xz[2 * i] = x[i]; xz[2 * i + 1] = z[i] }
+    let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity
+    for (let i = 0; i < count; i++) {
+      xz[2 * i] = x[i]; xz[2 * i + 1] = z[i]
+      x0 = Math.min(x0, x[i]); x1 = Math.max(x1, x[i]); z0 = Math.min(z0, z[i]); z1 = Math.max(z1, z[i])
+    }
     const geo = new THREE.BufferGeometry()
     geo.setAttribute("position", new THREE.BufferAttribute(xz, 2)) // (x, z) → position.xy
+    // Real bounds (three sorts transparent objects by their sphere; computing it from this 2-component
+    // position would give NaN).
+    geo.boundingBox = new THREE.Box3(new THREE.Vector3(x0, 0, z0), new THREE.Vector3(x1, 100, z1))
+    geo.boundingSphere = geo.boundingBox.getBoundingSphere(new THREE.Sphere())
     const material = new THREE.ShaderMaterial({
       vertexShader: vertex, fragmentShader: fragment,
       uniforms: {

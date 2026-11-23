@@ -108,6 +108,7 @@ const fragment = /* glsl */ `
 `
 
 const _fwd = new THREE.Vector3()
+const _p = new THREE.Vector3()
 
 export function CarLights({ verticalScale = VERTICAL.scaleDefault, reducedMotion = false, url = STREETS_URL }: {
   verticalScale?: number
@@ -121,6 +122,13 @@ export function CarLights({ verticalScale = VERTICAL.scaleDefault, reducedMotion
     const geo = new THREE.BufferGeometry()
     geo.setAttribute("position", new THREE.BufferAttribute(cars.car, 3))
     geo.setAttribute("aRun", new THREE.BufferAttribute(cars.run, 4))
+    // Real bounds from the runs (position holds car parameters, not places; three sorts transparent
+    // objects by this sphere).
+    const box = new THREE.Box3()
+    for (let i = 0; i < cars.run.length; i += 2) box.expandByPoint(_p.set(cars.run[i], 0, cars.run[i + 1]))
+    box.max.y = 20
+    geo.boundingBox = box
+    geo.boundingSphere = box.getBoundingSphere(new THREE.Sphere())
     const material = new THREE.ShaderMaterial({
       vertexShader: vertex, fragmentShader: fragment,
       uniforms: {
