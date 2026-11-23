@@ -57,3 +57,4 @@ Saved verbatim from Dhruv's message, so a crash can't lose it (the Nov 21 queue 
 - 21:04 C3 merged. All city lanes in. Running the CITY-FINAL gate captures.
 - 21:15 CITY-FINAL gate report written: docs/gates/city-final.md (all checks pass; Lighthouse / 92 → 94).
 - 21:30 REALISM RUN (P0) started: run doc + Phase −1 + decisions 65–70; target photos missing (asked Dhruv).
+- 21:38 **PAUSED by Dhruv ("STOP all the work for now").** R1 (night), R2 (day), R3 (platform), R4 (train) told to commit WIP as "wip: rX stopped" and stop; the :3200 preview stopped. To resume: send each lane "resume" (they keep their context), or restart them from their branches lane/r1-night, lane/r2-day, lane/r3-platform, lane/r4-train (all from next b6fab0d). The JUDGE still waits for docs/reference/target/ photos. Everything merged so far is on `next`; `master` untouched at 0ae6e65.
