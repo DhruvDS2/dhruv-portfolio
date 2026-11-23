@@ -2,7 +2,12 @@
 
 Newest first. One line per meaningful change; link PRs once the repo is on GitHub.
 
-## 2026-11-23: REALISM RUN, checkpoint (refreshed after every merge / JUDGE verdict; last refresh 01:25)
+## 2026-11-23: REALISM RUN, checkpoint (refreshed after every merge / JUDGE verdict; last refresh 01:02)
+- **⏸ PAUSED at 01:02 by Dhruv (usage limit). Every agent is stopped and nothing is running except the :3200 preview of `next`. All work is committed; no lock is held.**
+  - **R4** (`lane/r4-train`, NOT merged): stopped while writing its handoff. Its last edits (TripLayer.tsx, platform.ts) and its round-1 deliverables (journey MP4, strips, frame/camera logs, stills, perf.json in `docs/screens/r4/`) are committed as "wip: paused", **unverified**. Resume: run `npm run check` in dp-r4, finish `docs/handoffs/r4-to-i.md`, then do the queued asks: merge `next` (e68aca8), take the 1.5× height (#81), slabs avoid the lit crowns (#82), and capture the perspective obliques (home, Midtown with horizon, harbour; night + day).
+  - **R2** (`lane/r2-day`): stopped before starting round 2; the fix list is below under **In flight**.
+  - **JUDGE** (`lane/judge`): stopped while grading night round 1, so nothing is written yet. Redo night round 1, then platform round 2 (the asks are under **In flight**).
+  - **R1 and R3:** finished; they wait for their JUDGE verdicts.
 - **Where things are:** `master` frozen at 0ae6e65 (changes only with Dhruv's approval). Everything is on the integration branch `next` (worktree `.worktrees/dp-int`; preview `npm run start -w @dhruv/web -- -p 3200` after `npm run check`). Brief: `docs/REALISM-RUN.md`; decisions #65–82 in `docs/gates/decisions.md`; run log `docs/gates/queue-1122.md`; previous gate `docs/gates/city-final.md`.
 - **Dhruv's calls this run:**
   - #77: the map camera becomes a perspective aerial (35° FOV).
