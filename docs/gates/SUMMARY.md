@@ -1,5 +1,7 @@
 # SUMMARY: Nov 22, 2026 (single-session recovery + GO WIDE). `master` untouched at 0ae6e65; everything below is on `next`.
 
+**Latest: the CITY + TRANSITIONS FINAL RUN gate is done → [docs/gates/city-final.md](city-final.md)** (all five lanes merged; dark + light grids, dark MP4, 52/52 tests, Lighthouse mobile `/` 92 → 94, `/about` 89, a11y/BP/SEO 100; nothing running).
+
 **Merged into `next`** (each followed by `npm run check`; handoffs applied; data rebuilds byte-identical)
 - Recovery: repo out of iCloud, 15 worktrees restored, dp-b's abandoned rebase backed up, part 3 rebased; RESUME-PLAN + RIDE-RUN saved.
 - Wave 1: content (zh), zone data (zd), project line (zc), page shell (S3), page layer (S2), pages (PA, PB), nav + persistent map (f-f2), iconic buildings (p3), phone (S5).
@@ -8,7 +10,7 @@
 - Staten Island (land + SIR + towers ≥ 30 m), part 6 perf + safety (CTY3 city.bin, workers, idle deferrals, poster as loading screen), no-WebGL fallback + SEO (FB).
 - Ride: T1 routes (travel.json, penalty 3), T2 camera, T3 HUD, T4 `travelTo` (absorbs S4), S1 dive camera, and the **end-to-end loop** (nav / zone click / keys → ride → dive → fold → page → back; page → page; project stations; deep links; reduced motion; phone): `tests/travel.spec.ts` 5/5 on a prod build. Globe v2: G1 data, G2 render, G3 camera, G4 About UI.
 
-**Running again after the usage-limit pause (WIP on their branches, not merged yet):** P3 accessibility pass → Playwright suite + `npm run verify` · part 6 follow-up (City.tsx build order: land + subway first, buildings streamed; "You are here" follows your station; phone Midtown fps) · P4 deploy prep (vercel.json, cache + security headers, DEPLOY.md; no deploy).
+**Running:** nothing. All lanes of the city final run are merged (C1–C5 + P3 QA).
 **Left for the next session:** merge P3 / P6 / P4 from their branches; Lane E's follow-ups (focus prop on <Zones>, window boost on hover, landmark labels avoid the zone slabs: docs/handoffs/e-to-i.md); the footer label → content/; refresh the grid + Lighthouse.
 **Blocked on you:** nothing. Content still `[PLACEHOLDER]`: city years/blurbs/photos (9 of 10), project dates, About "now" rows, life photos, "what I'm looking for".
 
