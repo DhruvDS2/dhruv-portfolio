@@ -8,7 +8,7 @@
 - Staten Island (land + SIR + towers ≥ 30 m), part 6 perf + safety (CTY3 city.bin, workers, idle deferrals, poster as loading screen), no-WebGL fallback + SEO (FB).
 - Ride: T1 routes (travel.json, penalty 3), T2 camera, T3 HUD, T4 `travelTo` (absorbs S4), S1 dive camera, and the **end-to-end loop** (nav / zone click / keys → ride → dive → fold → page → back; page → page; project stations; deep links; reduced motion; phone): `tests/travel.spec.ts` 5/5 on a prod build. Globe v2: G1 data, G2 render, G3 camera, G4 About UI.
 
-**Paused at the usage limit (work committed on their branches, not merged):** P3 accessibility pass → Playwright suite + `npm run verify` · part 6 follow-up (City.tsx build order: land + subway first, buildings streamed; "You are here" follows your station; phone Midtown fps) · P4 deploy prep (vercel.json, cache + security headers, DEPLOY.md; no deploy).
+**Running again after the usage-limit pause (WIP on their branches, not merged yet):** P3 accessibility pass → Playwright suite + `npm run verify` · part 6 follow-up (City.tsx build order: land + subway first, buildings streamed; "You are here" follows your station; phone Midtown fps) · P4 deploy prep (vercel.json, cache + security headers, DEPLOY.md; no deploy).
 **Left for the next session:** merge P3 / P6 / P4 from their branches; Lane E's follow-ups (focus prop on <Zones>, window boost on hover, landmark labels avoid the zone slabs: docs/handoffs/e-to-i.md); the footer label → content/; refresh the grid + Lighthouse.
 **Blocked on you:** nothing. Content still `[PLACEHOLDER]`: city years/blurbs/photos (9 of 10), project dates, About "now" rows, life photos, "what I'm looking for".
 
