@@ -44,6 +44,10 @@
    - The root `engines` (`>=20.9`) doesn't pin anything. Vercel doesn't read `.nvmrc`.
 4. **Committed data is current.** `git status` is clean after `npm run data`. Optional: `npm run poster:check`; `npm run og` if the hero changed.
 5. **Env vars:** none are required (§3.2).
+6. **Licence attribution (decision 80).** The day look's aerial imagery is NYC OTI's 2018 orthoimagery, CC BY 4.0, not public domain. The site must show, wherever the imagery appears (a small credit on the map in light mode and/or the footer):
+   - **"Aerial imagery © City of New York (OTI), 2018, CC BY 4.0"**
+   - The string is also in `apps/web/public/ortho/index.json` (`attribution`).
+   - The Poly Haven and ambientCG textures are CC0 and need no credit.
 
 ## 3. Vercel project settings (Dhruv, in the dashboard)
 
