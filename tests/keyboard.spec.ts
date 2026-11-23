@@ -126,26 +126,32 @@ test.describe("keyboard path, desktop 1440×900", () => {
     expect(covered, `covered: ${covered.join(", ")}`).toEqual([])
   })
 
-  test("project filter: Tab reaches each line, Space/Enter toggle aria-pressed and filter the list", async ({ page }) => {
+  test("project filter: one Tab stop (radio group), arrows change the line, the list follows", async ({ page }) => {
     await page.goto("/projects", { waitUntil: "load" })
-    const group = page.locator('[data-filter] [role="group"]')
+    const group = page.getByRole("group", { name: /./ }).filter({ has: page.getByRole("radio") })
     await expect(group).toHaveCount(1)
-    const buttons = group.getByRole("button")
-    await expect(buttons.first()).toBeEnabled()
-    const n = await buttons.count()
+    const radios = group.getByRole("radio")
+    const n = await radios.count()
     expect(n).toBeGreaterThan(1)
-    // Keyboard: focus "All", Tab to the first line, Space presses it.
-    await buttons.first().focus()
+    await expect(radios.first()).toBeChecked()
+    const cards = page.locator('[class~="group/f"] ul > li')
+    const visibleCards = () => cards.evaluateAll((els) => els.filter((e) => (e as HTMLElement).offsetParent !== null).length)
+    const all = await visibleCards()
+    // Tab from the row's heading area lands on the checked radio; its label shows the ring.
+    await radios.first().focus()
+    expect(hasRing((await focusInfo(page))!), "ring on the focused line's label").toBe(true)
+    await page.keyboard.press("ArrowRight")
+    await expect(radios.nth(1)).toBeChecked()
+    await expect(radios.nth(1)).toBeFocused()
+    const info = (await focusInfo(page))!
+    expect(info.visible && info.unobscured && hasRing(info), JSON.stringify(info)).toBe(true)
+    expect(all).toBeGreaterThan(0)
+    await expect.poll(visibleCards).toBeLessThan(all) // one line, fewer cards than "All lines"
+    // One Tab leaves the group (native radio group: a single stop).
     await page.keyboard.press("Tab")
-    const line = buttons.nth(1)
-    await expect(line).toBeFocused()
-    expect(hasRing((await focusInfo(page))!)).toBe(true)
-    await page.keyboard.press("Space")
-    await expect(line).toHaveAttribute("aria-pressed", "true")
-    await expect(buttons.first()).toHaveAttribute("aria-pressed", "false")
-    await page.keyboard.press("Enter")
-    await expect(line).toHaveAttribute("aria-pressed", "false")
-    await expect(buttons.first()).toHaveAttribute("aria-pressed", "true")
+    expect(await page.evaluate(() => (document.activeElement as HTMLInputElement | null)?.type)).not.toBe("radio")
+    await page.keyboard.press("Shift+Tab")
+    await expect(radios.nth(1)).toBeFocused()
   })
 
   test("/about globe strip: one Tab stop, arrows move it, the live region says each stop once", async ({ page }) => {

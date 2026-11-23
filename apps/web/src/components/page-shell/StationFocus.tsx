@@ -53,11 +53,22 @@ export function StationFocus() {
     }
     if (!decision.current.focus) return
     if (document.documentElement.hasAttribute(PHASE_ATTR)) {
-      // A transition owns the timing; FOLD_END_EVENT (handled above) moves focus.
+      // A transition owns the timing; FOLD_END_EVENT (handled above) moves focus. The fallback is
+      // only for a FOLD end that never comes: it is cancelled by FOLD_END_EVENT, and it never takes
+      // focus from something the user moved to meanwhile (lane P3: it used to pull focus back to
+      // the h1 ~2 s after a trip, after the user had already tabbed on).
+      const startedOn = document.activeElement
       const fallback = window.setTimeout(() => {
-        if (document.activeElement?.id !== STATION_H1_ID) focusStationHeading()
+        const a = document.activeElement
+        const untouched = !a || a === document.body || a === startedOn || !a.isConnected
+        if (a?.id !== STATION_H1_ID && untouched) focusStationHeading()
       }, FOCUS_FALLBACK_MS)
-      return () => window.clearTimeout(fallback)
+      const cancel = () => window.clearTimeout(fallback)
+      window.addEventListener(FOLD_END_EVENT, cancel, { once: true })
+      return () => {
+        cancel()
+        window.removeEventListener(FOLD_END_EVENT, cancel)
+      }
     }
     const raf = requestAnimationFrame(() => { focusStationHeading() })
     return () => cancelAnimationFrame(raf)

@@ -144,8 +144,12 @@ export async function focusInfo(page: Page): Promise<FocusInfo | null> {
   }))
   return page.evaluate(() => {
     const accName = (window as Window & { __accName?: (e: Element) => string }).__accName!
-    const el = document.activeElement as HTMLElement | null
-    if (!el || el === document.body || el === document.documentElement) return null
+    const focused = document.activeElement as HTMLElement | null
+    if (!focused || focused === document.body || focused === document.documentElement) return null
+    // A visually hidden native control (the project filter's radios) shows its ring on its label.
+    const fr = focused.getBoundingClientRect()
+    const label = focused.matches("input") && fr.width <= 1 && fr.height <= 1 ? focused.closest("label") : null
+    const el = (label ?? focused) as HTMLElement
     const r = el.getBoundingClientRect()
     const cs = getComputedStyle(el)
     const visible = r.width > 0 && r.height > 0 && cs.visibility !== "hidden"
@@ -153,13 +157,13 @@ export async function focusInfo(page: Page): Promise<FocusInfo | null> {
     const cy = Math.min(window.innerHeight - 1, Math.max(0, r.top + Math.min(r.height / 2, 12)))
     const hit = document.elementFromPoint(cx, cy)
     const unobscured = !!hit && (hit === el || el.contains(hit) || hit.contains(el))
-    const name = accName(el)
+    const name = accName(label ?? focused)
     return {
-      tag: el.tagName.toLowerCase(),
-      id: el.id,
+      tag: focused.tagName.toLowerCase(),
+      id: focused.id,
       name,
-      role: el.getAttribute("role"),
-      href: el.getAttribute("href"),
+      role: focused.getAttribute("role"),
+      href: focused.getAttribute("href"),
       visible,
       unobscured,
       outline: `${cs.outlineStyle} ${cs.outlineWidth} ${cs.outlineColor}`,
