@@ -114,13 +114,21 @@ export const GLOW_LAYER = 13
 export const GLOW_OCCLUDER_M = 200
 
 /**
- * Bloom look (tuning, C3). levels: mip steps (reach ≈ 2^levels device px), radius: their mix
+ * Bloom look (tuning, C3). levels: mip steps (reach ≈ 2^levels source px), radius: their mix
  * (postprocessing MipmapBlurPass), intensity: × the blurred crown light added to the frame,
  * core: the share of it kept on the lit crown itself (its colours stay readable), farBoost: × the
  * intensity at the default overview (zoomFactor ≤ 1, crowns a few px wide), easing to × 1 by
  * zoomFactor 3, dayCutoff: the pass is skipped from this uDay on.
  */
-export const GLOW = { levels: 5, radius: 0.75, intensity: 6, core: 0.3, farBoost: 1.8, dayCutoff: 0.995 } as const
+export const GLOW = { levels: 3, radius: 0.85, intensity: 6, core: 0.3, farBoost: 1.8, dayCutoff: 0.995 } as const
+
+/**
+ * The glow source is drawn at this share of the canvas resolution (CrownGlow.tsx): a quarter of the
+ * pixels to clear and blur. Its lit masts are drawn 1 / GLOW_SOURCE_SCALE × wider so they stay
+ * ≥ 2 px there too (no flicker while the camera moves). Draw calls: source 1 + bloom 2 × levels − 1
+ * + composite 1 = 7, so C2's ≤ 41 during a trip stays < 50.
+ */
+export const GLOW_SOURCE_SCALE = 0.5
 
 /** Reads ?landmarkGlow once: 0 / false / off / no turn the glow off; anything else = `defaultOn`. */
 export function readGlowFlag(param: string, defaultOn: boolean): boolean {

@@ -15,10 +15,11 @@
 // mipmap-blur bloom SelectiveBloomEffect itself extends) on a selection drawn here, all through C4's
 // frame hook (travel/TripLayer.tsx setCityRender: CityRenderer calls it ONCE per frame instead of
 // gl.render(scene, camera), inside the page band's scissor while a page is open):
-//   1. offscreen, into a target with its own depth: layer GLOW_LAYER = the landmark mesh with the
-//      glow-source shader (crown light × glow share, LANDMARK_GLOW models only; everything else
-//      black, so the models occlude) and the tall buildings that could hide a crown (occluders.ts,
-//      black); BloomEffect.update() blurs it (no luminance pass);
+//   1. offscreen, at half resolution, into a target with its own depth: layer GLOW_LAYER = ONE mesh,
+//      the landmark models with the glow-source shader (crown light × glow share, LANDMARK_GLOW
+//      models only; everything else black, so the models occlude) + the tall buildings that could
+//      hide a crown (occluders.ts, black); BloomEffect.update() blurs it (3 mip levels, no luminance
+//      pass). Draw calls: 1 + 5 + the composite 1 = 7;
 //   2. the city's frame: gl.render(scene, camera), untouched;
 //   3. ONE additive full-screen draw of the bloom onto the canvas (inside the band's scissor).
 // The canvas is never copied or re-opened mid-frame (an earlier version copied it twice and cost
@@ -31,7 +32,7 @@ import * as THREE from "three"
 import { BloomEffect } from "postprocessing"
 import { themeUniforms } from "../../theme"
 import { setCityRender } from "../../travel/TripLayer"
-import { GLOW, GLOW_LAYER } from "./lights"
+import { GLOW, GLOW_LAYER, GLOW_SOURCE_SCALE } from "./lights"
 
 const compositeVertex = /* glsl */ `
   varying vec2 vUv;
@@ -111,7 +112,7 @@ export default function CrownGlow({ source, boxes, verticalScale }: CrownGlowPro
         pass.ready = true
       }
       gl.getDrawingBufferSize(pass.size)
-      const w = Math.max(1, Math.floor(pass.size.x)), h = Math.max(1, Math.floor(pass.size.y))
+      const w = Math.max(1, Math.ceil(pass.size.x * GLOW_SOURCE_SCALE)), h = Math.max(1, Math.ceil(pass.size.y * GLOW_SOURCE_SCALE))
       if (w !== pass.w || h !== pass.h || !pass.src) {
         pass.src?.dispose()
         pass.src = new THREE.WebGLRenderTarget(w, h, { depthBuffer: true, type: THREE.UnsignedByteType })

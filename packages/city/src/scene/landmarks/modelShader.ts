@@ -19,7 +19,11 @@
 // Glow (CrownGlow.tsx): landmarkFragmentShader(specs, { glow }) is the bloom source: the whole
 // landmark mesh drawn into the glow pass's own target, crown light only (× the light's glow
 // share, LANDMARK_GLOW models only), every other fragment black, so the models still occlude.
+// Fog (C2's scene fog, shaders/fog.ts): the main material opts in (fog: true) so the bodies fade
+// like the boxes around them; the crown lights are mixed in AFTER the fog (lights carry through
+// haze, and the skyline reads at the top of the view, like the unfogged bloom).
 import { WINDOW_COMMON_GLSL, WINDOW_LIGHTS_GLSL } from "../shaders/windows"
+import { FOG_FRAGMENT, FOG_PARS_FRAGMENT, FOG_PARS_VERTEX, FOG_VERTEX } from "../shaders/fog"
 import { PART, PART_STRIDE } from "./mesh"
 import type { ModelSpec } from "./models"
 import { SPIRE_MIN_PX, packLight } from "./lights"
@@ -87,6 +91,7 @@ export function landmarkVertexShader() {
   attribute vec2 aStyle;  // model index, part + ${PART_STRIDE} × crown light slot
   uniform float uRise;
   uniform float uVScale;
+  uniform float uMinPxScale; // × SPIRE_MIN_PX (the glow source draws at half resolution: 2)
   varying vec3 vWorldNormal;
   varying vec3 vWorldPos;
   varying float vY;               // 0 at the ground, 1 at the main roof
@@ -101,6 +106,7 @@ export function landmarkVertexShader() {
   flat varying int vPart;
   flat varying int vLight;
   ${WINDOW_COMMON_GLSL}
+  ${FOG_PARS_VERTEX}
 
   void main() {
     // Rise intro, identical to the boxes (same uRise clock and stagger).
@@ -115,7 +121,7 @@ export function landmarkVertexShader() {
     if (ppu > 1e-6 && ps0 >= ${PART_STRIDE} && ps0 - (ps0 / ${PART_STRIDE}) * ${PART_STRIDE} == ${PART.mast}) {
       vec2 off = pos.xz - aSite.xy;
       float r = length(off);
-      float minR = 0.5 * ${f(SPIRE_MIN_PX)} * uWinPanePx / ppu;
+      float minR = 0.5 * ${f(SPIRE_MIN_PX)} * uMinPxScale * uWinPanePx / ppu;
       if (r > 1e-4 && r < minR) pos.xz = aSite.xy + off * (minR / r);
     }
 
@@ -140,7 +146,9 @@ export function landmarkVertexShader() {
     vSeed = windowSeed(origin);
     vWinP = vPart == ${PART.mast} ? 0.0 : windowDensity(aSite.z, origin, 0.0) * smoothstep(0.85, 1.0, eased);
 
-    gl_Position = projectionMatrix * viewMatrix * wp;
+    vec4 mvPosition = viewMatrix * wp;
+    gl_Position = projectionMatrix * mvPosition;
+    ${FOG_VERTEX}
   }
 `
 }
@@ -163,6 +171,7 @@ export function landmarkFragmentShader(specs: ModelSpec[], opts: { glow?: readon
   uniform vec3 uSideADay;
   uniform vec3 uSideBDay;
   uniform float uDay;       // theme.ts: 0 night, 1 day
+  ${FOG_PARS_FRAGMENT}
   uniform vec3 uWarm;       // WINDOWS.warm (the ESB top's faint facade lift)
   uniform float uP90;
   uniform vec2 uLightXZ;
@@ -309,11 +318,12 @@ export function landmarkFragmentShader(specs: ModelSpec[], opts: { glow?: readon
                              uVScale, density, LM_GRID[vModel], LM_BOOST[vModel]);
       color = mix(color, win.rgb, win.a);
     }
-    if (vLight > 0) {
-      vec4 e = crownLight(LM_LIGHT_BASE[vModel] + vLight - 1, n, u, hw, lit, dH, dU);
-      color = mix(color, e.rgb, clamp(e.a * mix(1.0, DAY_LIGHT, uDay), 0.0, 1.0));
-    }
     gl_FragColor = vec4(color, 1.0);
+    ${FOG_FRAGMENT}
+    if (vLight > 0) { // after the fog: the crowns carry through the haze
+      vec4 e = crownLight(LM_LIGHT_BASE[vModel] + vLight - 1, n, u, hw, lit, dH, dU);
+      gl_FragColor.rgb = mix(gl_FragColor.rgb, e.rgb, clamp(e.a * mix(1.0, DAY_LIGHT, uDay), 0.0, 1.0));
+    }
   #endif
   }
 `
