@@ -1,21 +1,22 @@
 # INTEGRATIONS
 
-Every live feature works without keys. It just falls back gracefully. Add keys in
+Every live feature works without keys. It just falls back gracefully. Add runtime keys in
 Vercel → Project → Settings → Environment Variables (and `.env.local` for dev;
-see `.env.example`).
+see `.env.example`). The build needs no keys at all: deploy settings, env scopes and the
+checklist are in [DEPLOY.md](DEPLOY.md).
 
 | Feature | Needs | Without it |
 | --- | --- | --- |
 | NYC time, sunset, weather in the hero | nothing (Open-Meteo, free, no key) | n/a |
 | Guestbook geocoding | nothing (Open-Meteo geocoding) | n/a |
-| GitHub skyline | `GITHUB_TOKEN` at **build** time | "connect GitHub" card |
+| GitHub skyline | `GITHUB_TOKEN` **locally**, for `npm run data:github` (never the build) | the committed github.json |
 | Spotify now playing | `SPOTIFY_CLIENT_ID`, `SPOTIFY_CLIENT_SECRET`, `SPOTIFY_REFRESH_TOKEN` | boombox shows your top 5 "on repeat" |
 | Guestbook | `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN` | "guestbook opens soon" |
 
 ## GitHub skyline
 1. GitHub → Settings → Developer settings → Personal access tokens → fine-grained, read-only, no repo access needed (public contribution data).
-2. Set `GITHUB_TOKEN` in Vercel. `npm run build` runs `scripts/fetch-github.mjs` first and writes `apps/web/src/content/generated/github.json`.
-3. To keep it fresh, add a Vercel Cron or a weekly GitHub Action that triggers a redeploy (TASKS).
+2. Put `GITHUB_TOKEN` in your local `.env.local` or shell, **not** in Vercel. `npm run data:github` runs `scripts/fetch-github.mjs` and rewrites `apps/web/src/content/generated/github.json`. Commit that file. Builds never fetch it (RULES: builds never hit the network; decision 38), so `npm run build` and Vercel use the committed JSON.
+3. To keep it fresh, run `npm run data:github` and commit the JSON. The next deploy picks it up. A redeploy alone changes nothing. A scheduled GitHub Action that runs the script and commits would also work (TASKS).
 
 ## Spotify now playing
 1. developer.spotify.com → create an app, redirect URI `http://localhost:3000/callback`.
