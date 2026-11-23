@@ -24,7 +24,13 @@ export const COLORS = {
   ink: "#EDEDED", ink2: "#7C828C",
 } as const
 
-export const CAMERA = { pitchDeg: -34, yawDeg: -32, parallaxYawDeg: 14, parallaxPitchDeg: 6, lerp: 0.05 } as const
+export const CAMERA = {
+  pitchDeg: -34, yawDeg: -32, parallaxYawDeg: 14, parallaxPitchDeg: 6, lerp: 0.05,
+  // Realism run (decision 77, Dhruv): the map camera becomes a PERSPECTIVE aerial (the references are perspective
+  // obliques). R4 implements it in CameraRig; zoom = dolly distance; screen-px sizing goes through R4's view-scale helper.
+  model: "perspective" as "perspective" | "orthographic",
+  fovDeg: 35,
+} as const
 
 // Layer gap: Dhruv picked 550 at the Gate 1 layer-gap preview (2026-11-21).
 export const LAYERS = { gapDefault: 550, gapMin: 0, gapMax: 800 } as const // brief: gapMax 600 — raised so the 800 "dramatic" option stays reachable
