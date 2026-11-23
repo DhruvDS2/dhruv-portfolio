@@ -50,3 +50,4 @@ Saved verbatim from Dhruv's message, so a crash can't lose it (the Nov 21 queue 
 - 18:53 Dhruv chose r3f. Resuming C3 (postprocessing installed) + C4; C2 starts when C1 lands.
 - 18:57 C1 merged. Next: C2 (needs C1's data) takes C1's slot.
 - 19:21 C5 merged (one-screen home, theme). Running: C2, C3, C4. Free slot → P3 resumes as QA (a11y in both themes, tests, verify).
+- 19:46 Dhruv: copy Mapbox screenshots to next + remove dp-mb (done); 110th stations stay dropped; domain + content stay placeholders until after the gate.
