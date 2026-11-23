@@ -9,6 +9,7 @@ import { diveNeedsView, diveView, publishCamera, stepDive, type DiveState } from
 import { tripCamera, tripView } from "../travel/camera"
 import type { TripState } from "../travel/TripLayer"
 import { HULL_XZ, inHull } from "./hull"
+import { setViewCamera } from "../view"
 
 const DEG = Math.PI / 180
 // Correction 1: the mock's tilt=56° is measured from straight down, i.e. 34°
@@ -347,6 +348,10 @@ export function CameraRig({
       .addScaledVector(_right, -c.ax / z)
       .addScaledVector(_up, c.ay / z)
     camera.position.copy(_look).addScaledVector(_dir, DIST)
+    // This frame's drawing camera for everything sized in screen px (view.ts, decision 77). Lane R4 replaces this
+    // with the perspective map / platform camera when it lands; until then it's this orthographic one.
+    camera.updateMatrixWorld()
+    setViewCamera(camera, gl)
   })
 
   return null
