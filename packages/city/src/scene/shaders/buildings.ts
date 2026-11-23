@@ -15,6 +15,10 @@
 // Window lights (v1 part 2): side faces add windowLight() from ./windows.ts. Per building
 // the vertex shader passes the origin, seed, face half-width and lit share (flat varyings).
 //
+// REALISM RUN (lane R1): night tones are NIGHT_TONES (windows.ts, darker than THEME.dark: the lights carry the
+// night), windows come from the facade atlas (windowLight's type, per building from facadeType()), roofs vary
+// a little per building at night. The day look is R2's separate material (dayBuildings.ts); until it lands
+// this material keeps drawing the THEME.light tones by day.
 // City final run (lane C2, decision 5 + 7):
 //  - Theme: every tone is a (dark, light) pair from THEME mixed by uDay (themeUniforms, C5); roofs
 //    start at THEME.roof (a lighter grey than the old top tone) and lerp to topTall with height.
@@ -44,6 +48,7 @@ export const buildingsVertexShader = /* glsl */ `
   flat varying float vWinP;       // lit window share
   flat varying uint vSeed;
   flat varying float vOuter;      // 1 = outer borough (−10% face brightness, v1 part 5)
+  flat varying float vType;       // facade atlas type (windows.ts facadeType: 0 glass, 1 masonry, 2 residential)
   ${WINDOW_COMMON_GLSL}
   ${FOG_PARS_VERTEX}
 
@@ -79,6 +84,7 @@ export const buildingsVertexShader = /* glsl */ `
     vSeed = windowSeed(vOrigin);
     vFaceHalfW = 0.5 * (abs(normal.x) > 0.5 ? aBox.w : aBox.z);
     vWinP = windowDensity(aHeight, vOrigin, aOuter) * smoothstep(0.85, 1.0, eased);
+    vType = facadeType(aHeight, aBox.z * aBox.w, windowCore(vOrigin), vSeed);
     vWorldPos = (modelMatrix * vec4(local, 1.0)).xyz;
     vOuter = aOuter;
     vZoneLevel = aZone < 6.0 ? uZoneLevel[int(aZone)] : 0.0;
@@ -109,6 +115,7 @@ export const buildingsFragmentShader = /* glsl */ `
   flat varying uint vSeed;
   flat varying float vOuter;
   flat varying float vZoneLevel;
+  flat varying float vType;
   uniform float uZoneBoost;     // ZONE_STYLE.windowBoostHover: window brightness × this in the hovered zone
   ${WINDOW_LIGHTS_GLSL}
   ${FOG_PARS_FRAGMENT}
@@ -127,6 +134,9 @@ export const buildingsFragmentShader = /* glsl */ `
       // Roof: lerp roof → topTall by height; p90 and above are fully topTall.
       color = mix(mix(uRoof[0], uRoof[1], uDay), mix(uTopTall[0], uTopTall[1], uDay), clamp(vHeight / uP90, 0.0, 1.0));
       color *= 1.0 - OUTER_DIM * vOuter;
+      // Night (R1): roofs vary a little per building (tar, gravel, a lit bulkhead's spill), so the dark
+      // roofscape isn't one flat tone.
+      color *= 1.0 + (1.0 - uDay) * (winU01(winHash(uvec4(vSeed, 0x1B56C4E9u, 0x85EBCA6Bu, 0x27D4EB2Fu)).x) - 0.5) * 0.35;
     } else {
       // Sides: two tones keyed off the world normal. uLightXZ sits at 45° to the
       // dominant street grid, so grid-aligned faces (|dot| ≈ 0.71) land fully on
@@ -137,9 +147,9 @@ export const buildingsFragmentShader = /* glsl */ `
       color *= 1.0 - OUTER_DIM * vOuter;
 #ifndef FAR_TILE
       vec4 win = windowLight(vWorldPos, n, vOrigin, vFaceHalfW, vSeed, vHeight, vStreetY,
-                             uVScale, vWinP, WINDOW_GRID, vec3(0.0, 0.0, 1.0));
-      // Lane E's zone hover/focus: the windows of the hovered zone brighten, still below white (no glow).
-      win.rgb = min(win.rgb * mix(1.0, uZoneBoost, vZoneLevel * (1.0 - uDay)), vec3(0.95));
+                             uVScale, vWinP, facadeGrid(vType), vec3(0.0, 0.0, 1.0), vType);
+      // Lane E's zone hover/focus: the windows of the hovered zone brighten (R1: up to white at night).
+      win.rgb = min(win.rgb * mix(1.0, uZoneBoost, vZoneLevel * (1.0 - uDay)), vec3(1.0));
       color = mix(color, win.rgb, win.a);
 #endif
     }

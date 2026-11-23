@@ -22,6 +22,8 @@ export interface ModelWindows {
   grid?: readonly [number, number, number]     // (cellM, floorM, strict); default WINDOW_GRID
   boost?: readonly [number, number, number]    // (fromM, toM, brightness ×) for a height range
   warm?: readonly [number, number, number]     // (fromM, toM, amount): faint warm facade lift (ESB top)
+  /** Facade atlas type (shaders/windows.ts FACADE_TYPES): 0 glass (default), 1 masonry, 2 residential. */
+  type?: 0 | 1 | 2
 }
 
 export interface ModelSpec {
@@ -70,7 +72,7 @@ const esb: ModelSpec = {
   name: "Empire State Building",
   roofM: 1250 * FT,
   // Top ~30 floors (72nd and up) lit a little brighter and a touch warmer: the floodlit crown.
-  windows: { density: 1.4, grid: [4, ESB_STOREY, 0], boost: [72 * ESB_STOREY, 1250 * FT, 1.3], warm: [72 * ESB_STOREY, 1050 * FT, 0.07] },
+  windows: { density: 1.4, grid: [4, ESB_STOREY, 0], boost: [72 * ESB_STOREY, 1250 * FT, 1.3], warm: [72 * ESB_STOREY, 1050 * FT, 0.07], type: 1 },
   place: "box",
   lights: [
     { kind: "flood", color: C.red, intensity: 0.95, y: [72 * ESB_STOREY - 1, 81 * ESB_STOREY + 1], bottom: 1, top: 0.78, piers: [4, 0.3, 0.25], glow: 0.85 },
@@ -174,7 +176,7 @@ const CHR_Y_CROWN = 65 * CHR_STOREY, CHR_RINGS = 7, CHR_WALL = 0.55
 const chrysler: ModelSpec = {
   name: "Chrysler Building",
   roofM: 925 * FT,
-  windows: { density: 1.0, grid: [4, CHR_STOREY, 0] },
+  windows: { density: 1.0, grid: [4, CHR_STOREY, 0], type: 1 },
   place: "box",
   lights: [
     { kind: "chevron", color: C.goldWhite, intensity: 1, y: [CHR_Y_CROWN, 925 * FT], count: CHR_RINGS, wallFrac: CHR_WALL, thickness: 0.42, fill: 0.35, glow: 1.3 },
@@ -340,7 +342,7 @@ const flatironPlan: P2[] = [
 const flatiron: ModelSpec = {
   name: "Flatiron Building",
   roofM: 285 * FT,
-  windows: { density: 1.3, grid: [4, (285 * FT) / 20, 0] },
+  windows: { density: 1.3, grid: [4, (285 * FT) / 20, 0], type: 1 },
   place: { longEdge: [flatironPlan[1], flatironPlan[2]] },
   build(m) {
     m.footprint.push(flatironPlan)

@@ -15,7 +15,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
 import { useFrame, useThree } from "@react-three/fiber"
 import * as THREE from "three"
-import { SCOPE, UNITS_PER_METRE, VERTICAL, WINDOWS } from "../constants"
+import { SCOPE, UNITS_PER_METRE, VERTICAL } from "../constants"
 import { themeUniforms } from "../theme"
 import { FOG_FRAGMENT, FOG_PARS_FRAGMENT, FOG_PARS_VERTEX, FOG_VERTEX, fogUniforms } from "./shaders/fog"
 import { POINT_GLSL, pointViewport, pxPerUnit, smooth } from "./shaders/points"
@@ -26,24 +26,27 @@ export const STREETS_URL = SCOPE.boundsUrl.replace(/[^/]*$/, "streets.bin")
 export interface StreetsData {
   lights: { count: number; x: Int16Array; z: Int16Array }
   runs: { count: number; ax: Int16Array; az: Int16Array; bx: Int16Array; bz: Int16Array; lanes: Uint8Array; flags: Uint8Array }
+  /** R1: street pieces for the night glow: seg = (ax, az, bx, bz) per piece, meta = (road class 0–3, paved width m). */
+  glow: { count: number; seg: Int16Array; meta: Uint8Array }
 }
 
-/** STR1 → typed views (no copy). null if the buffer isn't an STR1 file. */
+/** STR2 → typed views (no copy). null if the buffer isn't an STR2 file (header in scripts/data/streets.mjs). */
 export function parseStreets(buf: ArrayBuffer): StreetsData | null {
-  if (buf.byteLength < 12) return null
+  if (buf.byteLength < 16) return null
   const h = new DataView(buf)
-  if (String.fromCharCode(h.getUint8(0), h.getUint8(1), h.getUint8(2), h.getUint8(3)) !== "STR1") return null
-  const n = h.getUint32(4, true), m = h.getUint32(8, true)
-  if (buf.byteLength !== 12 + 4 * n + 10 * m) return null
-  const r = 12 + 4 * n
+  if (String.fromCharCode(h.getUint8(0), h.getUint8(1), h.getUint8(2), h.getUint8(3)) !== "STR2") return null
+  const n = h.getUint32(4, true), m = h.getUint32(8, true), g = h.getUint32(12, true)
+  if (buf.byteLength !== 16 + 4 * n + 10 * m + 10 * g) return null
+  const r = 16 + 4 * n, q = r + 10 * m
   return {
-    lights: { count: n, x: new Int16Array(buf, 12, n), z: new Int16Array(buf, 12 + 2 * n, n) },
+    lights: { count: n, x: new Int16Array(buf, 16, n), z: new Int16Array(buf, 16 + 2 * n, n) },
     runs: {
       count: m,
       ax: new Int16Array(buf, r, m), az: new Int16Array(buf, r + 2 * m, m),
       bx: new Int16Array(buf, r + 4 * m, m), bz: new Int16Array(buf, r + 6 * m, m),
       lanes: new Uint8Array(buf, r + 8 * m, m), flags: new Uint8Array(buf, r + 9 * m, m),
     },
+    glow: { count: g, seg: new Int16Array(buf, q, 4 * g), meta: new Uint8Array(buf, q + 8 * g, 2 * g) },
   }
 }
 
@@ -74,7 +77,10 @@ const POLE_M = 8            // lamp height (× verticalScale)
 const POLE_GAP_M = 18       // spacing of consecutive poles along a street (36 m per kerb, staggered)
 const MIN_GAP_PX = 5        // CSS px: below this the LOD thins the poles
 const MIN_KEEP = 0.15
-const ALPHA = [0.42, 0.7] as const // overview → close-up (zoom factor 1 → 4)
+const ALPHA = [0.5, 0.95] as const // overview → close-up (zoom factor 1 → 4)
+// R1: the lamp heads are warm white (the glow under them is StreetGlow's amber): bright enough at close-ups
+// to pass the night bloom's threshold.
+const LAMP = "#FFD9A0"
 const APPEAR_S = 0.8        // fade in after mounting (instant under reduced motion)
 const srgb = (hex: string) => new THREE.Color(hex).convertLinearToSRGB()
 
@@ -136,7 +142,7 @@ export function StreetLights({ verticalScale = VERTICAL.scaleDefault, reducedMot
         uPx: { value: 1 },
         uKeep: { value: 1 },
         uAlpha: { value: 0 },
-        uColor: { value: srgb(WINDOWS.amber) },
+        uColor: { value: srgb(LAMP) },
         uPointViewport: { value: new THREE.Vector2(1, 1) },
       },
       transparent: true, depthWrite: false, fog: true,

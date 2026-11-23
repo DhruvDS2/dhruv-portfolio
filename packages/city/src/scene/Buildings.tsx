@@ -5,7 +5,7 @@ import * as THREE from "three"
 import type { CityData } from "../loaders"
 import { CAMERA, INTRO, THEME, UNITS_PER_METRE, VERTICAL, ZONE_STYLE } from "../constants"
 import { buildingsFragmentShader, buildingsVertexShader } from "./shaders/buildings"
-import { createWindowUniforms, updateWindowUniforms } from "./shaders/windows"
+import { NIGHT_TONES, createWindowUniforms, updateWindowUniforms } from "./shaders/windows"
 import { fogUniforms } from "./shaders/fog"
 import { buildTiles, TILE_FIELDS, type CityTiles } from "./tiles"
 import { themeUniforms } from "../theme"
@@ -195,7 +195,7 @@ export function CityBuildings({
   // Created once; every later change is a uniform write (no mesh rebuild). One uniforms object shared by
   // the full and the far-tile programs.
   const { material, farMaterial } = useMemo(() => {
-    const pair = (k: "roof" | "topTall" | "sideA" | "sideB") => [srgb(THEME.dark[k]), srgb(THEME.light[k])]
+    const pair = (k: "roof" | "topTall" | "sideA" | "sideB") => [srgb(NIGHT_TONES[k]), srgb(THEME.light[k])] // night: R1's tones
     const uniforms = {
       ...fogUniforms(),
       uDay: themeUniforms.uDay, // shared with every themed material (C5)

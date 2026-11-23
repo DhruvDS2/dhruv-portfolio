@@ -211,7 +211,7 @@ export const PLATFORM = {
   tactileEdgeM: 0.6,                          // the yellow edge strip
 } as const
 /** Night bloom (decision 65): threshold-based, night only. Tuning (R1). */
-export const BLOOM = { param: "bloom", aliasParam: "landmarkGlow", threshold: 0.8, intensity: 0.9, radius: 0.55, nightOnly: true } as const
+export const BLOOM = { param: "bloom", aliasParam: "landmarkGlow", threshold: 0.78, intensity: 2.2, radius: 0.7, nightOnly: true } as const
 /** Night window density (R1 tuning): Midtown/FiDi 55–70% lit, elsewhere lower. */
 export const NIGHT = { windowsLitCore: 0.62, windowsLitElse: 0.42 } as const
 /** Committed asset budgets (decision 66). */

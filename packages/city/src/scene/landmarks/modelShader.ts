@@ -76,11 +76,13 @@ function tables(specs: ModelSpec[]) {
   const grid = pad(specs.map(s => s.windows.grid ? `vec3(${s.windows.grid.map(f).join(", ")})` : "WINDOW_GRID"), "WINDOW_GRID")
   const boost = pad(specs.map(s => s.windows.boost ? `vec3(${s.windows.boost.map(f).join(", ")})` : "vec3(0.0, 0.0, 1.0)"), "vec3(0.0, 0.0, 1.0)")
   const warm = pad(specs.map(s => s.windows.warm ? `vec3(${s.windows.warm.map(f).join(", ")})` : "vec3(0.0)"), "vec3(0.0)")
+  const type = pad(specs.map(s => f(s.windows.type ?? 0)), "0.0")
   return /* glsl */ `
   const float LM_DENSITY[${n}] = float[${n}](${dens.join(", ")});
   const vec3 LM_GRID[${n}] = vec3[${n}](${grid.join(", ")});
   const vec3 LM_BOOST[${n}] = vec3[${n}](${boost.join(", ")});
   const vec3 LM_WARM[${n}] = vec3[${n}](${warm.join(", ")});
+  const float LM_TYPE[${n}] = float[${n}](${type.join(", ")});
   `
 }
 
@@ -315,7 +317,7 @@ export function landmarkFragmentShader(specs: ModelSpec[], opts: { glow?: readon
       if (warm.z > 0.0 && vHM >= warm.x && vHM <= warm.y) color = mix(color, uWarm * 0.32, warm.z * (1.0 - uDay));
 
       vec4 win = windowLight(vWorldPos, n, vFaceO, max(vFaceHalfW, 0.0), vSeed, vRoofM, vStreetY,
-                             uVScale, density, LM_GRID[vModel], LM_BOOST[vModel]);
+                             uVScale, density, LM_GRID[vModel], LM_BOOST[vModel], LM_TYPE[vModel]);
       color = mix(color, win.rgb, win.a);
     }
     gl_FragColor = vec4(color, 1.0);

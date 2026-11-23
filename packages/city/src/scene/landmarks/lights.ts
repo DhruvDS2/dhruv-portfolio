@@ -13,8 +13,8 @@
 // The hex values are rendering choices for those named colours (sRGB, written straight to the
 // framebuffer like every other city colour).
 //
-// `glow` is the share of a light that feeds the crown bloom (CrownGlow.tsx). Decision 47 (+53): a
-// soft glow on these four crowns ONLY; lights with glow 0 (One WTC's facade edges) never bloom.
+// `glow` (C3's crown-only bloom share) is no longer read: since the REALISM RUN (decision 65) the night
+// bloom (scene/NightBloom.tsx) catches every light by brightness. Kept in the specs as documentation.
 
 export const CROWN_COLORS = {
   red: "#E23B2E",
@@ -99,38 +99,8 @@ export function packLight(l: CrownLight): { a: V4; b: V4; c: V4 } {
   }
 }
 
-// ── Crown glow (CrownGlow.tsx) ──────────────────────────────────────────────
-// Kept here (not in CrownGlow.tsx) so LandmarkModels can read the flag and the layer without
-// loading postprocessing: CrownGlow is a lazy chunk.
-
-/** The glow source lives on this layer only: the camera never sees it in the city's own passes. */
-export const GLOW_LAYER = 13
-
-/**
- * Buildings at least this tall (roof, m) occlude the glow source (occluders.ts). The lowest glowing
- * light is Chrysler's crown base, floor 65 ≈ 235 m (models.ts), and the camera always looks down,
- * so nothing lower can stand in front of a crown; 200 m leaves a margin.
- */
-export const GLOW_OCCLUDER_M = 200
-
-/**
- * Bloom look (tuning, C3). levels: mip steps (reach ≈ 2^levels source px), radius: their mix
- * (postprocessing MipmapBlurPass), intensity: × the blurred crown light added to the frame,
- * core: the share of it kept on the lit crown itself (its colours stay readable), farBoost: × the
- * intensity at the default overview (zoomFactor ≤ 1, crowns a few px wide), easing to × 1 by
- * zoomFactor 3, dayCutoff: the pass is skipped from this uDay on.
- */
-export const GLOW = { levels: 3, radius: 0.85, intensity: 6, core: 0.3, farBoost: 1.8, dayCutoff: 0.995 } as const
-
-/**
- * The glow source is drawn at this share of the canvas resolution (CrownGlow.tsx): a quarter of the
- * pixels to clear and blur. Its lit masts are drawn 1 / GLOW_SOURCE_SCALE × wider so they stay
- * ≥ 2 px there too (no flicker while the camera moves). Draw calls: source 1 + bloom 2 × levels − 1
- * + composite 1 = 7, so C2's ≤ 41 during a trip stays < 50.
- */
-export const GLOW_SOURCE_SCALE = 0.5
-
-/** Reads ?landmarkGlow once: 0 / false / off / no turn the glow off; anything else = `defaultOn`. */
+// ── Flags ─────────────────────────────────────────────────────────────────────
+/** Reads a URL flag once (?bloom, ?landmarkGlow): 0 / false / off / no turn it off; anything else = `defaultOn`. */
 export function readGlowFlag(param: string, defaultOn: boolean): boolean {
   if (typeof window === "undefined") return defaultOn
   const v = new URLSearchParams(window.location.search).get(param)
