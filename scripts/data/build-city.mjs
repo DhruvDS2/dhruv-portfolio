@@ -2,9 +2,10 @@
 /**
  * build-city.mjs — NYC buildings → CTY3 (one record per building + a precomputed META trailer)
  * Input:  data-raw/buildings.geojson        Manhattan (fetch.mjs, base_bbl like '1%')
- *         data-raw/buildings-outer.geojson  Bronx / Brooklyn / Queens / Staten Island scenery
- *                                           (fetch.mjs, v1 part 5 + lane SI)
- * Output: apps/web/public/data/city.bin
+ *         data-raw/buildings-outer.geojson  Bronx / Brooklyn / Queens towers (fetch.mjs `haze`; haze only)
+ *         the scope (bounds.mjs buildScope(): Manhattan's main island south of 110th St)
+ * Output: apps/web/public/data/city.bin     Manhattan inside the scope (city final run, decision 1)
+ *         apps/web/public/data/haze.bin     everything dropped, downsampled (haze.mjs; never interactive)
  * Dataset: NYC Open Data Building Footprints ID: 5zhs-2jue (Socrata)
  *
  * Verified field facts (Lane D, D1, 2026-11-21, against data-raw/buildings.geojson
@@ -44,8 +45,10 @@
  *                 gridAngleAll        the same over every record (landmarks/sites.ts gridAngle)
  *                 bounds              min/max of cx ± w/2, cz ± d/2 and the tallest hM (City.tsx
  *                                     computeBounds)
- *   Record order: Manhattan first (fetch order: base_bbl, :id), then the outer boroughs in the
- *   same order (2 Bronx, 3 Brooklyn, 4 Queens, 5 Staten Island last).
+ *   Record order: fetch order (base_bbl, :id). Since lane C1 (city final run, Nov 22) every record is
+ *   Manhattan inside the scope, so the file is the old Manhattan records with the out-of-scope ones
+ *   removed (same order, same fields 0–5 and 7; `delay` re-normalised to the new farthest record),
+ *   and gridAngleAll = gridAngleManhattan.
  *
  * Fields:
  *   cx, cz : projected centre of the oriented bounding box (scene units; 1 unit = 1 m)
@@ -55,23 +58,25 @@
  *            shader applies verticalScale × UNITS_PER_METRE (constants.ts). Until D1 this
  *            field was metres × 0.5 (HEIGHT_SCALE, removed).
  *   delay  : 0–1 distance from Times Square (scene origin), normalized to the farthest
- *            MANHATTAN record and clamped to 1, so Manhattan's rise timing doesn't change
- *            when scenery is added (the outer boroughs rise with Manhattan's outer edge)
- *   borough: borough code from base_bbl's first digit (1 MN, 2 BX, 3 BK, 4 QN, 5 SI;
- *            scripts/data/outer.mjs). Stored as a float (exact for small integers).
+ *            MANHATTAN record and clamped to 1
+ *   borough: borough code from base_bbl's first digit (1 MN, 2 BX, 3 BK, 4 QN, 5 SI). Stored as
+ *            a float (exact for small integers). Always 1 since lane C1; kept so the format and
+ *            every reader stay unchanged.
  *
  * Height validation (per feature): missing / non-numeric / zero / negative heights are
  * dropped, and so is anything above MAX_PLAUSIBLE_M (count is printed; 0 in the 2026-11-21
  * data, where the tallest roof is 472.4 m). Values are never adjusted, only kept or dropped.
  *
  * Filter (metres):
+ *   Scope (lane C1, decision 1): a Manhattan record is kept only if its oriented-box centre (cx, cz)
+ *     is inside the scope clip (bounds.json; strict point-in-polygon, no tolerance: check-orientation
+ *     asserts the same). Out-of-scope Manhattan records (north of 110th St, the other islands) and
+ *     every outer-borough record go to the haze instead (haze.mjs), before the height filter below;
+ *     a pier tip (centre < PIER_M off the coast south of 110th; 3 on 2026-11-22) goes to neither.
  *   Manhattan: keep ALL buildings inside Midtown (≈40.748–40.768°N) and FiDi
  *     (south of ≈40.715°N); outside those areas keep only buildings ≥ 12 m.
- *   Bronx / Brooklyn / Queens / Staten Island (scenery, outer.mjs): inside their borough's
- *     full-detail box (Downtown Brooklyn, Long Island City; ring centroid) keep buildings ≥
- *     FULL_DETAIL_MIN_HEIGHT_M (20 m: the whole skyline, not the low-rise carpet; see the
- *     noise-rule note in outer.mjs); elsewhere keep only buildings ≥ OUTER_MIN_HEIGHT_M (30 m).
- *     Staten Island has no box: only its towers ≥ 30 m (40 on 2026-11-22; lane SI).
+ *   The outer boroughs and Staten Island (v1 part 5, lane SI) are no longer in city.bin; their
+ *     rules (scripts/data/outer.mjs, deleted by lane C1) live on only as fetch.mjs's `haze` query.
  *   A record whose base_bbl borough doesn't match its file (or is malformed) is dropped and
  *   counted (0 on 2026-11-21).
  *
@@ -84,8 +89,20 @@
 import { readFile, writeFile, mkdir } from "fs/promises"
 import { gzipSync } from "zlib"
 import path from "path"
+import { existsSync } from "fs"
 import { project } from "./projection.mjs"
-import { BOROUGH, BOROUGH_NAME, OUTER_BOROUGHS, OUTER_MIN_HEIGHT_M, FULL_DETAIL_MIN_HEIGHT_M, inFullDetailBox, boroughOf } from "./outer.mjs"
+import { buildScope } from "./bounds.mjs"
+import { writeHaze, edgeDistance } from "./haze.mjs"
+
+// Borough codes: the first digit of a footprint's base_bbl (NYC Dept. of Finance BBL), the same
+// numbering as gthc-hcne's borocode (was scripts/data/outer.mjs).
+const BOROUGH = { manhattan: 1, bronx: 2, brooklyn: 3, queens: 4, statenIsland: 5 }
+const BOROUGH_NAME = { 1: "Manhattan", 2: "Bronx", 3: "Brooklyn", 4: "Queens", 5: "Staten Island" }
+const OUTER_BOROUGHS = [BOROUGH.bronx, BOROUGH.brooklyn, BOROUGH.queens, BOROUGH.statenIsland]
+function boroughOf(baseBbl) { // "3012340056" → 3; 0 when missing or malformed
+  const c = typeof baseBbl === "string" ? baseBbl.charCodeAt(0) - 48 : NaN
+  return c >= 1 && c <= 5 ? c : 0
+}
 
 const ROOT = new URL("../../", import.meta.url).pathname
 const FT_TO_M = 0.3048
@@ -100,8 +117,11 @@ function inKeepArea(lat) {
   return (lat >= MIDTOWN_LAT[0] && lat <= MIDTOWN_LAT[1]) || lat < FIDI_LAT_MAX
 }
 
+const OUTER_RAW = path.join(ROOT, "data-raw/buildings-outer.geojson")
+if (!existsSync(OUTER_RAW)) { console.error(`${path.relative(ROOT, OUTER_RAW)} missing (the haze source): run node scripts/data/fetch.mjs --only haze`); process.exit(1) }
+const scope = await buildScope()
 const raw = JSON.parse(await readFile(path.join(ROOT, "data-raw/buildings.geojson"), "utf8"))
-const outer = JSON.parse(await readFile(path.join(ROOT, "data-raw/buildings-outer.geojson"), "utf8"))
+const outer = JSON.parse(await readFile(OUTER_RAW, "utf8"))
 // [features, boroughs that file may hold]
 const SOURCES = [[raw.features, [BOROUGH.manhattan]], [outer.features, OUTER_BOROUGHS]]
 const totalFeatures = raw.features.length + outer.features.length
@@ -109,8 +129,15 @@ const totalFeatures = raw.features.length + outer.features.length
 // Height drop counters (D1): each feature lands in at most one bucket.
 const drop = { missing: 0, nonNumeric: 0, zero: 0, negative: 0, implausible: 0 }
 let skippedShort = 0, skippedGeom = 0, skippedBorough = 0
-const perBorough = {} // code → { kept, short, box }
-for (const c of [BOROUGH.manhattan, ...OUTER_BOROUGHS]) perBorough[c] = { kept: 0, short: 0, box: 0 }
+// Out of scope (→ haze): Manhattan north of 110th, Manhattan off the main island south of it
+// (other islands, pier tips), and the outer boroughs.
+// A Manhattan footprint south of 110th whose centre is off the 4 m coast but this close to it is a
+// pier tip (3 on 2026-11-22, all ≤ 26 m out, Midtown Hudson River piers; the next one out is Roosevelt
+// Island at 237 m): neither city nor haze, so no ghost box stands at the city's own edge.
+const PIER_M = 100
+const out = { north110: 0, offIsland: 0, outer: 0, pier: 0 }
+const offIsland = [] // the tallest off-island Manhattan records south of 110th, for the log
+const haze = []      // haze candidates, fetch order
 
 // Parse height_roof (string, feet) → metres, or null with the reason counted.
 function heightMetres(props) {
@@ -147,14 +174,6 @@ for (const [features, allowed] of SOURCES) for (const f of features) {
   for (const [lon, lat] of ring) { clon += lon; clat += lat }
   clon /= ring.length; clat /= ring.length
 
-  if (borough === BOROUGH.manhattan) {
-    if (hM < MIN_HEIGHT_OUTSIDE_M && !inKeepArea(clat)) { skippedShort++; perBorough[borough].short++; continue }
-  } else {
-    const box = inFullDetailBox(borough, clon, clat)
-    if (hM < (box ? FULL_DETAIL_MIN_HEIGHT_M : OUTER_MIN_HEIGHT_M)) { skippedShort++; perBorough[borough].short++; continue }
-    if (box) perBorough[borough].box++
-  }
-
   // Project ring to scene coords.
   const pts = ring.map(([lon, lat]) => project(lon, lat))
 
@@ -185,11 +204,21 @@ for (const [features, allowed] of SOURCES) for (const f of features) {
   // three.js rotation.y that aligns local +x with u and local +z with v is -a.
   const angle = -a
 
+  // Scope first: everything outside it is haze, whatever its height.
+  if (borough !== BOROUGH.manhattan || !scope.inside(cx, cz)) {
+    haze.push({ x: cx, z: cz, w, d, angle, hM, borough })
+    if (borough !== BOROUGH.manhattan) out.outer++
+    else if (scope.northOf(cx, cz)) out.north110++
+    else if (edgeDistance(cx, cz, scope.bounds.clip) < PIER_M) { haze.pop(); out.pier++ }
+    else { out.offIsland++; offIsland.push({ hM, lat: clat, lon: clon, bin: f.properties?.bin, name: f.properties?.name }) }
+    continue
+  }
+  if (hM < MIN_HEIGHT_OUTSIDE_M && !inKeepArea(clat)) { skippedShort++; continue }
+
   const dist = Math.hypot(cx, cz)
-  if (borough === BOROUGH.manhattan && dist > maxDist) maxDist = dist
+  if (dist > maxDist) maxDist = dist
 
   records.push({ cx, cz, w, d, angle, hM, dist, borough })
-  perBorough[borough].kept++
 }
 
 const dropped = drop.missing + drop.nonNumeric + drop.zero + drop.negative + drop.implausible
@@ -266,11 +295,15 @@ function cityMeta(data, count, stride) {
 }
 
 const gz = gzipSync(file)
-console.log(`city.bin (CTY3, ${FIELDS} fields, heights in metres, META ${metaJson.length} B): ${records.length} buildings from ${totalFeatures} features`)
+console.log(`city.bin (CTY3, ${FIELDS} fields, heights in metres, META ${metaJson.length} B): ${records.length} buildings (Manhattan inside the scope) from ${totalFeatures} features`)
 console.log(`  meta: p90 ${meta.p90M.toFixed(2)} m (Manhattan ${meta.manhattanCount}), grid ${(meta.gridAngleManhattan * 180 / Math.PI).toFixed(2)}° / all ${(meta.gridAngleAll * 180 / Math.PI).toFixed(2)}°, tallest ${meta.bounds.maxHM.toFixed(1)} m`)
 console.log(`  dropped for height: ${dropped} (missing ${drop.missing}, non-numeric ${drop.nonNumeric}, zero ${drop.zero}, negative ${drop.negative}, > ${MAX_PLAUSIBLE_M} m ${drop.implausible})`)
-console.log(`  skipped: ${skippedShort} short (Manhattan < ${MIN_HEIGHT_OUTSIDE_M} m outside Midtown/FiDi; outer < ${FULL_DETAIL_MIN_HEIGHT_M} m in the full-detail boxes, < ${OUTER_MIN_HEIGHT_M} m elsewhere), ${skippedGeom} bad geometry, ${skippedBorough} wrong/malformed borough`)
-for (const [code, c] of Object.entries(perBorough)) {
-  console.log(`  ${BOROUGH_NAME[code].padEnd(13)} ${String(c.kept).padStart(6)} kept` + (Number(code) === BOROUGH.manhattan ? "" : ` (${c.box} in a full-detail box)`) + `, ${c.short} short skipped`)
-}
+console.log(`  out of scope (→ haze candidates): ${haze.length} = Manhattan north of 110th St ${out.north110}, Manhattan's other islands south of it ${out.offIsland}, outer boroughs ${out.outer}; ${out.pier} pier tips < ${PIER_M} m off the coast dropped`)
+offIsland.sort((a, b) => b.hM - a.hM)
+console.log(`    tallest on the other islands south of 110th: ${offIsland.slice(0, 4).map(o => `${o.name ?? "BIN " + o.bin} ${o.hM.toFixed(0)} m (${o.lat.toFixed(4)}, ${o.lon.toFixed(4)})`).join("; ")}`)
+console.log(`  skipped: ${skippedShort} short (Manhattan < ${MIN_HEIGHT_OUTSIDE_M} m outside Midtown/FiDi), ${skippedGeom} bad geometry, ${skippedBorough} wrong/malformed borough`)
 console.log(`  raw ${(file.length / 1e6).toFixed(2)} MB, gzip ${(gz.length / 1e6).toFixed(2)} MB`)
+
+const hz = await writeHaze(haze, scope)
+console.log(`haze.bin (HAZ1): ${hz.points} points (target ${hz.target}) from ${hz.near} candidates ≤ 9 km from the scope edge (${hz.candidates} in all), cell ${hz.g0} m at the edge; ` +
+  Object.entries(hz.by).map(([c, n]) => `${BOROUGH_NAME[c]} ${n}`).join(", ") + `; farthest ${hz.maxEdge.toFixed(0)} m; raw ${(hz.raw / 1024).toFixed(1)} KB, gzip ${(hz.gzip / 1024).toFixed(1)} KB`)

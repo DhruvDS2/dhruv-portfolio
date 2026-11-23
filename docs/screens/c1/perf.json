@@ -1,0 +1,158 @@
+{
+  "task": "c1",
+  "when": "2026-11-23T00:54:13.562Z",
+  "browser": "chromium new-headless (ANGLE/Metal GPU)",
+  "url": "http://localhost:3141/",
+  "server": "external",
+  "app": {
+    "desktop": {
+      "files": [
+        {
+          "t": 0.5,
+          "file": "docs/screens/c1/app-desktop-t0.5s.png"
+        },
+        {
+          "t": 2,
+          "file": "docs/screens/c1/app-desktop-t2s.png"
+        },
+        {
+          "t": 5,
+          "file": "docs/screens/c1/app-desktop-t5s.png"
+        }
+      ],
+      "perf": {
+        "drawCallsMedian": 25,
+        "drawCallsMax": 25,
+        "trianglesMedian": 478511,
+        "fps": 60,
+        "renderedFrames": 119,
+        "offscreenDrawCallsMax": 0,
+        "firstDrawMs": 435,
+        "longestFrameGapMs": 100,
+        "gpu": "ANGLE (Apple, ANGLE Metal Renderer: Apple M2, Unspecified Version)",
+        "cityPerf": null
+      },
+      "errors": []
+    },
+    "mobile": {
+      "files": [
+        {
+          "t": 0.5,
+          "file": "docs/screens/c1/app-mobile-t0.5s.png"
+        },
+        {
+          "t": 2,
+          "file": "docs/screens/c1/app-mobile-t2s.png"
+        },
+        {
+          "t": 5,
+          "file": "docs/screens/c1/app-mobile-t5s.png"
+        }
+      ],
+      "perf": {
+        "drawCallsMedian": 25,
+        "drawCallsMax": 25,
+        "trianglesMedian": 478259,
+        "fps": 60,
+        "renderedFrames": 120,
+        "offscreenDrawCallsMax": 0,
+        "firstDrawMs": 451,
+        "longestFrameGapMs": 117,
+        "gpu": "ANGLE (Apple, ANGLE Metal Renderer: Apple M2, Unspecified Version)",
+        "cityPerf": null
+      },
+      "errors": []
+    }
+  },
+  "preview": {},
+  "variants": {
+    "cam=-73.975,40.765,0.5": {
+      "files": [
+        {
+          "t": 5,
+          "file": "docs/screens/c1/variant-cam=-73.975_40.765_0.5-desktop-t5s.png"
+        }
+      ],
+      "perf": {
+        "drawCallsMedian": 25,
+        "drawCallsMax": 25,
+        "trianglesMedian": 478511,
+        "fps": 60,
+        "renderedFrames": 119,
+        "offscreenDrawCallsMax": 0,
+        "firstDrawMs": 509,
+        "longestFrameGapMs": 117,
+        "gpu": "ANGLE (Apple, ANGLE Metal Renderer: Apple M2, Unspecified Version)",
+        "cityPerf": null
+      },
+      "errors": []
+    },
+    "cam=-73.957,40.799,2": {
+      "files": [
+        {
+          "t": 5,
+          "file": "docs/screens/c1/variant-cam=-73.957_40.799_2-desktop-t5s.png"
+        }
+      ],
+      "perf": {
+        "drawCallsMedian": 25,
+        "drawCallsMax": 25,
+        "trianglesMedian": 478511,
+        "fps": 60,
+        "renderedFrames": 120,
+        "offscreenDrawCallsMax": 0,
+        "firstDrawMs": 777,
+        "longestFrameGapMs": 150,
+        "gpu": "ANGLE (Apple, ANGLE Metal Renderer: Apple M2, Unspecified Version)",
+        "cityPerf": null
+      },
+      "errors": []
+    },
+    "cam=-73.99,40.705,2": {
+      "files": [
+        {
+          "t": 5,
+          "file": "docs/screens/c1/variant-cam=-73.99_40.705_2-desktop-t5s.png"
+        }
+      ],
+      "perf": {
+        "drawCallsMedian": 25,
+        "drawCallsMax": 25,
+        "trianglesMedian": 478511,
+        "fps": 60,
+        "renderedFrames": 120,
+        "offscreenDrawCallsMax": 0,
+        "firstDrawMs": 1944,
+        "longestFrameGapMs": 600,
+        "gpu": "ANGLE (Apple, ANGLE Metal Renderer: Apple M2, Unspecified Version)",
+        "cityPerf": null
+      },
+      "errors": []
+    },
+    "cam=-73.955,40.75,2": {
+      "files": [
+        {
+          "t": 5,
+          "file": "docs/screens/c1/variant-cam=-73.955_40.75_2-desktop-t5s.png"
+        }
+      ],
+      "perf": {
+        "drawCallsMedian": 25,
+        "drawCallsMax": 25,
+        "trianglesMedian": 478511,
+        "fps": 60,
+        "renderedFrames": 120,
+        "offscreenDrawCallsMax": 0,
+        "firstDrawMs": 1259,
+        "longestFrameGapMs": 333,
+        "gpu": "ANGLE (Apple, ANGLE Metal Renderer: Apple M2, Unspecified Version)",
+        "cityPerf": null
+      },
+      "errors": []
+    }
+  },
+  "data": {
+    "cityBinRawBytes": 949096,
+    "cityBinGzipBytes": 770569
+  }
+}

@@ -74,9 +74,9 @@ const OUT = path.join(ROOT, "apps/web/public/data/zones.json")
 export const STREETS_RAW = path.join(RAW, "zones-streets.geojson")
 export const PARK_RAW = path.join(RAW, "central-park.geojson")
 
-const CENTERLINE_ID = "inkn-q76z"
+export const CENTERLINE_ID = "inkn-q76z"
 const PARKS_ID = "enfh-gkve"
-const CENTERLINE_FIELDS = { the_geom: "multiline", stname_label: "text", boroughcode: "text", rw_type: "number", physicalid: "number" }
+export const CENTERLINE_FIELDS = { the_geom: "multiline", stname_label: "text", boroughcode: "text", rw_type: "number", physicalid: "number" }
 const PARKS_FIELDS = { multipolygon: "multipolygon", signname: "text", gispropnum: "text" }
 
 const EXTEND_M = 25_000     // overshoot past each street end, straight on (≫ Manhattan's 21 km length)
@@ -84,7 +84,7 @@ const FAR = 80_000          // half-plane closing corners
 const GAP_M = 300           // join street pieces whose ends are this close (circles, bridge ramps)
 const END_DIR_M = 60        // the end direction is taken over the last ≥ 60 m of the line
 const STREET_TOL = 1        // m, Douglas–Peucker on street lines (they're straight; drops collinear points)
-const COAST_TOL = 4         // m, Douglas–Peucker on the Manhattan coastline before clipping
+export const COAST_TOL = 4         // m, Douglas–Peucker on the Manhattan coastline before clipping
 const MIN_PIECE_M2 = 200    // drop clip slivers smaller than this (pier corners)
 const DETACHED_M2 = 5_000   // a detached zone piece smaller than this joins the zone it touches
 
@@ -130,8 +130,8 @@ export function pointInRing(x, z, ring) {
   }
   return inside
 }
-const close = (r) => (r[0][0] === r.at(-1)[0] && r[0][1] === r.at(-1)[1] ? r : [...r, r[0]])
-const open = (r) => (r.length > 1 && r[0][0] === r.at(-1)[0] && r[0][1] === r.at(-1)[1] ? r.slice(0, -1) : r)
+export const close = (r) => (r[0][0] === r.at(-1)[0] && r[0][1] === r.at(-1)[1] ? r : [...r, r[0]])
+export const open = (r) => (r.length > 1 && r[0][0] === r.at(-1)[0] && r[0][1] === r.at(-1)[1] ? r.slice(0, -1) : r)
 
 function simplify(pts, tol) {             // Douglas–Peucker, open polyline
   if (pts.length < 3) return pts
@@ -150,7 +150,7 @@ function simplify(pts, tol) {             // Douglas–Peucker, open polyline
   }
   return pts.filter((_, i) => keep[i])
 }
-function simplifyRing(ring, tol) {        // split at the vertex farthest from vertex 0
+export function simplifyRing(ring, tol) {        // split at the vertex farthest from vertex 0
   const r = open(ring)
   let far = 0, fd = -1
   for (let i = 1; i < r.length; i++) { const d = Math.hypot(r[i][0] - r[0][0], r[i][1] - r[0][1]); if (d > fd) { fd = d; far = i } }
@@ -160,7 +160,7 @@ function simplifyRing(ring, tol) {        // split at the vertex farthest from v
 const r1 = (v) => Math.round(v * 10) / 10
 
 // ── Raw data ────────────────────────────────────────────────────────────────────────────────────
-async function verifyFields(id, want) {
+export async function verifyFields(id, want) {
   const res = await fetch(`https://data.cityofnewyork.us/api/views/${id}.json`)
   if (!res.ok) throw new Error(`${id} metadata: ${res.status} ${res.statusText}`)
   const meta = await res.json()
@@ -170,7 +170,7 @@ async function verifyFields(id, want) {
   }
   console.log(`  ✓ ${id} "${meta.name}" (${meta.attribution}): ${Object.keys(want).join(", ")} present; rows updated ${new Date(meta.rowsUpdatedAt * 1000).toISOString().slice(0, 10)}`)
 }
-async function getJson(url) {
+export async function getJson(url) {
   for (let i = 1; ; i++) {
     try {
       const res = await fetch(url)
@@ -232,10 +232,10 @@ export async function loadZoneDefs() {
 }
 
 // ── Street lines ────────────────────────────────────────────────────────────────────────────────
-function streetLine(features, b, name) {
+export function streetLine(features, b, name) {
   const segs = features.filter(f => b.labels.includes(f.properties.stname_label))
   const absent = b.labels.filter(l => !segs.some(f => f.properties.stname_label === l))
-  if (absent.length) throw new Error(`${name}: no "${absent.join('", "')}" segments in ${path.relative(ROOT, STREETS_RAW)} (labels changed? run with --fetch)`)
+  if (absent.length) throw new Error(`${name}: no "${absent.join('", "')}" segments in ${path.relative(ROOT, b.raw ?? STREETS_RAW)} (labels changed? run with --fetch)`)
   const nodes = new Map() // key → { p, adj: Map(key → w), comp }
   const key = (p) => `${Math.round(p[0] * 2)},${Math.round(p[1] * 2)}`
   const node = (p) => { const k = key(p); if (!nodes.has(k)) nodes.set(k, { k, p, adj: new Map() }); return nodes.get(k) }
@@ -343,12 +343,12 @@ function endDir(line, atEnd) {
   }
   throw new Error("degenerate line")
 }
-function extended(line) {
+export function extended(line) {
   const a = endDir(line, false), b = endDir(line, true)
   const s = line[0], e = line.at(-1)
   return [[s[0] + a[0] * EXTEND_M, s[1] + a[1] * EXTEND_M], ...line, [e[0] + b[0] * EXTEND_M, e[1] + b[1] * EXTEND_M]]
 }
-function halfPlane(line, side) {
+export function halfPlane(line, side) {
   const ext = extended(line)
   const s = ext[0], e = ext.at(-1)
   const ring = side === "north"

@@ -9,6 +9,8 @@
  *   apps/web/public/data/city.bin    (required) CTY3 (or CTY2): count × [cx, cz, w, d, angle, hM, delay, borough]
  *                                    (CTY3 adds a META trailer, build-city.mjs; printed below)
  *                                    (stride from the header; 7-field files have no borough)
+ *   apps/web/public/data/bounds.json (optional) the scope (lane C1): clip size and area
+ *   apps/web/public/data/haze.bin    (optional) the haze field beyond the scope (HAZ1, haze.mjs)
  *   data-raw/buildings.geojson       (optional; gitignored) raw footprints for exact
  *                                    point-in-polygon matching + height_roof field checks.
  *                                    Without it, matching falls back to the oriented boxes.
@@ -85,6 +87,29 @@ say(`  file      apps/web/public/data/city.bin  ${magic}, ${F} fields/record`)
 say(`  size      ${bin.length.toLocaleString()} B raw, ${gzipSync(bin).length.toLocaleString()} B gzip (Node zlib, default level)`)
 say(`  count     ${count.toLocaleString()} buildings`)
 
+// ── Scope + haze (lane C1; optional) ────────────────────────────────────────
+{
+  const BOUNDS = path.join(ROOT, "apps/web/public/data/bounds.json"), HAZE = path.join(ROOT, "apps/web/public/data/haze.bin")
+  if (existsSync(BOUNDS)) {
+    const b = JSON.parse(await readFile(BOUNDS, "utf8"))
+    let a = 0
+    for (let i = 0, j = b.clip.length - 1; i < b.clip.length; j = i++) a += (b.clip[j][0] - b.clip[i][0]) * (b.clip[j][1] + b.clip[i][1])
+    const [w, e] = b.north.map(([x, z]) => unproject(x, z))
+    say(`  scope     bounds.json: ${b.clip.length}-vertex clip, ${(Math.abs(a) / 2e6).toFixed(2)} km², 110th St edge ${w[1].toFixed(4)}, ${w[0].toFixed(4)} → ${e[1].toFixed(4)}, ${e[0].toFixed(4)}`)
+  }
+  if (existsSync(HAZE)) {
+    const hz = await readFile(HAZE)
+    const n = hz.readUInt32LE(4)
+    const edge = new Uint16Array(hz.buffer.slice(hz.byteOffset + 12 + 6 * n, hz.byteOffset + 12 + 8 * n))
+    const hDm = new Uint16Array(hz.buffer.slice(hz.byteOffset + 12 + 4 * n, hz.byteOffset + 12 + 6 * n))
+    const bor = new Uint8Array(hz.buffer.slice(hz.byteOffset + 12 + 11 * n, hz.byteOffset + 12 + 12 * n))
+    const by = {}
+    for (const c of bor) by[c] = (by[c] ?? 0) + 1
+    const hs = Float64Array.from(hDm, v => v / 10).sort()
+    say(`  haze      haze.bin: ${n.toLocaleString()} points (${Object.entries(by).map(([c, k]) => `${NAMES[c]} ${k}`).join(", ")}), edge distance median ${edge[n >> 1]} m / max ${edge[n - 1]} m, height median ${f1(hs[n >> 1])} m; ${hz.length.toLocaleString()} B raw, ${gzipSync(hz).length.toLocaleString()} B gzip`)
+  }
+}
+
 // ── Raw height_roof checks (optional) ───────────────────────────────────────
 let raw = null
 if (existsSync(RAW)) {
@@ -109,7 +134,8 @@ if (existsSync(RAW)) {
   say(`  height_roof values  missing ${c.missing}, non-numeric ${c.nonNumeric}, zero ${c.zero}, negative ${c.negative}, > 560 m ${c.over560}`)
   say(`  positive range      ${minPos} ft (${f1(minPos * FT_TO_M)} m) … ${maxFt} ft (${f1(maxFt * FT_TO_M)} m)`)
   say(`  build-city drops missing / non-numeric / zero / negative / > 560 m, then the area filter`)
-  say(`  removes ${(raw.features.length - c.missing - c.nonNumeric - c.zero - c.negative - c.over560 - manhattanCount).toLocaleString()} Manhattan buildings under 12 m outside Midtown/FiDi.`)
+  say(`  removes ${(raw.features.length - c.missing - c.nonNumeric - c.zero - c.negative - c.over560 - manhattanCount).toLocaleString()} Manhattan footprints: outside the scope (north of 110th St, the other`)
+  say(`  islands, 3 pier tips; to the haze) and under 12 m outside Midtown/FiDi.`)
 }
 
 // ── Per borough (CTY2 field 8) ──────────────────────────────────────────────
@@ -121,7 +147,7 @@ if (existsSync(RAW)) {
     by.get(b).push(data[i * F + H])
   }
   say()
-  say(F > B ? `per borough (CTY2 field 8; outer-borough rules in scripts/data/outer.mjs)` : `per borough: no borough field (${F}-field file), all counted as Manhattan`)
+  say(F > B ? `per borough (CTY2 field 8; since lane C1 only Manhattan inside the scope, Battery → 110th St)` : `per borough: no borough field (${F}-field file), all counted as Manhattan`)
   for (const [b, hs] of [...by].sort((a, b) => a[0] - b[0])) {
     hs.sort((a, b) => a - b)
     const q = (p) => hs[Math.max(0, Math.ceil(p * hs.length) - 1)]
