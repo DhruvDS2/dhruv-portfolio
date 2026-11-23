@@ -36,12 +36,22 @@ export function pointViewport(renderer: THREE.WebGLRenderer, u: THREE.IUniform<T
   u.value.set(_vp.z, _vp.w)
 }
 
-/** Framebuffer px per world unit along the screen's x axis (orthographic camera), 0 otherwise. */
+const _f = new THREE.Vector3()
+/**
+ * Framebuffer px per world unit along the screen's x axis: orthographic everywhere; perspective (R1, decision 77)
+ * at the view's focus (camera.userData.focus), the LOD reference of the point lights. THE view-scale hook for the
+ * point layers: swap in R4's view.ts helper here.
+ */
 export function pxPerUnit(renderer: THREE.WebGLRenderer, camera: THREE.Camera): number {
   const o = camera as THREE.OrthographicCamera
-  if (!o.isOrthographicCamera) return 0
+  const p = camera as THREE.PerspectiveCamera
   renderer.getCurrentViewport(_vp)
-  return (o.projectionMatrix.elements[0] * _vp.z) / 2
+  if (o.isOrthographicCamera) return (o.projectionMatrix.elements[0] * _vp.z) / 2
+  if (!p.isPerspectiveCamera) return 0
+  const focus = camera.userData.focus
+  if (!(focus instanceof THREE.Vector3)) return 0
+  const depth = -_f.copy(focus).applyMatrix4(camera.matrixWorldInverse).z
+  return depth > 1e-3 ? (p.projectionMatrix.elements[0] * _vp.z) / 2 / depth : 0
 }
 
 const smooth = (a: number, b: number, x: number) => {

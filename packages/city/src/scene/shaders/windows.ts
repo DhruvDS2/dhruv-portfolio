@@ -110,7 +110,7 @@ export const NIGHT_TONES = { roof: "#0F1215", topTall: "#15181C", sideA: "#12141
 /** Where NIGHT.windowsLitCore applies (R1 tuning): soft discs, lat/lon of the districts' centres, metres. */
 export const WINDOW_CORE = [
   { name: "Midtown", lat: 40.7545, lon: -73.9835, inner: 1250, outer: 1900 },
-  { name: "FiDi", lat: 40.7075, lon: -74.0095, inner: 650, outer: 1100 },
+  { name: "FiDi", lat: 40.7080, lon: -74.0090, inner: 900, outer: 1400 },
 ] as const
 
 /**
@@ -144,7 +144,7 @@ const NIGHT_PANE_PX = 2
  *               cross-fade slowly (frozen under reduced motion, with the window flicker clock)
  */
 export const ACCENTS = {
-  crowns: { minM: 140, share: 0.16, band: 0.06, colors: ["#FF4FD8", "#4A86FF", "#45E3FF", "#FF4646", "#9A6BFF", "#FFFFFF", "#5CF08A"] },
+  crowns: { minM: 140, share: 0.08, band: 0.045, amount: 0.7, colors: ["#FF4FD8", "#4A86FF", "#45E3FF", "#FF4646", "#9A6BFF", "#FFFFFF", "#5CF08A"] },
   billboards: { radiusM: 190, fromM: 5, toM: 42, panelM: [14, 26] as const, lit: 0.8, periodS: 7,
     colors: ["#FF3D8B", "#2F8BFF", "#FFFFFF", "#FFD23F", "#46F0FF", "#FF5A2E", "#B05CFF", "#4DFF8C"] },
 } as const
@@ -179,6 +179,7 @@ export const WINDOW_COMMON_GLSL = /* glsl */ `
   uniform float uWinLitCore;  // … in the core (Midtown, FiDi): NIGHT.windowsLitCore by night (R1)
   uniform vec2  uWinFar;      // metres from uWinFocusXZ: the density fades to 0 between x and y (C2)
   uniform float uWinDay;      // 0 night, 1 day: a lit pane becomes dark glass (C2)
+  uniform float uWinPersp;    // R1: 1 = perspective camera (uWinScreenX/Y are px per unit at view depth 1)
 
   const float WIN_UPM = ${glf(UNITS_PER_METRE)};
   const vec3 WINDOW_GRID = vec3(${glf(W.cellM)}, ${glf(W.floorM)}, 0.0);
@@ -192,6 +193,10 @@ export const WINDOW_COMMON_GLSL = /* glsl */ `
     return v;
   }
   float winU01(uint h) { return float(h >> 8u) * (1.0 / 16777216.0); }
+
+  // THE view-scale hook (R1; decision 77, perspective aerial): × uWinScreenX/Y gives framebuffer px per world
+  // unit at this point. Orthographic: 1. Perspective: 1 / view depth. Swap in R4's view.ts helper here.
+  float winDepthScale(vec3 viewPos) { return uWinPersp > 0.5 ? 1.0 / max(-viewPos.z, 1e-3) : 1.0; }
 
   uint windowSeed(vec2 originXZ) {
     return winHash(uvec4(floatBitsToUint(originXZ), 0x9E3779B9u, 0x7F4A7C15u)).x;
@@ -292,8 +297,9 @@ export const WINDOW_LIGHTS_GLSL = /* glsl */ `
 
     // 2. Framebuffer px per cell along each face axis, and the spacing of block lines.
     vec3 T = vec3(t.x, 0.0, t.y);
-    vec2 mu = vec2(dot(T, uWinScreenX), dot(T, uWinScreenY)) * cellW;
-    vec2 mv = vec2(uWinScreenX.y, uWinScreenY.y) * floorH;
+    float ds = winDepthScale((viewMatrix * vec4(worldPos, 1.0)).xyz);
+    vec2 mu = vec2(dot(T, uWinScreenX), dot(T, uWinScreenY)) * cellW * ds;
+    vec2 mv = vec2(uWinScreenX.y, uWinScreenY.y) * floorH * ds;
     float det = mu.x * mv.y - mu.y * mv.x;
     vec2 spacing = abs(det) / max(vec2(length(mv), length(mu)), vec2(1e-6));  // (column, row) px
 
@@ -390,7 +396,7 @@ export const WINDOW_LIGHTS_GLSL = /* glsl */ `
     uvec4 h = winHash(uvec4(seed, 0x6A09E667u, 0xBB67AE85u, 0x3C6EF372u));
     // Coloured crown band.
     if (heightM >= ${glf(A.crowns.minM)} && winU01(h.x) < ${glf(A.crowns.share)} && hM >= heightM * ${glf(1 - A.crowns.band)} && hM <= heightM) {
-      return vec4(ACC_CROWN[int(h.y % ${A.crowns.colors.length}u)] * 0.95, night * 0.9);
+      return vec4(ACC_CROWN[int(h.y % ${A.crowns.colors.length}u)] * 0.95, night * ${glf(A.crowns.amount)});
     }
     // Times Square billboards: lower floors of the buildings around the projection origin.
     float dTsq = length(originXZ) / WIN_UPM;
@@ -433,6 +439,7 @@ export interface WindowUniforms {
   uWinLitCore: THREE.IUniform<number>
   uWinFar: THREE.IUniform<THREE.Vector2>
   uWinDay: THREE.IUniform<number>
+  uWinPersp: THREE.IUniform<number>
 }
 
 export function createWindowUniforms(): WindowUniforms {
@@ -448,6 +455,7 @@ export function createWindowUniforms(): WindowUniforms {
     uWinLitCore: { value: NIGHT.windowsLitCore },
     uWinFar: { value: new THREE.Vector2(1e9, 2e9) },
     uWinDay: { value: 0 },
+    uWinPersp: { value: 0 },
   }
 }
 
@@ -475,7 +483,9 @@ export function updateWindowUniforms(
   const p = camera.projectionMatrix.elements
   const m = camera.matrixWorld.elements
   // Ortho: framebuffer px per world unit = P00 × width / 2 (and P11 × height / 2) along the
-  // camera's right / up axes (matrixWorld columns 0 and 1).
+  // camera's right / up axes (matrixWorld columns 0 and 1). Perspective (R1): the same at view depth 1; the
+  // shader divides by each point's depth (winDepthScale).
+  u.uWinPersp.value = (camera as THREE.PerspectiveCamera).isPerspectiveCamera ? 1 : 0
   u.uWinScreenX.value.set(m[0], m[1], m[2]).normalize().multiplyScalar((p[0] * _vp.z) / 2)
   u.uWinScreenY.value.set(m[4], m[5], m[6]).normalize().multiplyScalar((p[5] * _vp.w) / 2)
   const dayNow = themeUniforms.uDay.value
@@ -501,9 +511,12 @@ export function updateWindowUniforms(
   u.uWinLitCore.value = NIGHT.windowsLitCore + (THEME.light.windowsLit - NIGHT.windowsLitCore) * day
   u.uWinDay.value = day
   // Far fade (C2): × the visible ground radius around the focus (metres), so it follows the zoom.
-  const r = Math.min(1e8, visibleGroundRadius(camera) / UNITS_PER_METRE) // finite for the shader (no fade off-ortho)
+  const r = Math.min(1e8, visibleGroundRadius(camera) / UNITS_PER_METRE) // finite for the shader
   u.uWinFar.value.set(FACADE.farFade[0] * r, FACADE.farFade[1] * r)
 }
+
+/** R1: × the camera's distance to its focus = the "visible radius" of a perspective view (window far fade). */
+const PERSP_FAR = 2.2
 
 // Phones: the old × WINDOWS.mobileDensity (0.5) halved a 4–12% share; at the night's 42–62% the phone keeps
 // most of it (its blocks are 2 CSS px like the desktop's, so the speckle reads the same).
@@ -516,6 +529,12 @@ const MOBILE_DENSITY = 0.9
  */
 export function visibleGroundRadius(camera: THREE.Camera): number {
   const o = camera as THREE.OrthographicCamera
+  if ((camera as THREE.PerspectiveCamera).isPerspectiveCamera) {
+    // R1: a perspective aerial sees to the horizon; fade the windows out at PERSP_FAR × the focus distance.
+    const f = camera.userData.focus
+    _pos.setFromMatrixPosition(camera.matrixWorld)
+    return f instanceof THREE.Vector3 ? PERSP_FAR * _pos.distanceTo(f) : Infinity
+  }
   if (!o.isOrthographicCamera) return Infinity
   const hv = (o.top - o.bottom) / o.zoom, wv = (o.right - o.left) / o.zoom
   camera.getWorldDirection(_dir)

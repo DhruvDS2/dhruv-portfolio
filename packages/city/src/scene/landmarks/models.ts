@@ -143,8 +143,8 @@ const owtc: ModelSpec = {
   lights: [
     { kind: "flood", color: C.ledWhite, intensity: 0.95, y: [OWTC_Y.par - 1, OWTC_Y.par + 6], bottom: 1, top: 1, glow: 0.5 },
     { kind: "spire", color: C.spireViolet, intensity: 0.72, y: [OWTC_Y.par + 5, OWTC_Y.tip], base: 0.55, beaconM: 8, blink: true, glow: 1 },
-    { kind: "edge", color: C.glassLit, intensity: 1, y: [OWTC_Y.base, OWTC_Y.roof], dir: 1, widthPx: 1.5, fill: 0.5, mullions: [3, 0.45], glow: 0 },
-    { kind: "edge", color: C.glassLit, intensity: 1, y: [OWTC_Y.base, OWTC_Y.roof], dir: -1, widthPx: 1.5, fill: 0.5, mullions: [3, 0.45], glow: 0 },
+    { kind: "edge", color: C.glassLit, intensity: 0.9, y: [OWTC_Y.base, OWTC_Y.roof], dir: 1, widthPx: 1.5, fill: 0.34, mullions: [3, 0.5], glow: 0 },
+    { kind: "edge", color: C.glassLit, intensity: 0.9, y: [OWTC_Y.base, OWTC_Y.roof], dir: -1, widthPx: 1.5, fill: 0.34, mullions: [3, 0.5], glow: 0 },
   ],
   build(m, fp) {
     const yBase = OWTC_Y.base, yRoof = OWTC_Y.roof, yPar = OWTC_Y.par, yTip = OWTC_Y.tip

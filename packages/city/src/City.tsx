@@ -21,6 +21,7 @@ import { LandmarkModels } from "./scene/landmarks/LandmarkModels"
 import { Boroughs } from "./scene/Boroughs"
 import { Haze } from "./scene/Haze"
 import { NightBloom } from "./scene/NightBloom"
+import { NightSky } from "./scene/NightSky"
 import { SectionSlabs } from "./scene/SectionSlabs"
 import { Zones } from "./zones"
 import { ProjectLine } from "./projectLine"
@@ -360,6 +361,7 @@ export function City({
           <TripDriver state={trip} subway={subwayData} travel={travelRef} lift={lift} street={l2Ref} />
           <CityRenderer dive={dive} />
           <NightBloom />{/* R1: the night threshold bloom, through CityRenderer's frame hook (off by day / ?bloom=0) */}
+          <NightSky />{/* R1: night sky + horizon haze, perspective cameras only (decision 77) */}
           {region === "on" && !paused && <RegionClock fps={DIVE_REGION_FPS} />}
           {/* L1 — the subway slab. Plane and outlines sit just below the ribbons (y −2/−1). The network,
               trains and the trip's route are hidden at rest (decision 3: 0 draw calls) and fade in only

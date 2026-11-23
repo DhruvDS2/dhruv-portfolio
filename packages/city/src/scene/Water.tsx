@@ -25,8 +25,8 @@ import { PARKS_URL, useParks } from "./Parks"
 export const WATER_LOOK = {
   deep: "#0A1018",        // JUDGE round 0: dark blue-grey, distinct from the page background
   shore: "#0E1620",
-  spill: "#3B2E1F",       // warm city light on the water near the shore
-  spillM: 170,            // its falloff from the shore (metres)
+  spill: "#2A2219",       // warm city light on the water near the shore
+  spillM: 120,            // its falloff from the shore (metres)
   reflect: 0.55,          // × the reflected bloom
   reflectStepPx: 10,      // CSS px between reflection taps (6 taps up the screen)
   park: ["#0F2A18", "#163A22"] as const, // JUDGE round 0

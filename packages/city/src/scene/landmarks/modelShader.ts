@@ -118,7 +118,7 @@ export function landmarkVertexShader() {
     // Lit masts (C3) at least SPIRE_MIN_PX wide on screen: push their thin top out from the
     // model's axis (aSite.xy, where both spires stand). Identical in the glow source's program.
     int ps0 = int(aStyle.y + 0.5);
-    float ppu = length(uWinScreenX); // framebuffer px per world unit (0 before the first frame)
+    float ppu = length(uWinScreenX) * winDepthScale((modelViewMatrix * vec4(pos, 1.0)).xyz); // framebuffer px per world unit (0 before the first frame)
     if (ppu > 1e-6 && ps0 >= ${PART_STRIDE} && ps0 - (ps0 / ${PART_STRIDE}) * ${PART_STRIDE} == ${PART.mast}) {
       vec2 off = pos.xz - aSite.xy;
       float r = length(off);
