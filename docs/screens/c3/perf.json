@@ -1,8 +1,8 @@
 {
   "task": "c3",
-  "when": "2026-11-23T02:17:53.786Z",
+  "when": "2026-11-23T02:54:22.377Z",
   "browser": "chromium new-headless (ANGLE/Metal GPU)",
-  "url": "http://localhost:3319/",
+  "url": "http://localhost:3322/",
   "server": "external",
   "app": {
     "desktop": {
@@ -21,14 +21,14 @@
         }
       ],
       "perf": {
-        "drawCallsMedian": 31,
-        "drawCallsMax": 31,
-        "trianglesMedian": 430846,
+        "drawCallsMedian": 28,
+        "drawCallsMax": 28,
+        "trianglesMedian": 430842,
         "fps": 60,
-        "renderedFrames": 120,
+        "renderedFrames": 119,
         "offscreenDrawCallsMax": 0,
-        "firstDrawMs": 1092,
-        "longestFrameGapMs": 317,
+        "firstDrawMs": 403,
+        "longestFrameGapMs": 33,
         "gpu": "ANGLE (Apple, ANGLE Metal Renderer: Apple M2, Unspecified Version)",
         "cityPerf": null
       },
@@ -50,14 +50,14 @@
         }
       ],
       "perf": {
-        "drawCallsMedian": 31,
-        "drawCallsMax": 31,
-        "trianglesMedian": 430846,
+        "drawCallsMedian": 28,
+        "drawCallsMax": 28,
+        "trianglesMedian": 430842,
         "fps": 60,
         "renderedFrames": 120,
         "offscreenDrawCallsMax": 0,
-        "firstDrawMs": 1278,
-        "longestFrameGapMs": 550,
+        "firstDrawMs": 392,
+        "longestFrameGapMs": 67,
         "gpu": "ANGLE (Apple, ANGLE Metal Renderer: Apple M2, Unspecified Version)",
         "cityPerf": null
       },
@@ -88,7 +88,7 @@
         "renderedFrames": 0,
         "offscreenDrawCallsMax": 0,
         "firstDrawMs": null,
-        "longestFrameGapMs": 117,
+        "longestFrameGapMs": 33,
         "gpu": "ANGLE (Apple, ANGLE Metal Renderer: Apple M2, Unspecified Version)",
         "cityPerf": null
       },
@@ -119,7 +119,7 @@
         "renderedFrames": 0,
         "offscreenDrawCallsMax": 0,
         "firstDrawMs": null,
-        "longestFrameGapMs": 167,
+        "longestFrameGapMs": 34,
         "gpu": "ANGLE (Apple, ANGLE Metal Renderer: Apple M2, Unspecified Version)",
         "cityPerf": null
       },
@@ -135,14 +135,14 @@
         }
       ],
       "perf": {
-        "drawCallsMedian": 19,
-        "drawCallsMax": 19,
+        "drawCallsMedian": 21,
+        "drawCallsMax": 21,
         "trianglesMedian": 429411,
-        "fps": 59.5,
-        "renderedFrames": 122,
+        "fps": 60,
+        "renderedFrames": 119,
         "offscreenDrawCallsMax": 0,
-        "firstDrawMs": 967,
-        "longestFrameGapMs": 183,
+        "firstDrawMs": 421,
+        "longestFrameGapMs": 50,
         "gpu": "ANGLE (Apple, ANGLE Metal Renderer: Apple M2, Unspecified Version)",
         "cityPerf": null
       },
@@ -156,14 +156,14 @@
         }
       ],
       "perf": {
-        "drawCallsMedian": 31,
-        "drawCallsMax": 31,
-        "trianglesMedian": 430846,
+        "drawCallsMedian": 39,
+        "drawCallsMax": 39,
+        "trianglesMedian": 274458,
         "fps": 60,
         "renderedFrames": 119,
         "offscreenDrawCallsMax": 0,
-        "firstDrawMs": 737,
-        "longestFrameGapMs": 150,
+        "firstDrawMs": 391,
+        "longestFrameGapMs": 33,
         "gpu": "ANGLE (Apple, ANGLE Metal Renderer: Apple M2, Unspecified Version)",
         "cityPerf": null
       },
@@ -177,14 +177,14 @@
         }
       ],
       "perf": {
-        "drawCallsMedian": 19,
-        "drawCallsMax": 19,
-        "trianglesMedian": 429411,
+        "drawCallsMedian": 32,
+        "drawCallsMax": 32,
+        "trianglesMedian": 273027,
         "fps": 60,
-        "renderedFrames": 120,
+        "renderedFrames": 119,
         "offscreenDrawCallsMax": 0,
-        "firstDrawMs": 1201,
-        "longestFrameGapMs": 333,
+        "firstDrawMs": 404,
+        "longestFrameGapMs": 33,
         "gpu": "ANGLE (Apple, ANGLE Metal Renderer: Apple M2, Unspecified Version)",
         "cityPerf": null
       },
@@ -198,14 +198,14 @@
         }
       ],
       "perf": {
-        "drawCallsMedian": 31,
-        "drawCallsMax": 31,
-        "trianglesMedian": 430846,
+        "drawCallsMedian": 42,
+        "drawCallsMax": 42,
+        "trianglesMedian": 290574,
         "fps": 60,
-        "renderedFrames": 120,
+        "renderedFrames": 119,
         "offscreenDrawCallsMax": 0,
-        "firstDrawMs": 2008,
-        "longestFrameGapMs": 883,
+        "firstDrawMs": 394,
+        "longestFrameGapMs": 33,
         "gpu": "ANGLE (Apple, ANGLE Metal Renderer: Apple M2, Unspecified Version)",
         "cityPerf": null
       },
@@ -219,14 +219,14 @@
         }
       ],
       "perf": {
-        "drawCallsMedian": 19,
-        "drawCallsMax": 19,
-        "trianglesMedian": 429411,
+        "drawCallsMedian": 35,
+        "drawCallsMax": 35,
+        "trianglesMedian": 289143,
         "fps": 60,
-        "renderedFrames": 120,
+        "renderedFrames": 119,
         "offscreenDrawCallsMax": 0,
-        "firstDrawMs": 2315,
-        "longestFrameGapMs": 1550,
+        "firstDrawMs": 395,
+        "longestFrameGapMs": 33,
         "gpu": "ANGLE (Apple, ANGLE Metal Renderer: Apple M2, Unspecified Version)",
         "cityPerf": null
       },
@@ -240,14 +240,14 @@
         }
       ],
       "perf": {
-        "drawCallsMedian": 31,
-        "drawCallsMax": 31,
-        "trianglesMedian": 430846,
+        "drawCallsMedian": 41,
+        "drawCallsMax": 41,
+        "trianglesMedian": 304434,
         "fps": 60,
         "renderedFrames": 119,
         "offscreenDrawCallsMax": 0,
-        "firstDrawMs": 1189,
-        "longestFrameGapMs": 300,
+        "firstDrawMs": 402,
+        "longestFrameGapMs": 33,
         "gpu": "ANGLE (Apple, ANGLE Metal Renderer: Apple M2, Unspecified Version)",
         "cityPerf": null
       },
@@ -261,14 +261,14 @@
         }
       ],
       "perf": {
-        "drawCallsMedian": 19,
-        "drawCallsMax": 19,
-        "trianglesMedian": 429411,
+        "drawCallsMedian": 34,
+        "drawCallsMax": 34,
+        "trianglesMedian": 303003,
         "fps": 60,
-        "renderedFrames": 120,
+        "renderedFrames": 119,
         "offscreenDrawCallsMax": 0,
-        "firstDrawMs": 474,
-        "longestFrameGapMs": 100,
+        "firstDrawMs": 395,
+        "longestFrameGapMs": 33,
         "gpu": "ANGLE (Apple, ANGLE Metal Renderer: Apple M2, Unspecified Version)",
         "cityPerf": null
       },
@@ -282,14 +282,14 @@
         }
       ],
       "perf": {
-        "drawCallsMedian": 31,
-        "drawCallsMax": 31,
-        "trianglesMedian": 430846,
+        "drawCallsMedian": 39,
+        "drawCallsMax": 39,
+        "trianglesMedian": 274458,
         "fps": 60,
-        "renderedFrames": 122,
+        "renderedFrames": 119,
         "offscreenDrawCallsMax": 0,
-        "firstDrawMs": 465,
-        "longestFrameGapMs": 83,
+        "firstDrawMs": 394,
+        "longestFrameGapMs": 33,
         "gpu": "ANGLE (Apple, ANGLE Metal Renderer: Apple M2, Unspecified Version)",
         "cityPerf": null
       },
@@ -303,14 +303,14 @@
         }
       ],
       "perf": {
-        "drawCallsMedian": 19,
-        "drawCallsMax": 19,
-        "trianglesMedian": 429411,
+        "drawCallsMedian": 32,
+        "drawCallsMax": 32,
+        "trianglesMedian": 273027,
         "fps": 60,
-        "renderedFrames": 120,
+        "renderedFrames": 119,
         "offscreenDrawCallsMax": 0,
-        "firstDrawMs": 607,
-        "longestFrameGapMs": 150,
+        "firstDrawMs": 398,
+        "longestFrameGapMs": 67,
         "gpu": "ANGLE (Apple, ANGLE Metal Renderer: Apple M2, Unspecified Version)",
         "cityPerf": null
       },
@@ -324,14 +324,14 @@
         }
       ],
       "perf": {
-        "drawCallsMedian": 19,
-        "drawCallsMax": 19,
+        "drawCallsMedian": 21,
+        "drawCallsMax": 21,
         "trianglesMedian": 429411,
         "fps": 60,
         "renderedFrames": 119,
         "offscreenDrawCallsMax": 0,
-        "firstDrawMs": 442,
-        "longestFrameGapMs": 83,
+        "firstDrawMs": 394,
+        "longestFrameGapMs": 33,
         "gpu": "ANGLE (Apple, ANGLE Metal Renderer: Apple M2, Unspecified Version)",
         "cityPerf": null
       },
@@ -345,14 +345,14 @@
         }
       ],
       "perf": {
-        "drawCallsMedian": 19,
-        "drawCallsMax": 19,
-        "trianglesMedian": 429411,
+        "drawCallsMedian": 32,
+        "drawCallsMax": 32,
+        "trianglesMedian": 273027,
         "fps": 60,
         "renderedFrames": 119,
         "offscreenDrawCallsMax": 0,
-        "firstDrawMs": 446,
-        "longestFrameGapMs": 100,
+        "firstDrawMs": 392,
+        "longestFrameGapMs": 33,
         "gpu": "ANGLE (Apple, ANGLE Metal Renderer: Apple M2, Unspecified Version)",
         "cityPerf": null
       },
@@ -366,14 +366,14 @@
         }
       ],
       "perf": {
-        "drawCallsMedian": 19,
-        "drawCallsMax": 19,
-        "trianglesMedian": 429411,
+        "drawCallsMedian": 35,
+        "drawCallsMax": 35,
+        "trianglesMedian": 289143,
         "fps": 60,
-        "renderedFrames": 120,
+        "renderedFrames": 119,
         "offscreenDrawCallsMax": 0,
-        "firstDrawMs": 548,
-        "longestFrameGapMs": 133,
+        "firstDrawMs": 396,
+        "longestFrameGapMs": 33,
         "gpu": "ANGLE (Apple, ANGLE Metal Renderer: Apple M2, Unspecified Version)",
         "cityPerf": null
       },
@@ -387,14 +387,14 @@
         }
       ],
       "perf": {
-        "drawCallsMedian": 19,
-        "drawCallsMax": 19,
-        "trianglesMedian": 429411,
+        "drawCallsMedian": 34,
+        "drawCallsMax": 34,
+        "trianglesMedian": 303003,
         "fps": 60,
         "renderedFrames": 120,
         "offscreenDrawCallsMax": 0,
-        "firstDrawMs": 1961,
-        "longestFrameGapMs": 567,
+        "firstDrawMs": 396,
+        "longestFrameGapMs": 33,
         "gpu": "ANGLE (Apple, ANGLE Metal Renderer: Apple M2, Unspecified Version)",
         "cityPerf": null
       },
@@ -408,14 +408,14 @@
         }
       ],
       "perf": {
-        "drawCallsMedian": 19,
-        "drawCallsMax": 19,
-        "trianglesMedian": 429411,
+        "drawCallsMedian": 32,
+        "drawCallsMax": 32,
+        "trianglesMedian": 273027,
         "fps": 60,
-        "renderedFrames": 120,
+        "renderedFrames": 119,
         "offscreenDrawCallsMax": 0,
-        "firstDrawMs": 608,
-        "longestFrameGapMs": 150,
+        "firstDrawMs": 400,
+        "longestFrameGapMs": 50,
         "gpu": "ANGLE (Apple, ANGLE Metal Renderer: Apple M2, Unspecified Version)",
         "cityPerf": null
       },

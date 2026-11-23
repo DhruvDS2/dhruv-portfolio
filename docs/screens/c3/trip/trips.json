@@ -1,6 +1,6 @@
 {
-  "when": "2026-11-23T02:40:44.920Z",
-  "base": "http://localhost:3321",
+  "when": "2026-11-23T02:58:29.422Z",
+  "base": "http://localhost:3322",
   "mode": "chromium new-headless (ANGLE/Metal GPU)",
   "trips": [
     {
@@ -49,8 +49,8 @@
           }
         ],
         "duration": 6.638,
-        "startedAt": 4207,
-        "endedAt": 7062,
+        "startedAt": 4091,
+        "endedAt": 6957,
         "interrupted": null,
         "diveFrom": "station",
         "diveRect": {
@@ -69,7 +69,7 @@
           "url": "/",
           "hud": "Next stop: 34 St-Penn Station",
           "station": "904,629",
-          "calls": 31
+          "calls": 28
         },
         {
           "t": 0.55,
@@ -78,7 +78,7 @@
           "url": "/",
           "hud": "Next stop: 34 St-Penn Station",
           "station": "1293,712",
-          "calls": 31
+          "calls": 28
         },
         {
           "t": 1.1,
@@ -87,7 +87,7 @@
           "url": "/",
           "hud": "Next stop: 34 St-Penn Station",
           "station": "1923,605",
-          "calls": 31
+          "calls": 33
         },
         {
           "t": 1.5745,
@@ -96,7 +96,7 @@
           "url": "/",
           "hud": "Next stop: 14 St",
           "station": "1719,592",
-          "calls": 36
+          "calls": 33
         },
         {
           "t": 2.0490000000000004,
@@ -105,7 +105,7 @@
           "url": "/",
           "hud": "Next stop: Chambers St",
           "station": "1309,569",
-          "calls": 36
+          "calls": 33
         },
         {
           "t": 2.5235000000000003,
@@ -114,7 +114,7 @@
           "url": "/",
           "hud": "Next stop: Park Place",
           "station": "891,567",
-          "calls": 36
+          "calls": 33
         },
         {
           "t": 2.998,
@@ -123,7 +123,7 @@
           "url": "/",
           "hud": "Next stop: Wall St",
           "station": "720,576",
-          "calls": 36
+          "calls": 33
         },
         {
           "t": 3.348,
@@ -132,7 +132,7 @@
           "url": "/",
           "hud": "Next stop: Wall St",
           "station": "720,570",
-          "calls": 36
+          "calls": 44
         },
         {
           "t": 3.698,
@@ -141,7 +141,7 @@
           "url": "/",
           "hud": "Next stop: Wall St",
           "station": "719,513",
-          "calls": 36
+          "calls": 44
         },
         {
           "t": 4.048,
@@ -150,7 +150,7 @@
           "url": "/",
           "hud": "Next stop: Wall St",
           "station": "718,457",
-          "calls": 19
+          "calls": 44
         },
         {
           "t": 4.398,
@@ -159,7 +159,7 @@
           "url": "/",
           "hud": "Next stop: Wall St",
           "station": "720,450",
-          "calls": 19
+          "calls": 29
         },
         {
           "t": 4.872999999999999,
@@ -168,7 +168,7 @@
           "url": "/",
           "hud": "Next stop: Wall St",
           "station": "720,450",
-          "calls": 19
+          "calls": 29
         },
         {
           "t": 5.348,
@@ -177,7 +177,7 @@
           "url": "/",
           "hud": "Next stop: Wall St",
           "station": "720,450",
-          "calls": 19
+          "calls": 29
         },
         {
           "t": 5.993,
@@ -186,7 +186,7 @@
           "url": "/experience",
           "hud": "Next stop: Wall St",
           "station": "720,179",
-          "calls": 19
+          "calls": 23
         },
         {
           "t": 6.638,
@@ -195,7 +195,7 @@
           "url": "/experience",
           "hud": "Next stop: Wall St",
           "station": "720,171",
-          "calls": 19
+          "calls": 23
         }
       ]
     },
@@ -249,8 +249,8 @@
           }
         ],
         "duration": 6.069,
-        "startedAt": 4072,
-        "endedAt": 6687,
+        "startedAt": 4056,
+        "endedAt": 6667,
         "interrupted": null,
         "diveFrom": "station",
         "diveRect": {
@@ -269,7 +269,7 @@
           "url": "/",
           "hud": "",
           "station": "257,702",
-          "calls": 31
+          "calls": 28
         },
         {
           "t": 0.55,
@@ -278,7 +278,7 @@
           "url": "/",
           "hud": "",
           "station": "800,759",
-          "calls": 31
+          "calls": 28
         },
         {
           "t": 1.1,
@@ -287,7 +287,7 @@
           "url": "/",
           "hud": "",
           "station": "2250,590",
-          "calls": 36
+          "calls": 47
         },
         {
           "t": 1.43225,
@@ -296,7 +296,7 @@
           "url": "/",
           "hud": "",
           "station": "1903,568",
-          "calls": 36
+          "calls": 47
         },
         {
           "t": 1.7645,
@@ -305,7 +305,7 @@
           "url": "/",
           "hud": "",
           "station": "1202,529",
-          "calls": 24
+          "calls": 33
         },
         {
           "t": 2.09675,
@@ -314,7 +314,7 @@
           "url": "/",
           "hud": "",
           "station": "487,525",
-          "calls": 24
+          "calls": 33
         },
         {
           "t": 2.429,
@@ -323,7 +323,7 @@
           "url": "/",
           "hud": "",
           "station": "194,540",
-          "calls": 24
+          "calls": 33
         },
         {
           "t": 2.779,
@@ -332,7 +332,7 @@
           "url": "/",
           "hud": "",
           "station": "194,534",
-          "calls": 24
+          "calls": 29
         },
         {
           "t": 3.129,
@@ -341,7 +341,7 @@
           "url": "/",
           "hud": "",
           "station": "194,481",
-          "calls": 24
+          "calls": 29
         },
         {
           "t": 3.479,
@@ -350,7 +350,7 @@
           "url": "/",
           "hud": "",
           "station": "194,428",
-          "calls": 24
+          "calls": 29
         },
         {
           "t": 3.829,
@@ -359,7 +359,7 @@
           "url": "/",
           "hud": "",
           "station": "195,422",
-          "calls": 19
+          "calls": 28
         },
         {
           "t": 4.304,
@@ -368,7 +368,7 @@
           "url": "/",
           "hud": "",
           "station": "195,422",
-          "calls": 19
+          "calls": 28
         },
         {
           "t": 4.779,
@@ -377,7 +377,7 @@
           "url": "/experience",
           "hud": "",
           "station": "195,422",
-          "calls": 19
+          "calls": 28
         },
         {
           "t": 5.4239999999999995,
@@ -386,7 +386,7 @@
           "url": "/experience",
           "hud": "",
           "station": "195,135",
-          "calls": 19
+          "calls": 23
         },
         {
           "t": 6.069,
@@ -395,7 +395,7 @@
           "url": "/experience",
           "hud": "",
           "station": "195,127",
-          "calls": 19
+          "calls": 23
         }
       ]
     },

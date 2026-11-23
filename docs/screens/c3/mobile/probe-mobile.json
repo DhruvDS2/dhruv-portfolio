@@ -2,120 +2,120 @@
  "overview": {
   "q": "",
   "file": "overview-mobile.png",
-  "drawCallsMedian": 31,
-  "drawCallsMax": 31,
-  "fps": 56,
+  "drawCallsMedian": 28,
+  "drawCallsMax": 28,
+  "fps": 60,
   "errors": []
  },
  "overview-noglow": {
   "q": "landmarkGlow=0",
   "file": "overview-noglow-mobile.png",
-  "drawCallsMedian": 19,
-  "drawCallsMax": 19,
-  "fps": 57,
+  "drawCallsMedian": 21,
+  "drawCallsMax": 21,
+  "fps": 60,
   "errors": []
  },
  "overview-light": {
   "q": "theme=light",
   "file": "overview-light-mobile.png",
-  "drawCallsMedian": 19,
-  "drawCallsMax": 19,
+  "drawCallsMedian": 21,
+  "drawCallsMax": 21,
   "fps": 60,
   "errors": []
  },
  "esb": {
   "q": "cam=-73.9856,40.7483,5,340",
   "file": "esb-mobile.png",
-  "drawCallsMedian": 31,
-  "drawCallsMax": 31,
+  "drawCallsMedian": 28,
+  "drawCallsMax": 28,
   "fps": 60,
   "errors": []
  },
  "esb-noglow": {
   "q": "cam=-73.9856,40.7483,5,340&landmarkGlow=0",
   "file": "esb-noglow-mobile.png",
-  "drawCallsMedian": 19,
-  "drawCallsMax": 19,
+  "drawCallsMedian": 21,
+  "drawCallsMax": 21,
   "fps": 60,
   "errors": []
  },
  "esb-light": {
   "q": "cam=-73.9856,40.7483,5,340&theme=light",
   "file": "esb-light-mobile.png",
-  "drawCallsMedian": 19,
-  "drawCallsMax": 19,
+  "drawCallsMedian": 21,
+  "drawCallsMax": 21,
   "fps": 60,
   "errors": []
  },
  "owtc": {
   "q": "cam=-74.0133,40.7131,4,420",
   "file": "owtc-mobile.png",
-  "drawCallsMedian": 31,
-  "drawCallsMax": 31,
+  "drawCallsMedian": 42,
+  "drawCallsMax": 42,
   "fps": 60,
   "errors": []
  },
  "owtc-noglow": {
   "q": "cam=-74.0133,40.7131,4,420&landmarkGlow=0",
   "file": "owtc-noglow-mobile.png",
-  "drawCallsMedian": 19,
-  "drawCallsMax": 19,
+  "drawCallsMedian": 35,
+  "drawCallsMax": 35,
   "fps": 60,
   "errors": []
  },
  "owtc-light": {
   "q": "cam=-74.0133,40.7131,4,420&theme=light",
   "file": "owtc-light-mobile.png",
-  "drawCallsMedian": 19,
-  "drawCallsMax": 19,
-  "fps": 59,
+  "drawCallsMedian": 35,
+  "drawCallsMax": 35,
+  "fps": 60,
   "errors": []
  },
  "jpmc": {
   "q": "cam=-73.9760,40.7560,6,390",
   "file": "jpmc-mobile.png",
-  "drawCallsMedian": 31,
-  "drawCallsMax": 31,
+  "drawCallsMedian": 41,
+  "drawCallsMax": 41,
   "fps": 60,
   "errors": []
  },
  "jpmc-noglow": {
   "q": "cam=-73.9760,40.7560,6,390&landmarkGlow=0",
   "file": "jpmc-noglow-mobile.png",
-  "drawCallsMedian": 19,
-  "drawCallsMax": 19,
+  "drawCallsMedian": 34,
+  "drawCallsMax": 34,
   "fps": 60,
   "errors": []
  },
  "jpmc-light": {
   "q": "cam=-73.9760,40.7560,6,390&theme=light",
   "file": "jpmc-light-mobile.png",
-  "drawCallsMedian": 19,
-  "drawCallsMax": 19,
+  "drawCallsMedian": 34,
+  "drawCallsMax": 34,
   "fps": 60,
   "errors": []
  },
  "chrysler": {
   "q": "cam=-73.9753,40.7517,6,265",
   "file": "chrysler-mobile.png",
-  "drawCallsMedian": 31,
-  "drawCallsMax": 31,
+  "drawCallsMedian": 38,
+  "drawCallsMax": 38,
   "fps": 60,
   "errors": []
  },
  "chrysler-noglow": {
   "q": "cam=-73.9753,40.7517,6,265&landmarkGlow=0",
   "file": "chrysler-noglow-mobile.png",
-  "drawCallsMedian": 19,
-  "drawCallsMax": 19,
+  "drawCallsMedian": 31,
+  "drawCallsMax": 31,
   "fps": 60,
   "errors": []
  },
  "chrysler-light": {
   "q": "cam=-73.9753,40.7517,6,265&theme=light",
   "file": "chrysler-light-mobile.png",
-  "drawCallsMedian": 19,
-  "drawCallsMax": 19,
+  "drawCallsMedian": 31,
+  "drawCallsMax": 31,
   "fps": 60,
   "errors": []
  }
