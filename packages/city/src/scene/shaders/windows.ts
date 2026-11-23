@@ -47,9 +47,34 @@
 // Flicker: each window has a random epoch (WINDOWS.epochS); at each epoch end it re-rolls
 // its state with the same probability, fading over WINDOWS.fadeS. uWinTime is frozen under
 // reduced motion.
+//
+// City final run (lane C2, decision 5: "about 35–40% lit, mostly warm with a few cool"):
+//  - The lit share is THEME[theme].windowsLit (dark 0.38, light 0.05), mixed by themeUniforms.uDay
+//    into uWinLit every frame; tall towers a little more, low blocks a little less (× FACADE.heightMix).
+//    At the default view it is × WINDOWS.lowZoomDensity (the overview stays a city, not a speckle),
+//    rising to × 1 by WINDOWS.fullZoom; close-ups get the full share.
+//  - Clustering for a high lit share (FACADE.cluster): buildings × 0.55–1.45 and a few dark floors,
+//    mean 1, so the share holds and facades read as offices with some floors out.
+//  - By day (uWinDay = 1) a "lit" pane is dark glass (FACADE.glass), not a light: windows mostly off.
+//  - uWinFar (metres from the view's focus): the density fades to 0 there. It follows the visible
+//    extent (updateWindowUniforms), so the far, fogged tiles of a close-up can drop the window
+//    shader (Buildings.tsx FAR tiles) with nothing to pop.
+// New uniforms are all uWin* and come from createWindowUniforms(), so the landmark models (C3) get
+// the same lit share with no change on their side.
 import * as THREE from "three"
-import { FRAMING, UNITS_PER_METRE, WINDOWS } from "../../constants"
+import { FRAMING, THEME, UNITS_PER_METRE, WINDOWS } from "../../constants"
+import { themeUniforms } from "../../theme"
 import { srgbOf } from "../subwayStyle"
+
+// Tuning (lane C2). The look on top of WINDOWS (constants.ts, frozen): the facade clustering for a
+// ~38% lit share, the height bias, the by-day glass and the far fade (× the visible ground radius).
+export const FACADE = {
+  heightMix: [0.85, 1.15] as const,                  // × lit share from WINDOWS.lowM to WINDOWS.tallM roofs
+  cluster: { building: [0.55, 1.45] as const, darkFloorShare: 0.15, darkFloorMul: 0.3 },
+  glass: "#8F9AA6",                                  // by day: a "lit" pane is this darker glass grey
+  glassAmount: 0.55,
+  farFade: [1.35, 2.0] as const,                     // density → 0 between these × the visible ground radius
+} as const
 
 const glf = (v: number) => {
   const s = String(Number(v.toFixed(6)))
@@ -67,6 +92,9 @@ export const WINDOW_COMMON_GLSL = /* glsl */ `
   uniform vec3  uWinScreenY;  // … along screen y (gl_FragCoord, up)
   uniform float uWinMinPx;    // smallest block on screen, framebuffer px
   uniform float uWinPanePx;   // smallest pane, framebuffer px (1 CSS px)
+  uniform float uWinLit;      // lit share: THEME.dark/light.windowsLit by themeUniforms.uDay (C2)
+  uniform vec2  uWinFar;      // metres from uWinFocusXZ: the density fades to 0 between x and y (C2)
+  uniform float uWinDay;      // 0 night, 1 day: a lit pane becomes dark glass (C2)
 
   const float WIN_UPM = ${glf(UNITS_PER_METRE)};
   const vec3 WINDOW_GRID = vec3(${glf(W.cellM)}, ${glf(W.floorM)}, 0.0);
@@ -85,13 +113,13 @@ export const WINDOW_COMMON_GLSL = /* glsl */ `
     return winHash(uvec4(floatBitsToUint(originXZ), 0x9E3779B9u, 0x7F4A7C15u)).x;
   }
 
-  // Lit share for a building: by roof height, × outer borough, × distance from the camera
-  // focus, × uWinDensity.
+  // Lit share for a building: the theme's share (uWinLit) by roof height, × outer borough,
+  // × the far fade from the camera focus (uWinFar), × uWinDensity (the overview's quieter share).
   float windowDensity(float heightM, vec2 originXZ, float outer) {
-    float p = mix(${glf(W.pLow)}, ${glf(W.pTall)}, smoothstep(${glf(W.lowM)}, ${glf(W.tallM)}, heightM));
+    float p = uWinLit * mix(${glf(FACADE.heightMix[0])}, ${glf(FACADE.heightMix[1])}, smoothstep(${glf(W.lowM)}, ${glf(W.tallM)}, heightM));
     p *= mix(1.0, ${glf(W.outerDensity)}, clamp(outer, 0.0, 1.0));
     float d = length(originXZ - uWinFocusXZ) / WIN_UPM;
-    p *= mix(1.0, ${glf(W.fadeFar)}, smoothstep(${glf(W.fadeStartM)}, ${glf(W.fadeEndM)}, d));
+    p *= 1.0 - smoothstep(uWinFar.x, uWinFar.y, d);
     return p * uWinDensity;
   }
 `
@@ -106,6 +134,7 @@ export const WINDOW_LIGHTS_GLSL = /* glsl */ `
   const vec3 WIN_WARM = ${glv3(W.warm)};
   const vec3 WIN_COOL = ${glv3(W.cool)};
   const vec3 WIN_AMBER = ${glv3(W.amber)};
+  const vec3 WIN_GLASS = ${glv3(FACADE.glass)};
 
   vec4 windowLight(vec3 worldPos, vec3 worldNormal, vec2 originXZ, float faceHalfW, uint seed,
                    float heightM, float streetY, float vScale, float density, vec3 grid, vec3 boost) {
@@ -157,12 +186,13 @@ export const WINDOW_LIGHTS_GLSL = /* glsl */ `
     }
     if (float(r.x) < colMin || float(r.x) >= cols || r.y < 1 || float(r.y) + 1.0 > rows) return vec4(0.0);
 
-    // Clustering, mean 1: buildings differ (× ${W.cluster.building[0]}–${W.cluster.building[1]}) and a share of floors
-    // is busy (× ${W.cluster.busyMul}), so lights gather in rows and towers instead of an even speckle.
-    // Per building and floor, so a busy floor is busy on every face.
+    // Clustering, mean 1 (C2, for a ~38% share): buildings differ (× ${FACADE.cluster.building[0]}–${FACADE.cluster.building[1]}) and
+    // ${Math.round(FACADE.cluster.darkFloorShare * 100)}% of floors are mostly dark (× ${FACADE.cluster.darkFloorMul}; the rest a little more), so
+    // facades read as lit offices with some floors out instead of an even speckle. Per building and
+    // floor, so a dark floor is dark on every face.
     uvec4 cl = winHash(uvec4(seed, uint(r.y + WIN_OFS), 0x2C1B3C6Du, 0x297A2D39u));
-    float pb = mix(${glf(W.cluster.building[0])}, ${glf(W.cluster.building[1])}, winU01(winHash(uvec4(seed, 0x3C6EF372u, 0xA54FF53Au, 0x510E527Fu)).x));
-    float pf = winU01(cl.x) < ${glf(W.cluster.busyShare)} ? ${glf(W.cluster.busyMul)} : ${glf((1 - W.cluster.busyShare * W.cluster.busyMul) / (1 - W.cluster.busyShare))};
+    float pb = mix(${glf(FACADE.cluster.building[0])}, ${glf(FACADE.cluster.building[1])}, winU01(winHash(uvec4(seed, 0x3C6EF372u, 0xA54FF53Au, 0x510E527Fu)).x));
+    float pf = winU01(cl.x) < ${glf(FACADE.cluster.darkFloorShare)} ? ${glf(FACADE.cluster.darkFloorMul)} : ${glf((1 - FACADE.cluster.darkFloorShare * FACADE.cluster.darkFloorMul) / (1 - FACADE.cluster.darkFloorShare))};
     density = min(density * pb * pf, 0.95);
 
     // Lit state with a slow flicker. A soft threshold (the top 20% of the lit range fades in)
@@ -202,7 +232,8 @@ export const WINDOW_LIGHTS_GLSL = /* glsl */ `
                           : mix(${glf(W.brightness[0])}, ${glf(W.brightness[1])}, winU01(winHash(w).x));
     float hM = (float(r.y) + 0.5) * grid.y;
     if (hM >= boost.x && hM <= boost.y) bright *= boost.z;
-    return vec4(col * min(bright, 0.95), on);
+    // By day a pane is dark glass on the light facade (no light), at a fixed strength.
+    return mix(vec4(col * min(bright, 0.95), on), vec4(WIN_GLASS, on * ${glf(FACADE.glassAmount)}), uWinDay);
   }
 `
 
@@ -214,6 +245,9 @@ export interface WindowUniforms {
   uWinScreenY: THREE.IUniform<THREE.Vector3>
   uWinMinPx: THREE.IUniform<number>
   uWinPanePx: THREE.IUniform<number>
+  uWinLit: THREE.IUniform<number>
+  uWinFar: THREE.IUniform<THREE.Vector2>
+  uWinDay: THREE.IUniform<number>
 }
 
 export function createWindowUniforms(): WindowUniforms {
@@ -225,6 +259,9 @@ export function createWindowUniforms(): WindowUniforms {
     uWinScreenY: { value: new THREE.Vector3() },
     uWinMinPx: { value: W.minBlockPx },
     uWinPanePx: { value: 1 },
+    uWinLit: { value: THEME.dark.windowsLit },
+    uWinFar: { value: new THREE.Vector2(1e9, 2e9) },
+    uWinDay: { value: 0 },
   }
 }
 
@@ -266,8 +303,33 @@ export function updateWindowUniforms(
   u.uWinFocusXZ.value.set(o.x + _dir.x * s, o.z + _dir.z * s)
 
   const zf = typeof camera.userData.zoomFactor === "number" ? camera.userData.zoomFactor : 1
-  const mobile = _vp.z / pr < FRAMING.mobileBreakpointPx ? W.mobileDensity : 1
+  const mobile = _vp.z / pr < FRAMING.mobileBreakpointPx ? MOBILE_DENSITY : 1
   const quiet = W.lowZoomDensity + (1 - W.lowZoomDensity) * smooth(1, W.fullZoom, zf)
   u.uWinDensity.value = mobile * quiet
   u.uWinTime.value = time
+
+  // Theme (C2): the lit share and the by-day glass follow themeUniforms.uDay (C5 sets it).
+  const day = themeUniforms.uDay.value
+  u.uWinLit.value = THEME.dark.windowsLit + (THEME.light.windowsLit - THEME.dark.windowsLit) * day
+  u.uWinDay.value = day
+  // Far fade (C2): × the visible ground radius around the focus (metres), so it follows the zoom.
+  const r = visibleGroundRadius(camera) / UNITS_PER_METRE
+  u.uWinFar.value.set(FACADE.farFade[0] * r, FACADE.farFade[1] * r)
+}
+
+// Phones: the old × WINDOWS.mobileDensity (0.5) halved a 4–12% share; at the run's ~38% the phone keeps
+// most of it (its blocks are 2 CSS px like the desktop's, so the speckle reads the same).
+const MOBILE_DENSITY = 0.8
+
+/**
+ * Radius (world units) of the ground the camera shows around its focus: half the view's width, or the
+ * ground distance from the focus to the top edge (half the view's height / sin(pitch)), the larger.
+ * Orthographic cameras only (the map's); Infinity otherwise.
+ */
+export function visibleGroundRadius(camera: THREE.Camera): number {
+  const o = camera as THREE.OrthographicCamera
+  if (!o.isOrthographicCamera) return Infinity
+  const hv = (o.top - o.bottom) / o.zoom, wv = (o.right - o.left) / o.zoom
+  camera.getWorldDirection(_dir)
+  return Math.max(wv / 2, hv / 2 / Math.max(0.15, Math.abs(_dir.y)))
 }

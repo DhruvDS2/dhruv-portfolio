@@ -10,6 +10,10 @@ import { GridPlane, type PlaneRect } from "./scene/GridPlane"
 import { SubwayLines } from "./scene/SubwayLines"
 import { Trains } from "./scene/Trains"
 import { CityBuildings } from "./scene/Buildings"
+import { StreetLights } from "./scene/StreetLights"
+import { CarLights } from "./scene/CarLights"
+import { SceneFog } from "./scene/shaders/fog"
+import { AdaptiveResolution } from "./scene/AdaptiveResolution"
 import { LandmarkModels } from "./scene/landmarks/LandmarkModels"
 import { Boroughs } from "./scene/Boroughs"
 import { Haze } from "./scene/Haze"
@@ -338,6 +342,9 @@ export function City({
             ride={ride}
             dive={dive}
           />
+          {/* C2: distance fog into the haze (after the rig: reads this frame's camera) + adaptive DPR */}
+          <SceneFog />
+          <AdaptiveResolution />
           {/* The ride (lane T2): pose → frame before everything else; the render pass after. */}
           <RideDriver state={ride} subway={subwayData} travel={travelRef} gap={gap} />
           <LayerRenderer state={ride} l1={l1Ref} l2={l2Ref} between={betweenRef} dive={dive} />
@@ -365,6 +372,8 @@ export function City({
               lineOpacity={look.boroughLine} fillOpacity={COLORS.boroughFill} />}
             {stage >= 1 && <Haze verticalScale={vs} />}{/* the "more city" beyond the scope edge (C1), never interactive */}
             {cityData && stage >= 1 && <CityBuildings city={cityData} reducedMotion={reducedMotion} verticalScale={vs} />}
+            {stage >= 2 && <StreetLights verticalScale={vs} reducedMotion={reducedMotion} />}
+            {stage >= 2 && <CarLights verticalScale={vs} reducedMotion={reducedMotion} />}
             {cityData && stage >= 2 && <LandmarkModels city={cityData} reducedMotion={reducedMotion} verticalScale={vs} />}
             {sections && <SectionSlabs sections={sections} onFocus={onFocus} />}
             {/* Zones v2 mount points (contract): Lane E owns ./zones, Lane C owns ./projectLine. */}

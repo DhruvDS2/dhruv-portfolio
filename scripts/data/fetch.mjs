@@ -5,7 +5,7 @@
  *   node scripts/data/fetch.mjs                          # everything (what `npm run data` runs)
  *   node scripts/data/fetch.mjs --only buildings,boroughs # just these sources
  *     sources: buildings (Manhattan), haze (outer-borough towers, the haze field only), boroughs, gtfs,
- *              scope (the 110th St centerline, bounds.mjs)
+ *              scope (the 110th St centerline, bounds.mjs), streets (Manhattan's street centerline, streets.mjs)
  *
  * Datasets verified 2026-11-20 (URLs re-verified live):
  *   NYC Building Footprints  ID: 5zhs-2jue (Socrata)  Height field: height_roof (feet)
@@ -52,6 +52,8 @@
  *                            per page.)
  *   scope-streets.geojson    the 110th St centerline (NYC Street Centerline inkn-q76z), bounds.mjs
  *                            fetchScopeStreets(); dataset id and fields in bounds.mjs's header.
+ *   streets.geojson          Manhattan's constructed streets + highways (inkn-q76z, lane C2): street lights
+ *                            and car-light runs, streets.mjs fetchStreets(); fields in streets.mjs's header.
  *
  * Retired by lane C1: the outer boroughs + Staten Island as rendered scenery (city.bin, boroughs.json,
  * subway.json are cropped to Manhattan south of 110th St; decision 46).
@@ -60,6 +62,7 @@ import { mkdir, writeFile } from "fs/promises"
 import { execSync } from "child_process"
 import path from "path"
 import { fetchScopeStreets } from "./bounds.mjs"
+import { fetchStreets } from "./streets.mjs"
 
 // The haze source query (v1 part 5 + lane SI's outer-borough rules; outer.mjs until lane C1).
 // Borough codes = base_bbl's first digit (2 Bronx, 3 Brooklyn, 4 Queens, 5 Staten Island).
@@ -77,7 +80,7 @@ const ROOT = new URL("../../", import.meta.url).pathname
 const RAW = path.join(ROOT, "data-raw")
 await mkdir(RAW, { recursive: true })
 
-const SOURCES = ["buildings", "haze", "boroughs", "gtfs", "scope"]
+const SOURCES = ["buildings", "haze", "boroughs", "gtfs", "scope", "streets"]
 const onlyArg = process.argv.indexOf("--only")
 const only = onlyArg >= 0 ? (process.argv[onlyArg + 1] ?? "").split(",").filter(Boolean) : SOURCES
 for (const s of only) if (!SOURCES.includes(s)) { console.error(`unknown source "${s}" (use ${SOURCES.join(", ")})`); process.exit(1) }
@@ -163,4 +166,5 @@ if (only.includes("gtfs")) {
   execSync(`unzip -o "${path.join(RAW, "gtfs.zip")}" -d "${path.join(RAW, "gtfs")}"`, { stdio: "inherit" })
 }
 if (only.includes("scope")) await fetchScopeStreets()
+if (only.includes("streets")) await fetchStreets()
 console.log("Done. Run build-city.mjs, build-subway.mjs, build-boroughs.mjs next.")

@@ -3,16 +3,28 @@ import { useEffect, useLayoutEffect, useMemo, useRef } from "react"
 import { useFrame, useThree } from "@react-three/fiber"
 import * as THREE from "three"
 import type { CityData } from "../loaders"
-import { CAMERA, COLORS, INTRO, UNITS_PER_METRE, VERTICAL, ZONE_STYLE } from "../constants"
+import { CAMERA, INTRO, THEME, UNITS_PER_METRE, VERTICAL, ZONE_STYLE } from "../constants"
 import { buildingsFragmentShader, buildingsVertexShader } from "./shaders/buildings"
 import { createWindowUniforms, updateWindowUniforms } from "./shaders/windows"
+import { fogUniforms } from "./shaders/fog"
+import { buildTiles, TILE_FIELDS, type CityTiles } from "./tiles"
+import { themeUniforms } from "../theme"
 import { landmarkScene } from "./landmarks/sites"
 import { sceneState } from "./landmarks/state"
 import { zoneLevels, zoneScene } from "../zones/state"
 import { zoneAt } from "../zones/data"
 
 // city.bin field order: cx, cz, w, d, angle, h, delay, borough (the shader reads all eight).
-const ZONE_SLICE_MS = 4 // per-frame budget for the building → zone assignment (window boost on zone hover)
+// Per-frame budget for the building → zone assignment (window boost on zone hover), checked every
+// ZONE_CHUNK records. Lane C2: 4 ms per 1,024-record chunk overshot to ~11 ms a frame at 4× CPU
+// (docs/gates/perf-city-final.md), so the slice is now 2 ms, checked every 128 records.
+const ZONE_SLICE_MS = 2
+const ZONE_CHUNK = 128
+// Tiles (lane C2): below this zoom factor the whole city is on screen and draws as ONE mesh; from it
+// on, one mesh per tile, culled by three against its bounding sphere (three.LOD / drei <Detailed>
+// pick by camera distance, which never changes under this orthographic camera, so the switch is by
+// zoom). Both draw the same records with the same program: the swap is pixel-identical.
+export const TILE_ZOOM = 1.6
 const F_W = 2, F_D = 3, F_ANGLE = 4, F_H = 5
 
 // A design token as a uniform holding its sRGB components (written to the screen as-is).
@@ -94,15 +106,18 @@ export function lightFromGrid(grid: number) {
   return side.clone().sub(normals[f]).normalize()
 }
 
-// One instanced draw for every building: a single draw call (an InstancedBufferGeometry on a
-// plain Mesh; the per-instance transform is the vertex shader's, from the record itself).
-// Drawn height = stored height × verticalScale × UNITS_PER_METRE (contract §2.4: metres).
-// Note: the instance matrices carry no height (y scale 1), so a future raycast against
-// this mesh must scale by the same factor.
+// The buildings: city.bin's records ARE the instance buffers (no per-building JS on the main thread,
+// PERF-RUN item 1). Two interleaved vec4 attributes read them in place (aBox = cx, cz, w, d; aMeta =
+// angle, hM, delay, borough) and the vertex shader places each box. Drawn height = stored height ×
+// verticalScale × UNITS_PER_METRE (contract §2.4: metres). The instance matrices carry no height, so a
+// future raycast against these meshes must scale by the same factor.
 //
-// Window lights (v1 part 2, shaders/windows.ts) are part of this shader: no extra draw
-// call. Hook for part 5: the instanced `aOuter` attribute (0 = Manhattan, 1 = outer
-// borough → WINDOWS.outerDensity). It is all zeros until city.bin carries a borough code.
+// Tiles (lane C2, decision 5): the records are grouped into ~1.2 km tiles on the street grid
+// (scene/tiles.ts, in the loader worker) and drawn either as ONE mesh over all of them (the overview,
+// below TILE_ZOOM: 1 draw call) or as one InstancedBufferGeometry mesh per tile with a real bounding
+// sphere (zoomed in: three's frustum culling skips the tiles off screen). Far tiles of a close-up
+// (beyond the window fade, inside the fog) draw with the same program compiled without the window
+// shader (FAR_TILE). Window lights (shaders/windows.ts) are part of the shader: no extra draw call.
 export function CityBuildings({
   city,
   reducedMotion = false,
@@ -112,43 +127,67 @@ export function CityBuildings({
   reducedMotion?: boolean
   verticalScale?: number
 }) {
-  const meshRef = useRef<THREE.Mesh>(null)
+  const groupRef = useRef<THREE.Group>(null)
   const riseStart = useRef<number | null>(null)
   const time = useRef(0) // window flicker clock; held at 0 under reduced motion
   const win = useMemo(() => createWindowUniforms(), [])
+  const tiles = useMemo<CityTiles>(() => city.derived?.tiles ?? buildTiles(city), [city])
 
-  // No per-building JS (PERF-RUN item 1, part 6): city.bin's records ARE the instance buffer.
-  // Two interleaved vec4 attributes read them in place (aBox = cx, cz, w, d; aMeta = angle, hM,
-  // delay, borough) and the vertex shader places each box; the outer-borough flag comes from the
-  // borough code in the shader. p90 and the light come precomputed (CTY3 META). The only array
-  // built per building is the landmark mask, and the loader worker builds that (landmarks/sites.ts).
-  const { geometry, p90, light } = useMemo(() => {
-    const { count } = city
-    const stride = count > 0 ? city.data.length / count : 8
-    // Legacy 7-field files: pad to 8 with borough 1 (Manhattan), the meaning of a missing field.
-    const data = stride >= 8 ? city.data : padTo8(city.data, count, stride)
+  // Instance attributes in tile order: the records (tiles.data), the landmark mask (aHidden, 255 =
+  // replaced by a hand-built model, B5) and the zone index per building (aZone, 255 = none, filled
+  // once zones.json is in). One mesh over everything + one per tile, all views of the same arrays.
+  const built = useMemo(() => {
+    const { count, data, order } = tiles
+    const hiddenSrc = landmarkScene(city).hidden
+    const hidden = new Uint8Array(count)
+    for (let j = 0; j < count; j++) hidden[j] = hiddenSrc[order[j]]
+    const zone = new Uint8Array(count).fill(255)
     const box = new THREE.BoxGeometry(1, 1, 1)
     box.translate(0, 0.5, 0) // base at local y = 0, so scaling y grows the building upward
-    const geo = new THREE.InstancedBufferGeometry()
-    geo.index = box.index
-    geo.setAttribute("position", box.getAttribute("position"))
-    geo.setAttribute("normal", box.getAttribute("normal"))
-    geo.instanceCount = count
-    const records = new THREE.InstancedInterleavedBuffer(data, Math.max(8, stride))
-    geo.setAttribute("aBox", new THREE.InterleavedBufferAttribute(records, 4, 0))
-    geo.setAttribute("aMeta", new THREE.InterleavedBufferAttribute(records, 4, 4))
-    // Boxes replaced by a hand-built landmark model (B5, landmarks/sites.ts): 255 → collapsed.
-    geo.setAttribute("aHidden", new THREE.InstancedBufferAttribute(landmarkScene(city).hidden, 1, true))
-    // ZONES index per building (255 = none), filled once the zone layer has zones.json (e-to-i #3).
-    geo.setAttribute("aZone", new THREE.InstancedBufferAttribute(new Uint8Array(count).fill(255), 1))
-    return { geometry: geo, p90: manhattanP90(city), light: cityLight(city) }
-  }, [city])
+    const zoneAttrs: THREE.InstancedBufferAttribute[] = []
+    const geometry = (start: number, n: number) => {
+      const geo = new THREE.InstancedBufferGeometry()
+      geo.index = box.index
+      geo.setAttribute("position", box.getAttribute("position"))
+      geo.setAttribute("normal", box.getAttribute("normal"))
+      geo.instanceCount = n
+      const records = new THREE.InstancedInterleavedBuffer(data.subarray(start * 8, (start + n) * 8), 8)
+      geo.setAttribute("aBox", new THREE.InterleavedBufferAttribute(records, 4, 0))
+      geo.setAttribute("aMeta", new THREE.InterleavedBufferAttribute(records, 4, 4))
+      geo.setAttribute("aHidden", new THREE.InstancedBufferAttribute(hidden.subarray(start, start + n), 1, true))
+      const z = new THREE.InstancedBufferAttribute(zone.subarray(start, start + n), 1)
+      geo.setAttribute("aZone", z)
+      zoneAttrs.push(z)
+      return geo
+    }
+    const whole = new THREE.Mesh(geometry(0, count))
+    whole.frustumCulled = false // the overview: everything is on screen
+    whole.visible = false
+    const parts: { mesh: THREE.Mesh; cx: number; cz: number; r: number; hM: number }[] = []
+    for (let k = 0; k < tiles.tiles.length; k += TILE_FIELDS) {
+      const t = tiles.tiles
+      const mesh = new THREE.Mesh(geometry(t[k], t[k + 1]))
+      mesh.visible = false
+      mesh.matrixAutoUpdate = false
+      parts.push({ mesh, cx: t[k + 2], cz: t[k + 3], r: t[k + 4], hM: t[k + 5] })
+    }
+    whole.matrixAutoUpdate = false
+    const dispose = () => {
+      whole.geometry.dispose()
+      for (const p of parts) p.mesh.geometry.dispose()
+      box.dispose()
+    }
+    return { whole, parts, zone, zoneAttrs, dispose, p90: manhattanP90(city), light: cityLight(city) }
+  }, [city, tiles])
+  const { whole, parts, p90, light } = built
 
-  // Created once; every later change is a uniform write (no mesh rebuild).
-  const material = useMemo(() => new THREE.ShaderMaterial({
-    vertexShader: buildingsVertexShader,
-    fragmentShader: buildingsFragmentShader,
-    uniforms: {
+  // Created once; every later change is a uniform write (no mesh rebuild). One uniforms object shared by
+  // the full and the far-tile programs.
+  const { material, farMaterial } = useMemo(() => {
+    const pair = (k: "roof" | "topTall" | "sideA" | "sideB") => [srgb(THEME.dark[k]), srgb(THEME.light[k])]
+    const uniforms = {
+      ...fogUniforms(),
+      uDay: themeUniforms.uDay, // shared with every themed material (C5)
       uRise: { value: reducedMotion ? 1 : 0 },
       uHideReplaced: { value: 0 }, // 1 once LandmarkModels is on screen (landmarks/state.ts)
       uZoneLevel: { value: new Float32Array(6) }, // zones/state.ts zoneLevels(scene): hover/focus level per ZONES index
@@ -156,111 +195,146 @@ export function CityBuildings({
       uVScale: { value: verticalScale * UNITS_PER_METRE },
       uP90: { value: p90 },
       uLightXZ: { value: light },
-      uTop: { value: srgb(COLORS.top) },
-      uTopTall: { value: srgb(COLORS.topTall) },
-      uSideA: { value: srgb(COLORS.sideA) },
-      uSideB: { value: srgb(COLORS.sideB) },
+      uRoof: { value: pair("roof") },
+      uTopTall: { value: pair("topTall") },
+      uSideA: { value: pair("sideA") },
+      uSideB: { value: pair("sideB") },
       ...win,
-    },
-  }), []) // eslint-disable-line react-hooks/exhaustive-deps
+    }
+    const make = (far: boolean) => new THREE.ShaderMaterial({
+      vertexShader: buildingsVertexShader,
+      fragmentShader: buildingsFragmentShader,
+      uniforms,
+      defines: far ? { FAR_TILE: "" } : {},
+      fog: true,
+    })
+    return { material: make(false), farMaterial: make(true) }
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps
+  const u = material.uniforms
 
   useEffect(() => {
-    material.uniforms.uP90.value = p90
-    material.uniforms.uLightXZ.value = light
-  }, [material, p90, light])
+    u.uP90.value = p90
+    u.uLightXZ.value = light
+  }, [u, p90, light])
 
+  // Tile bounds (local = world xz; the street layer's group only moves in y): the ground radius and
+  // the tallest roof at the current vertical scale. Every tile mesh is frustum-culled against them.
   useEffect(() => {
-    material.uniforms.uVScale.value = Math.max(0, verticalScale) * UNITS_PER_METRE
-  }, [material, verticalScale])
+    const vs = Math.max(0, verticalScale) * UNITS_PER_METRE
+    u.uVScale.value = vs
+    for (const p of parts) {
+      const top = p.hM * vs
+      const g = p.mesh.geometry
+      g.boundingBox = new THREE.Box3(new THREE.Vector3(p.cx - p.r, 0, p.cz - p.r), new THREE.Vector3(p.cx + p.r, top, p.cz + p.r))
+      g.boundingSphere = new THREE.Sphere(new THREE.Vector3(p.cx, top / 2, p.cz), Math.hypot(p.r, top / 2))
+    }
+  }, [u, parts, verticalScale])
 
   // Reduced motion: no rise, buildings at full height immediately.
   useEffect(() => {
-    if (reducedMotion) material.uniforms.uRise.value = 1
-  }, [material, reducedMotion])
+    if (reducedMotion) u.uRise.value = 1
+  }, [u, reducedMotion])
 
-  useEffect(() => () => { geometry.dispose() }, [geometry])
-  useEffect(() => () => { material.dispose() }, [material])
+  useEffect(() => () => built.dispose(), [built])
+  useEffect(() => () => { material.dispose(); farMaterial.dispose() }, [material, farMaterial])
 
-  // Compile the program without blocking the main thread (KHR_parallel_shader_compile via
-  // compileAsync), and draw the mesh only once it is ready (PERF-RUN, part 6). Without this the
-  // first frame waited on the link synchronously (three's checkShaderErrors → getProgramInfoLog).
+  // Compile both programs without blocking the main thread (KHR_parallel_shader_compile via
+  // compileAsync), and draw only once they're ready (PERF-RUN, part 6). Without this the first frame
+  // waited on the link synchronously (three's checkShaderErrors → getProgramInfoLog).
   const { gl, camera, scene } = useThree()
   const ready = useRef(false)
   const drawnFlag = useRef(false)
   const zoneFilled = useRef(false)
-  const zoneFill = useRef<{ next: number; out: Uint8Array | null }>({ next: 0, out: null })
+  const zoneFill = useRef({ next: 0 })
   useLayoutEffect(() => {
-    const mesh = meshRef.current
-    if (!mesh) return
+    const group = groupRef.current
+    if (!group || !parts.length) return
     let live = true
     ready.current = false
-    mesh.visible = true // compile() only visits visible objects
-    const done = gl.compileAsync(mesh, camera, scene)
-    mesh.visible = false
-    done.catch(() => {}).then(() => { if (live) { mesh.visible = true; ready.current = true } })
+    whole.material = material
+    for (const p of parts) { p.mesh.material = material; p.mesh.visible = false }
+    // compile() only visits visible objects: the whole mesh (full program) + one tile (far program).
+    whole.visible = true
+    parts[0].mesh.material = farMaterial
+    parts[0].mesh.visible = true
+    const done = gl.compileAsync(group, camera, scene)
+    whole.visible = false
+    parts[0].mesh.visible = false
+    parts[0].mesh.material = material
+    done.catch(() => {}).then(() => { if (live) ready.current = true })
     return () => { live = false }
-  }, [gl, camera, scene, geometry, material])
+  }, [gl, camera, scene, whole, parts, material, farMaterial])
 
-  // Window uniforms right before the draw, so they match this frame's camera exactly
-  // (the pixel snapping depends on it). Street level = the mesh's world y.
+  // Window uniforms right before each draw, so they match this frame's camera exactly (the pixel
+  // snapping depends on it). Street level = the mesh's world y.
   useLayoutEffect(() => {
-    const mesh = meshRef.current
-    if (!mesh) return
-    mesh.onBeforeRender = (renderer, _scene, camera) => {
-      updateWindowUniforms(win, renderer, camera, mesh.matrixWorld.elements[13], time.current)
+    const before = (mesh: THREE.Mesh) => (renderer: THREE.WebGLRenderer, _s: THREE.Scene, cam: THREE.Camera) =>
+      updateWindowUniforms(win, renderer, cam, mesh.matrixWorld.elements[13], time.current)
+    whole.onBeforeRender = before(whole)
+    for (const p of parts) p.mesh.onBeforeRender = before(p.mesh)
+    return () => {
+      whole.onBeforeRender = () => {}
+      for (const p of parts) p.mesh.onBeforeRender = () => {}
     }
-    return () => { mesh.onBeforeRender = () => {} }
-  }, [win, city, geometry]) // new args → r3f rebuilds the mesh; re-attach
+  }, [win, whole, parts])
 
-  // Rise intro: 0 → 1 over INTRO.riseMs, from the first frame the mesh is drawn, then holds at 1.
-  useFrame(({ clock }) => {
+  // Rise intro: 0 → 1 over INTRO.riseMs, from the first frame the buildings are drawn, then holds at 1.
+  useFrame(({ clock, camera }) => {
     time.current = reducedMotion ? 0 : clock.elapsedTime // static lights under reduced motion
     const shared = sceneState(city)
-    material.uniforms.uHideReplaced.value = shared.modelsShown ? 1 : 0
+    u.uHideReplaced.value = shared.modelsShown ? 1 : 0
     // Zone hover/focus window boost (Lane E, e-to-i #3): the levels array is updated in place by
     // the zone layer; the per-building zone index arrives once zones.json has loaded.
-    material.uniforms.uZoneLevel.value = zoneLevels(scene)
-    // Same assignment as zones/state.ts buildingZones (zoneAt on each footprint centre), but sliced:
-    // at most ZONE_SLICE_MS per frame, so the 43k point-in-polygon tests never form a long task.
+    u.uZoneLevel.value = zoneLevels(scene)
+    // Same assignment as zones/state.ts buildingZones (zoneAt on each footprint centre), but sliced,
+    // so the point-in-polygon tests never form a long task.
     if (!zoneFilled.current) {
       const polys = zoneScene(scene).polys
       if (polys) {
-        const f = zoneFill.current, { count, data } = city
-        const stride = count > 0 ? data.length / count : 8
-        f.out ??= new Uint8Array(count).fill(255)
+        const f = zoneFill.current, { count, data } = tiles, out = built.zone
         const t0 = performance.now()
         while (f.next < count && performance.now() - t0 < ZONE_SLICE_MS) {
-          const end = Math.min(count, f.next + 1024)
-          for (let i = f.next; i < end; i++) { const k = zoneAt(polys, data[i * stride], data[i * stride + 1]); if (k >= 0) f.out[i] = k }
+          const end = Math.min(count, f.next + ZONE_CHUNK)
+          for (let i = f.next; i < end; i++) { const k = zoneAt(polys, data[i * 8], data[i * 8 + 1]); out[i] = k >= 0 ? k : 255 }
           f.next = end
         }
         if (f.next >= count) {
-          const attr = geometry.getAttribute("aZone") as THREE.InstancedBufferAttribute
-          attr.copyArray(f.out); attr.needsUpdate = true; zoneFilled.current = true
+          for (const a of built.zoneAttrs) a.needsUpdate = true
+          zoneFilled.current = true
         }
       }
     }
+
+    // Overview: the one whole mesh. Zoomed in: the tiles (three culls the ones off screen); a tile all
+    // of whose buildings lie beyond the window fade (uWinFar, last frame's) takes the far program.
+    if (ready.current) {
+      const zf = typeof camera.userData.zoomFactor === "number" ? camera.userData.zoomFactor : 1
+      const tiled = zf >= TILE_ZOOM
+      whole.visible = !tiled
+      const fx = win.uWinFocusXZ.value.x, fz = win.uWinFocusXZ.value.y
+      const farM = win.uWinFar.value.y * UNITS_PER_METRE
+      for (const p of parts) {
+        p.mesh.visible = tiled
+        if (tiled) p.mesh.material = Math.hypot(p.cx - fx, p.cz - fz) - p.r > farM ? farMaterial : material
+      }
+    }
+
     // First frame with the buildings on screen: the page's loading poster can go (apps/web
     // components/fallback, PERF-RUN item 3).
     if (ready.current && !drawnFlag.current) {
       drawnFlag.current = true
       document.documentElement.setAttribute("data-city", "drawn")
     }
-    const u = material.uniforms.uRise
-    if (reducedMotion || u.value >= 1 || !ready.current) return
+    const r = u.uRise
+    if (reducedMotion || r.value >= 1 || !ready.current) return
     if (riseStart.current === null) riseStart.current = shared.riseStart = clock.elapsedTime
-    u.value = Math.min((clock.elapsedTime - riseStart.current) / (INTRO.riseMs / 1000), 1)
+    r.value = Math.min((clock.elapsedTime - riseStart.current) / (INTRO.riseMs / 1000), 1)
   })
 
-  return <mesh ref={meshRef} geometry={geometry} material={material} frustumCulled={false} visible={false} />
-}
-
-// A 7-field (pre part 5) file as 8 fields, borough = 1.
-function padTo8(data: Float32Array, count: number, stride: number) {
-  const out = new Float32Array(count * 8)
-  for (let i = 0; i < count; i++) {
-    for (let f = 0; f < 7; f++) out[i * 8 + f] = data[i * stride + f]
-    out[i * 8 + 7] = 1
-  }
-  return out
+  return (
+    <group ref={groupRef}>
+      <primitive object={whole} />
+      {parts.map((p, i) => <primitive key={i} object={p.mesh} />)}
+    </group>
+  )
 }
