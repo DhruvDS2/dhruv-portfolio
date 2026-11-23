@@ -6,6 +6,7 @@
 import { BufferGeometry, Color, Float32BufferAttribute } from "three"
 import { HANG_Z, L, columnXs, stairFootLocal, viewX, wallLayout, type PlatformRecord } from "./layout"
 import { MOSAIC_UV, signCellUV } from "./atlas"
+import { ZONES } from "../constants"
 
 type V3 = [number, number, number]
 type UVRect = { u0: number; v0: number; u1: number; v1: number }
@@ -354,18 +355,37 @@ export function buildPlatform(def: PlatformRecord, narrow: boolean): PlatformBui
     const B = lay.board
     sign.box([vx + B.x0 - 0.06, B.y0 - 0.06, B.z - 0.04], [vx + B.x1 + 0.06, B.y1 + 0.06, B.z + 0.07], grey(0.02), { rect: WHITE })
     sign.quad([vx + B.x0, B.y0, B.z + 0.071], [B.x1 - B.x0, 0, 0], [0, B.y1 - B.y0, 0], [0, 0, 1], lin("#140A02"), { rect: WHITE })
+    // the LED rows in 3D too (the DOM board covers them exactly while a platform is on screen; R4's moves and
+    // the money shot still see a live board): the other sections, soonest first, scheduled minutes (GTFS)
+    const rows = (def.next ?? []).slice(0, 5), bh = B.y1 - B.y0, rowH = (bh - 0.08) / Math.max(4, rows.length)
+    rows.forEach((r, i) => {
+      const z = ZONES.find(zn => zn.id === r.to)
+      if (!z) return
+      const y = B.y1 - 0.04 - rowH * (i + 0.5), fs = Math.min(rowH * 0.62, (B.x1 - B.x0) / 15)
+      texts.push({ text: `${z.letter}  ${z.label.toUpperCase()}`, position: [vx + B.x0 + 0.06, y, B.z + 0.073], fontSize: fs, anchorX: "left", color: "#FFB43C" })
+      texts.push({ text: `${r.minutes} MIN`, position: [vx + B.x1 - 0.06, y, B.z + 0.073], fontSize: fs, anchorX: "right", color: "#FFB43C" })
+    })
     // Exit sign (as at W 4 St): black panel, white up arrow, a red panel with "Exit", the street it leads to
     // (the real MTA entrance's street, platforms.json entrance.street). The DOM link sits over all of it.
-    const E = lay.exit, ez = E.z + 0.02, eh = E.y1 - E.y0
+    const E = lay.exit, ez = E.z + 0.02, eh0 = E.y1 - E.y0, ew = E.x1 - E.x0
     sign.box([vx + E.x0, E.y0, ez - 0.035], [vx + E.x1, E.y1, ez], black, { rect: WHITE })
-    const ax = vx + E.x0 + 0.06 + eh * 0.28, ay = E.y0 + eh * 0.14, ah = eh * 0.72
+    // [arrow][red "Exit"] needs ~2.2 × its height: shrink to fit; the street goes right of it, or below on a tall sign.
+    const street = signStreet(def.entrance.street)
+    const eh = Math.min(eh0, (ew - 0.1) / 2.2)
+    const streetRight = !!street && ew - (0.1 + 2.15 * eh) > 0.45
+    const streetBelow = !!street && !streetRight && eh0 > 1.7 * eh
+    const ey0 = streetBelow ? E.y1 - eh - 0.03 : E.y0 + (eh0 - eh) / 2
+    const ax = vx + E.x0 + 0.06 + eh * 0.28, ay = ey0 + eh * 0.14, ah = eh * 0.72
     sign.quad([ax - eh * 0.045, ay, ez + 0.002], [eh * 0.09, 0, 0], [0, ah * 0.62, 0], [0, 0, 1], grey(0.92), { rect: WHITE })
     arrowHead(sign, ax, ay + ah * 0.58, eh * 0.2, ah * 0.42, ez + 0.002, WHITE)
     const rx0 = ax + eh * 0.32, rw = eh * 1.55
-    sign.quad([rx0, E.y0 + 0.02, ez + 0.0015], [rw, 0, 0], [0, eh - 0.04, 0], [0, 0, 1], lin("#C8202A"), { rect: WHITE })
-    texts.push({ text: "Exit", position: [rx0 + rw / 2, E.y0 + eh / 2, ez + 0.003], fontSize: eh * 0.62, anchorX: "center", color: "#FFFFFF" })
-    const street = signStreet(def.entrance.street)
-    if (street) texts.push({ text: street, position: [rx0 + rw + 0.08, E.y0 + eh / 2, ez + 0.003], fontSize: eh * 0.36, anchorX: "left", color: "#FFFFFF", maxWidth: vx + E.x1 - (rx0 + rw + 0.12) })
+    sign.quad([rx0, ey0 + 0.02, ez + 0.0015], [rw, 0, 0], [0, eh - 0.04, 0], [0, 0, 1], lin("#C8202A"), { rect: WHITE })
+    texts.push({ text: "Exit", position: [rx0 + rw / 2, ey0 + eh / 2, ez + 0.003], fontSize: eh * 0.62, anchorX: "center", color: "#FFFFFF" })
+    if (streetRight && street) texts.push({ text: street, position: [rx0 + rw + 0.08, ey0 + eh / 2, ez + 0.003], fontSize: eh * 0.36, anchorX: "left", color: "#FFFFFF" })
+    if (streetBelow && street) {
+      const fs = Math.min((ey0 - E.y0) * 0.55, (ew - 0.12) / (0.54 * street.length))
+      texts.push({ text: street, position: [vx + (E.x0 + E.x1) / 2, (E.y0 + ey0) / 2, ez + 0.003], fontSize: fs, anchorX: "center", color: "#FFFFFF" })
+    }
     // poster backing (under the DOM posters)
     const P = lay.poster
     sign.quad([vx + P.x0, P.y0, L.farZ + 0.02], [P.x1 - P.x0, 0, 0], [0, P.y1 - P.y0, 0], [0, 0, 1], grey(0.03), { rect: WHITE })

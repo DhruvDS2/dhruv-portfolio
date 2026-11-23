@@ -69,9 +69,9 @@ export function wallLayout(aspect: number, dir = 1) {
       narrow,
       poster: m({ x0: -1.25, x1: 1.25, y0: 0.2, y1: 1.94 }),
       tablet: null,
-      sign: m({ x0: 0.02, x1: 1.25, y0: 2.86, y1: 3.26, z: wallZ, hang: false }),
-      board: m({ x0: -1.25, x1: 1.25, y0: 2.03, y1: 2.78, z: wallZ, hang: false }),
-      exit: m({ x0: -1.25, x1: -0.08, y0: 2.86, y1: 3.26, z: wallZ, hang: false }),
+      sign: m({ x0: -1.25, x1: 1.25, y0: 2.86, y1: 3.24, z: wallZ, hang: false }),
+      board: m({ x0: -1.25, x1: 0.5, y0: 2.02, y1: 2.78, z: wallZ, hang: false }),
+      exit: m({ x0: 0.58, x1: 1.25, y0: 2.02, y1: 2.78, z: wallZ, hang: false }),
     }
   }
   return {
@@ -142,7 +142,7 @@ export function platformView(def: PlatformDef, aspect: number): PlatformView {
     return { position: w(vx, 1.5, L.edgeZ + 1.1), target: w(vx, 1.78, L.farZ), fov: 66 }
   }
   // Eye height, ~23° down the platform from square-on: the columns and the edge recede to a vanishing point.
-  return { position: w(vx - d * 3.0, 1.6, 2.4), target: w(vx + d * 1.5, 1.5, L.farZ), fov: 38 }
+  return { position: w(vx - d * 3.0, 1.6, 2.4), target: w(vx + d * 1.5, 2.05, L.farZ), fov: 38 } // aim a little high: the site nav covers the top 68 px
 }
 
 /** A 3/4 view along the platform (the classic platform photo): from the back of the platform near the stairs,
