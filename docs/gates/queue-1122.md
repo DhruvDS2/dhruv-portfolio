@@ -46,3 +46,4 @@ Saved verbatim from Dhruv's message, so a crash can't lose it (the Nov 21 queue 
 - 18:01 usage limit reset: resumed P6 (verify staged mounts + Lane E follow-ups + .bin gzip stretch), P3 (2 keyboard bugs, footer label, full suite + verify), P4 (deploy prep 1–7). Paused WIPs: P6 49ac03a, P3 c380671, P4 3b4093e.
 - 18:11 P4 merged (deploy prep, no deploy). Running: P6, P3.
 - 18:17 CITY FINAL RUN (P0) started: P6 + P3 paused and their WIP merged; Phase −1 + Phase 0 contracts committed; next: C1, C3, C4, C5 (C2 after C1).
+- 18:26 Dhruv: HOLD C2/C3/C4 (C3, C4 told to commit WIP + stop); C1 + C5 continue; Mapbox spike MB (45 min, dp-mb, spike/mapbox, never merged). Lighthouse before: / 71, /about 70.
