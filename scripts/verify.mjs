@@ -222,6 +222,8 @@ async function chromePath() {
 async function lighthouse(base, route, categories, tag) {
   const name = (route.split("?")[0] === "/" ? "home" : route.split("?")[0].replace(/\//g, "_").replace(/^_/, "")) + (route.includes("theme=light") ? "-light" : "")
   const file = path.join(OUT, `lh-${name}-${tag}.json`)
+  // Machine load next to every number (simulated throttling still shifts with a busy CPU).
+  const load = os.loadavg()[0].toFixed(1)
   const code = await run(path.join(BIN, "lighthouse"), [
     base + route, `--only-categories=${categories.join(",")}`, "--output=json", `--output-path=${file}`, "--quiet",
     "--chrome-flags=--headless=new",
@@ -232,7 +234,7 @@ async function lighthouse(base, route, categories, tag) {
   const failed = Object.values(j.categories)
     .filter((c) => c.id === "accessibility")
     .flatMap((c) => c.auditRefs.filter((r) => r.weight > 0 && j.audits[r.id]?.score === 0).map((r) => r.id))
-  return { route, scores, failedA11y: failed, tbt: j.audits["total-blocking-time"]?.displayValue, lcp: j.audits["largest-contentful-paint"]?.displayValue }
+  return { route, scores, failedA11y: failed, tbt: j.audits["total-blocking-time"]?.displayValue, lcp: j.audits["largest-contentful-paint"]?.displayValue, load }
 }
 const median = (xs) => { const s = [...xs].sort((a, b) => a - b); return s[Math.floor(s.length / 2)] }
 
@@ -338,7 +340,7 @@ async function main() {
       const a11yFails = [...new Set(runs.flatMap((r) => r.failedA11y))]
       record(`lighthouse ${route} (dark)`, miss.length === 0,
         `perf ${med.performance} · a11y ${med.accessibility} · BP ${med["best-practices"]} · SEO ${med.seo}` +
-        ` (${runs.length} run${runs.length > 1 ? "s, median" : ""}; TBT ${runs.map((r) => r.tbt).join("/")})` +
+        ` (${runs.length} run${runs.length > 1 ? "s, median" : ""}; TBT ${runs.map((r) => r.tbt).join("/")}; load ${runs.map((r) => r.load).join("/")} on ${os.cpus().length} cores)` +
         (miss.length ? ` · under budget: ${miss.join(", ")}` : "") + (a11yFails.length ? ` · a11y audits failing: ${a11yFails.join(", ")}` : ""), s)
     }
     // By default only the day look of the budget routes; --lh-all adds every other section in both
