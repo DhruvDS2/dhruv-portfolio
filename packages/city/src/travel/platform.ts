@@ -14,8 +14,8 @@
 //                      centre (its velocity is 0 at K1), while D falls exponentially (ln D is a spline).
 //   K2  stair top      eye 1.65 m over the top step, looking down the stairs (−24°)
 //   K3  stair foot     eye 1.65 m over the platform floor, still facing down the platform (−8°)
-//   K4  s = 1          the platform viewpoint: on the platform, facing the track and the far (poster) wall,
-//                      turned 15° towards the end the train comes from (−3°)
+//   K4  s = 1          the platform's resting view (lane R3's platformView: eye height, facing the poster
+//                      wall ~23° down the platform; portrait: square-on), so the DOM posters land on the wall
 //
 //   u = dive × s1 + stairs × (1 − s1), s1 = NAV.toPlatform.dive / (dive + stairs): the app eases u with ONE
 //   easeInOut over both phases and splits it at s1 (lib/travel.ts). u is the share of the move's PERCEIVED
@@ -37,6 +37,8 @@ import { PLATFORM } from "../constants"
 import type { CamParams } from "./pose"
 import { mapOverlay } from "./overlay"
 import { project } from "../projection"
+import { cornersToRect, platformEstablishingView, platformView, regionCorners, type PlatformRegion, type PlatformScreenRect, type PlatformView as R3View } from "../platform/layout"
+import { setActivePlatform } from "../platform/runtime"
 import { PLATFORM_EASE_BEZIER, SPLIT, pathS } from "./platformPose"
 export { SPLIT, pathS, poseAt, hasPlatformExtras, type CityPlatformExtras } from "./platformPose"
 
@@ -217,6 +219,12 @@ export interface PlatformState {
   visible: SectionId[]
   /** Dev review camera (?review=persp,…): a free perspective view instead of the map; null = off. */
   review: ReviewCam | null
+  /** The train's framing on the platform, 0..1 (setTrainPose): 1 = R3's establishing view (the platform photo's
+   *  3/4 view down the platform) to watch the train come in; back to the resting view as the doors open. */
+  trainView: number
+  /** Platform → platform: the next platform, mounted ahead of the doorway (its scene builds while the train
+   *  arrives) and drawn in the doorway's inset pass (travel/Doorway.tsx). */
+  prepared: SectionId | null
   /** ?mapcam=persp[,fov]: the map's own fov (degrees); PLATFORM_VIEW.mapFovDeg (≈ orthographic) by default. */
   mapFovDeg: number
   /** QA: the camera this frame was drawn with, in the orbit form (look point, visible height, angles, fov 0 =
@@ -254,7 +262,7 @@ export function createPlatformState(): PlatformState {
     geo: new Map(), source: null, id: null, dive: 0, stairs: 0, inset: null,
     camera: cam(), insetCamera: cam(), active: false, underground: false, insetUnderground: false, fogOffset: 0,
     width: 1, height: 1, canvas: null, invalidate: null, onVisible: new Set(), visible: [],
-    review: null, mapFovDeg: PLATFORM_VIEW.mapFovDeg,
+    review: null, mapFovDeg: PLATFORM_VIEW.mapFovDeg, trainView: 0, prepared: null,
     applied: { lx: 0, ly: 0, lz: 0, h: 1, pitch: 0, yaw: 0, fov: 0, u: 0, s: 0 },
   }
 }
@@ -276,23 +284,48 @@ export function setPlatformPose(s: PlatformState, id: SectionId, pose: Readonly<
   s.dive = finite01(pose.dive)
   s.stairs = finite01(pose.stairs)
   if (s.dive <= 0 && s.stairs <= 0) s.id = null
+  // Lane R3's platform scene draws while the camera is on its way down, there, or on its way back up
+  // (platform/runtime.ts: 9 draw calls, 0 on the map).
+  setActivePlatform(s.id)
   publishVisible(s)
   s.invalidate?.()
 }
 
-/** The doorway (platform → platform): `id`'s platform view inside `rect` (viewport CSS px); null ends it. */
+/** The doorway (platform → platform): `id`'s platform view inside `rect` (viewport CSS px). `id` with no rect
+ *  prepares it (its scene mounts and builds, off screen); null, null ends it. */
 export function setPlatformClip(s: PlatformState, id: SectionId | null, rect: ScreenRect | null) {
   s.inset = id && rect ? { id, rect: { ...rect } } : null
+  s.prepared = id
   publishVisible(s)
   s.invalidate?.()
 }
 
+/** CityApi.getPlatformRect for the doorway's next platform (not lane R3's active one): its regions through the
+ *  inset camera, so the next page's posters grow out of the door on its own wall. null otherwise. */
+export function insetPlatformRect(s: PlatformState, id: SectionId, region: PlatformRegion): PlatformScreenRect | null {
+  const g = s.inset?.id === id ? s.geo.get(id) : undefined
+  if (!g) return null
+  const cam = s.insetCamera
+  const r = s.canvas?.getBoundingClientRect()
+  const size = { width: r?.width ?? s.width, height: r?.height ?? s.height, left: r?.left ?? 0, top: r?.top ?? 0 }
+  const aspect = size.width / Math.max(1, size.height)
+  return cornersToRect(regionCorners(g.def, region, aspect), (p) => {
+    _v.set(p[0], p[1], p[2]).applyMatrix4(cam.matrixWorldInverse)
+    if (_v.z > -0.05) return null
+    _v.set(p[0], p[1], p[2]).project(cam)
+    return [_v.x, _v.y, _v.z]
+  }, size)
+}
 
+
+let lastPrepared: SectionId | null = null
 function publishVisible(s: PlatformState) {
   const ids: SectionId[] = []
   if (s.id && (s.dive > 0 || s.stairs > 0)) ids.push(s.id)
   if (s.inset && !ids.includes(s.inset.id)) ids.push(s.inset.id)
-  if (ids.length === s.visible.length && ids.every((v, i) => v === s.visible[i])) return
+  const preparedChanged = s.prepared !== lastPrepared
+  lastPrepared = s.prepared
+  if (!preparedChanged && ids.length === s.visible.length && ids.every((v, i) => v === s.visible[i])) return
   s.visible = ids
   for (const fn of s.onVisible) fn(ids)
 }
@@ -396,11 +429,21 @@ function keyframes(g: PlatformGeo, map: Readonly<CamParams>, v: Readonly<Platfor
   }
   key(2, top[0] - g.dh[0] * PV.stairTop.backM, top[1] + PV.eyeM, top[2] - g.dh[1] * PV.stairTop.backM, PV.stairTop.pitchDeg * DEG, yaw1)
   key(3, bot[0] + g.dh[0] * PV.stairFoot.onM, bot[1] + PV.eyeM, bot[2] + g.dh[1] * PV.stairFoot.onM, PV.stairFoot.pitchDeg * DEG, yaw1)
-  // K4: the viewpoint, facing the track (local −Z), turned towards the end the train comes from.
-  const vl = viewLocal(g)
-  toWorld(g, vl.x, PV.view.eyeM, vl.z, _w)
-  key(4, _w[0], _w[1], _w[2], PV.view.pitchDeg * DEG, unwrapTo(vl.yaw, yaw1))
+  // K4: lane R3's resting view (platform/layout.ts platformView): eye height, facing the poster wall.
+  const rv = restView(g, v)
+  key(4, rv.position[0], rv.position[1], rv.position[2], rv.pitch, unwrapTo(rv.yaw, yaw1))
+  CH.lnT[4] = Math.log(Math.tan((rv.fov * DEG) / 2))
 }
+
+/** R3's view (position, target, fov) as the orbit angles. */
+function anglesOf(view: R3View) {
+  const dx = view.target[0] - view.position[0], dy = view.target[1] - view.position[1], dz = view.target[2] - view.position[2]
+  const l = Math.hypot(dx, dy, dz) || 1
+  return { ...view, pitch: Math.asin(dy / l), yaw: yawOfDir(dx, dz) }
+}
+/** The resting view on platform g (R3's platformView) for this viewport, and the establishing view. */
+export const restView = (g: PlatformGeo, v: Readonly<PlatformView>) => anglesOf(platformView(g.def, v.width / Math.max(1, v.height)))
+export const establishingView = (g: PlatformGeo, v: Readonly<PlatformView>) => anglesOf(platformEstablishingView(g.def, v.width / Math.max(1, v.height)))
 
 /**
  * The camera at path parameter s (0 = map … 1 = platform) for platform g. `map` is this frame's map view
@@ -457,7 +500,8 @@ export function evalPlatformCam(g: PlatformGeo, s: number, map: Readonly<CamPara
     const lat = Math.abs(-(out.ex - top[0]) * g.dh[1] + (out.ez - top[2]) * g.dh[0])
     const stairY = top[1] + (bot[1] - top[1]) * (ramp(a, g.run, 0.8) / g.run)
     const surface = stairY + (bot[1] - stairY) * smooth(g.def.stairs.widthM / 2, g.def.stairs.widthM / 2 + 0.6, lat) * smooth(g.run * 0.4, g.run * 0.6, a)
-    const eyeH = PV.eyeM + (PV.view.eyeM - PV.eyeM) * smooth(S[3]!, 1, s)
+    const restEye = CH.ly[4]! - Math.sin(CH.pitch[4]!) * PV.orbitM - g.origin[1]
+    const eyeH = PV.eyeM + (restEye - PV.eyeM) * smooth(S[3]!, 1, s)
     const w = smooth(k2, k2 + 0.04, s)
     out.ey = out.ey + (surface + eyeH - out.ey) * w
     out.ly = out.ey + _f[1] * out.d
@@ -621,6 +665,7 @@ export function stepPlatform(s: PlatformState, base: Readonly<CamParams>, v: Rea
   }
   const sp = warpS(warpFor(g, base, v, s.mapFovDeg), u)
   evalPlatformCam(g, sp, base, v, _cam, s.mapFovDeg)
+  if (s.trainView > 0 && sp >= 1) trainFraming(g, v, s.trainView, _cam)
   applyPerspective(_cam, aspect, s.camera)
   s.active = true
   s.underground = _cam.ey < g.def.stairs.top[1] + PLATFORM_VIEW.undergroundY
@@ -630,6 +675,19 @@ export function stepPlatform(s: PlatformState, base: Readonly<CamParams>, v: Rea
   mapOverlay.value = 1 - smooth(0.01, 0.14, u)
   publish(s, _cam, base, v.height, u, sp)
   return orthoOf(_cam, v.height, out)
+}
+
+/** On the platform with a train: blend the resting view towards R3's establishing view (w 0..1, eased by the
+ *  caller): eye, angles and fov; the look point stays the orbit distance ahead. */
+function trainFraming(g: PlatformGeo, v: Readonly<PlatformView>, w: number, c: PlatformCam) {
+  const e = establishingView(g, v)
+  const k = w * w * (3 - 2 * w)
+  c.ex += (e.position[0] - c.ex) * k; c.ey += (e.position[1] - c.ey) * k; c.ez += (e.position[2] - c.ez) * k
+  c.pitch += (e.pitch - c.pitch) * k
+  c.yaw += (unwrapTo(e.yaw, c.yaw) - c.yaw) * k
+  c.fov += (e.fov * DEG - c.fov) * k
+  fwdOf(c.pitch, c.yaw, _f)
+  c.lx = c.ex + _f[0] * c.d; c.ly = c.ey + _f[1] * c.d; c.lz = c.ez + _f[2] * c.d
 }
 
 /** The last evaluated main camera (QA, the train's sign facing). */

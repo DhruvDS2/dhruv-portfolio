@@ -789,7 +789,8 @@ function buildPlatform(from: Rest, dest: Destination, o: { phone: boolean }): Bu
     const A = sectionOf(fromT), to = sectionOf(toT)
     const ts = trainSign(A, toT)
     path = ts.path
-    const sign = () => { platformApi()?.setTrainSign(ts.sign) }
+    // The sign, and the next platform prepared (its scene builds off screen while the train comes in).
+    const sign = () => { const pa = platformApi(); pa?.setTrainSign(ts.sign); if (pa && !pa.platformStatus().inset) pa.setPlatformClip(to, null) }
     tl.call(sign, [], now())
     if (stage === "arrive") {
       drive(tl, now(), T.arrive, (x) => { // ease "none": the braking curve is in the scene (train/consist.ts)
@@ -816,11 +817,13 @@ function buildPlatform(from: Rest, dest: Destination, o: { phone: boolean }): Bu
     drive(tl, now(), T.doorClip, (x) => {
       const a = cityApi(), pa = platformApi()
       const W = window.innerWidth, H = window.innerHeight
+      // The train's open door, as it is on screen now (the train's own; else R3's "door" region, else the
+      // centre), so the doorway follows it.
+      const door = pa?.getTrainDoorRect(A) ?? a?.getPlatformRect(A, "door") ?? null
       if (!r0) {
-        const r = a?.getPlatformRect(A, "door") ?? pa?.getTrainDoorRect(A) ?? null
-        if (trip && !trip.record.diveFrom) { trip.record.diveFrom = r ? "door" : "centre"; trip.record.diveRect = r && { ...r } }
-        r0 = r ?? centreRect(W, H)
-      }
+        if (trip && !trip.record.diveFrom) { trip.record.diveFrom = door ? "door" : "centre"; trip.record.diveRect = door && { ...door } }
+        r0 = door ?? centreRect(W, H)
+      } else if (door) r0 = door
       if (x >= 1) {
         a?.setPlatformPose(to, { dive: 1, stairs: 1 })
         pa?.setPlatformClip(null, null)

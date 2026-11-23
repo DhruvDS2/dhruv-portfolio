@@ -44,6 +44,7 @@ import { camParams, evalTrip, tripFrame, tripFrom, type CamParams, type TripFram
 import { regionBox, regionBoxOf, type DiveState } from "./dive"
 import type { PlatformState } from "./platform"
 import { setViewCamera } from "../view"
+import { registerPlatformView } from "../platform/runtime"
 
 // ── State ───────────────────────────────────────────────────────────────────
 /** Shared, mutable trip state: one per <City>. setTripPose writes the pose; the frame loop reads it. */
@@ -491,6 +492,12 @@ export function CityRenderer({ dive = null, platform = null, street = [] }: {
         if (p.underground) hide(true)
       }
       setViewCamera(cam, gl) // view.ts: the pass's camera for shaders sized in screen px
+      // Lane R3's getPlatformRect measures in the camera that draws its platform: this one (R3's scene registers
+      // r3f's default camera in its useFrame; this runs after, at priority 1).
+      if (p) {
+        const cr = gl.domElement.getBoundingClientRect()
+        registerPlatformView(cam, { width: cr.width, height: cr.height, left: cr.left, top: cr.top })
+      }
       const fn = scene.userData[RENDER_KEY] as CityRenderFn | undefined
       if (fn) fn(gl, scene, cam, delta)
       else gl.render(scene, cam)

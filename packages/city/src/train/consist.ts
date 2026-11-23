@@ -33,10 +33,11 @@ export const CARS: Readonly<Record<CarFamily, CarSpec>> = {
   B: { family: "B", model: "R160", lengthM: 18.35, widthM: 2.97, doors: [-6.88, -2.29, 2.29, 6.88], stopDoor: 2 },
 }
 
-/** Heights above the rail top (m), shared by both families (tuning, R4). */
+/** Heights above the rail top (m), shared by both families (tuning, R4). The car floor (the door sill) is the
+ *  platform edge's height (R3's platforms.json railTopBelowFloorM, 1.05 m), so the sill meets the yellow edge. */
 export const CAR_Y = {
-  skirt: 0.55, floor: 1.13, windowLow: 1.95, windowHigh: 2.8, doorTop: 1.13 + 1.93, eave: 3.3, roof: 3.62,
-  signLow: 2.9, signHigh: 3.18, ceiling: 3.18,
+  skirt: 0.47, floor: 1.05, windowLow: 1.87, windowHigh: 2.72, doorTop: 1.05 + 1.93, eave: 3.22, roof: 3.54,
+  signLow: 2.82, signHigh: 3.1, ceiling: 3.1,
 } as const
 
 export const DOOR = { widthM: 1.27, slideM: 0.62 } as const
@@ -45,8 +46,9 @@ export const DOOR = { widthM: 1.27, slideM: 0.62 } as const
 export const CONSIST_CARS = 4
 /** Coupled gap between cars (m). */
 export const CAR_GAP_M = 0.9
-/** How far behind its stop the consist starts (m), and the braking curve's exponent. */
-export const ARRIVE_M = 18
+/** How far behind its stop the consist starts (m; out of the resting view, so it never pops in: the camera turns
+ *  to the along view over the first 35% of the arrival), and the braking curve's exponent. */
+export const ARRIVE_M = 36
 export const BRAKE_EXP = 2.2
 
 /** IRT routes are A Division; everything else is B Division. */

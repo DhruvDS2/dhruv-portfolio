@@ -16,9 +16,10 @@ import type { RefObject } from "react"
 import type { CityApi, ProjectStation, SubwayData } from "../types"
 import { getTravelPath, type TravelIndex } from "./data"
 import { setTripPose, type TripState } from "./TripLayer"
-import { setPlatformClip, setPlatformPose, type PlatformState } from "./platform"
+import { insetPlatformRect, setPlatformClip, setPlatformPose, type PlatformState } from "./platform"
 import type { CityPlatformExtras } from "./platformPose"
 import { setTrainPose, setTrainSign, trainDoorRect, type TrainState } from "../train/state"
+import { platformRect } from "../platform/runtime"
 import {
   frameBand, labelRect, setDivePose, setDiveStation, setRenderRegion, stationRect, type CityDiveExtras, type DiveState,
 } from "./dive"
@@ -56,7 +57,13 @@ export function createCityApi({ trip, dive, travel, subway, projects, platform, 
     setRidePose() { /* deprecated (city final run): T2's descend/ride camera is gone; use setTripPose */ },
     setTripPose(path, pose) { setTripPose(trip, path, pose) },
     setPlatformPose(id, pose) { setPlatformPose(platform, id, pose) },
-    setTrainPose(id, pose) { setTrainPose(train, id, pose) },
+    setTrainPose(id, pose) {
+      setTrainPose(train, id, pose)
+      // The framing: to R3's along view (the platform photo's) over the first 35% of the arrival, and there while
+      // the train stops, the doors open and the next platform grows out of the door at the middle of the frame.
+      const a = Number.isFinite(pose.arrive) ? Math.min(1, Math.max(0, pose.arrive / 0.35)) : 0
+      platform.trainView = train.id && train.id === platform.id ? a * a * (3 - 2 * a) : 0
+    },
     setPlatformClip(id, rect) { setPlatformClip(platform, id, rect) },
     getTrainDoorRect(id) { return trainDoorRect(train, platform, id) },
     setTrainSign(sign) { setTrainSign(train, sign) },
@@ -69,7 +76,7 @@ export function createCityApi({ trip, dive, travel, subway, projects, platform, 
         train: { id: train.id, arrive: train.arrive, doors: train.doors, routeId: train.sign?.routeId ?? null, destination: train.sign?.destination ?? null },
       }
     },
-    getPlatformRect() { return null },                // STUB(R3/R4): realism run platform regions
+    getPlatformRect(id, region) { return platformRect(id, region) ?? insetPlatformRect(platform, id, region) }, // R3 (runtime.ts); R4: the doorway's next platform, through the inset camera
     travelTo() { return Promise.resolve() },         // STUB(T4): the one master timeline
   }
 }

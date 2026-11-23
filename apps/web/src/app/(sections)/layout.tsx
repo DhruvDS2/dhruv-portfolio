@@ -4,6 +4,7 @@ import { profile } from "@/content/site"
 import { BAND_HEIGHT, ShellBand, ShellFooter, StationFocus } from "@/components/page-shell"
 import { RouteSign } from "@/components/station-sign"
 import { DEV_STATIONS, type NestedStationNames } from "@/lib/stations"
+import { PLATFORM_INFO, PlatformOverlay } from "@/components/platform"
 
 // Section page shell (Lane S3; docs/TRANSITIONS-RUN.md §A FOLD end state, PAGES-RUN.md §C).
 // Server-rendered; a deep link renders exactly this with no animation:
@@ -53,6 +54,8 @@ export default function SectionsLayout({ children }: { children: ReactNode }) {
         <ShellFooter name={profile.name} />
       </div>
       <StationFocus />
+      {/* R3: on the station platform the content becomes posters on the far wall, plus the LED board + Exit (JS + WebGL only) */}
+      <PlatformOverlay info={PLATFORM_INFO} />
     </div>
   )
 }

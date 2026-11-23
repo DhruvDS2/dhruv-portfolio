@@ -22,7 +22,7 @@ const FRAME = 0.06
  */
 export function sideSign(spec: CarSpec) {
   const hd = DOOR.widthM / 2
-  return { x: spec.doors[spec.stopDoor]! + hd + 0.35 + FRAME + 0.5, half: 0.5, y0: 2.47, y1: 2.73 }
+  return { x: spec.doors[spec.stopDoor]! + hd + 0.35 + FRAME + 0.5, half: 0.5, y0: 2.39, y1: 2.65 }
 }
 /** The cab's front sign panel: half-width across the car (m). */
 export const FRONT_SIGN_HALF = 0.68
@@ -97,7 +97,7 @@ export function buildCarBody(spec: CarSpec): THREE.BufferGeometry {
 
   // ── Sides (outer skin, door holes cut out) ──
   // The flag decal near the car's −x end (as on the reference car): 13 stripes, the canton over the top 7.
-  const flag = { x0: -hl + 0.28, x1: -hl + 0.58, y0: 2.45, y1: 2.61 }
+  const flag = { x0: -hl + 0.28, x1: -hl + 0.58, y0: 2.37, y1: 2.53 }
   const stripe = (flag.y1 - flag.y0) / 13
   const flagYs = Array.from({ length: 14 }, (_, i) => flag.y0 + i * stripe)
   const cantonX = flag.x0 + (flag.x1 - flag.x0) * 0.4

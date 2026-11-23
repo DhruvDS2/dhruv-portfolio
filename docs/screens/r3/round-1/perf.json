@@ -1,0 +1,152 @@
+[
+ {
+  "name": "about-rest-night-desktop",
+  "id": "about",
+  "view": "content",
+  "theme": "dark",
+  "size": "desktop",
+  "calls": 9,
+  "triangles": 15231,
+  "fps": 60,
+  "ready": true
+ },
+ {
+  "name": "about-rest-night-phone",
+  "id": "about",
+  "view": "content",
+  "theme": "dark",
+  "size": "phone",
+  "calls": 9,
+  "triangles": 15171,
+  "fps": 60,
+  "ready": true
+ },
+ {
+  "name": "about-rest-day-desktop",
+  "id": "about",
+  "view": "content",
+  "theme": "light",
+  "size": "desktop",
+  "calls": 9,
+  "triangles": 15231,
+  "fps": 60,
+  "ready": true
+ },
+ {
+  "name": "about-rest-day-phone",
+  "id": "about",
+  "view": "content",
+  "theme": "light",
+  "size": "phone",
+  "calls": 9,
+  "triangles": 15171,
+  "fps": 60,
+  "ready": true
+ },
+ {
+  "name": "projects-rest-night-desktop",
+  "id": "projects",
+  "view": "content",
+  "theme": "dark",
+  "size": "desktop",
+  "calls": 9,
+  "triangles": 15351,
+  "fps": 59,
+  "ready": true
+ },
+ {
+  "name": "projects-rest-night-phone",
+  "id": "projects",
+  "view": "content",
+  "theme": "dark",
+  "size": "phone",
+  "calls": 9,
+  "triangles": 15291,
+  "fps": 60,
+  "ready": true
+ },
+ {
+  "name": "projects-rest-day-desktop",
+  "id": "projects",
+  "view": "content",
+  "theme": "light",
+  "size": "desktop",
+  "calls": 9,
+  "triangles": 15351,
+  "fps": 60,
+  "ready": true
+ },
+ {
+  "name": "projects-rest-day-phone",
+  "id": "projects",
+  "view": "content",
+  "theme": "light",
+  "size": "phone",
+  "calls": 9,
+  "triangles": 15291,
+  "fps": 60,
+  "ready": true
+ },
+ {
+  "name": "about-along-night-desktop",
+  "id": "about",
+  "view": "along",
+  "theme": "dark",
+  "size": "desktop",
+  "calls": 9,
+  "triangles": 15231,
+  "fps": 60,
+  "ready": true
+ },
+ {
+  "name": "about-along-day-desktop",
+  "id": "about",
+  "view": "along",
+  "theme": "light",
+  "size": "desktop",
+  "calls": 9,
+  "triangles": 15231,
+  "fps": 60,
+  "ready": true
+ },
+ {
+  "name": "about-board-night-desktop",
+  "id": "about",
+  "view": "content",
+  "theme": "dark",
+  "size": "desktop",
+  "calls": 9,
+  "triangles": 15231,
+  "fps": 60,
+  "ready": true
+ },
+ {
+  "name": "about-detail-night-desktop",
+  "id": "about",
+  "view": "detail",
+  "theme": "dark",
+  "size": "desktop",
+  "calls": 9,
+  "triangles": 15103,
+  "fps": 60,
+  "ready": true,
+  "note": "from the first round-1 run (detail view unchanged since)"
+ },
+ {
+  "name": "about-detail-day-desktop",
+  "id": "about",
+  "view": "detail",
+  "theme": "light",
+  "size": "desktop",
+  "calls": 9,
+  "triangles": 15103,
+  "fps": 60,
+  "ready": true,
+  "note": "from the first round-1 run"
+ },
+ {
+  "name": "about-nowebgl-desktop",
+  "webgl": "off",
+  "platform": "off"
+ }
+]

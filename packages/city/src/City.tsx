@@ -34,8 +34,11 @@ import { CityRenderer, RouteDraw, TripDriver, TripLines, createTripState } from 
 import { createCityApi } from "./travel/cityApi"
 import { DIVE_REGION_FPS, createDiveState, regionMode, type DiveState, type RegionMode } from "./travel/dive"
 import { palette, setTheme } from "./theme"
-import { createPlatformState, loadPlatforms, setPlatformData, stubPlatforms } from "./travel/platform"
-import { PlatformStandIn, Train, createTrainState } from "./train"
+import { createPlatformState, setPlatformData, stubPlatforms } from "./travel/platform"
+import { loadPlatforms } from "./platform/runtime"
+import { DoorwayPlatform } from "./travel/Doorway"
+import { Train, createTrainState } from "./train"
+import { Platforms } from "./platform/Platforms"
 
 // The Leva panel (and leva itself) is a separate chunk, only in development and only
 // rendered with ?tune. `process.env.NODE_ENV` is inlined at build time, so the
@@ -424,8 +427,8 @@ export function City({
           </group>
           {/* The train (lane R4): at the section's platform, 0 draw calls unless setTrainPose shows it. */}
           <Train train={train} platform={platform} />
-          {/* R4 stand-in for R3's platform scene (LANE I: delete with train/StandIn.tsx once R3's mounts). */}
-          <PlatformStandIn state={platform} />
+          <Platforms />{/* R3: the active station platform underground (0 draw calls while none is active) */}
+          <DoorwayPlatform state={platform} />{/* R4: the doorway's next platform (0 calls except platform → platform) */}
           <ReadyProbe ready={settled} onReady={fireReady} />
           {dev.perf && <PerfProbe overlay={perfRef} />}
         </Suspense>

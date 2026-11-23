@@ -2,7 +2,8 @@
 // only: the master timeline writes, Train.tsx reads per frame. Pose 0/0 = no train (0 draw calls).
 import type { ScreenRect, SectionId, TrainPose } from "../types"
 import { CAR_Y, CARS, DOOR, familyFor, noseX, stopDoorU, type CarSpec } from "./consist"
-import { PLATFORM_VIEW, platformRectOf, toWorld, viewLocal, type PlatformGeo, type PlatformState } from "../travel/platform"
+import { platformRectOf, toWorld, type PlatformGeo, type PlatformState } from "../travel/platform"
+import { platformEstablishingView, stairFootLocal } from "../platform/layout"
 
 export interface TrainSign { routeId: string; color: string; destination: string }
 
@@ -42,15 +43,22 @@ export function setTrainSign(s: TrainState, sign: TrainSign | null) {
 /** The car family for the current sign (A Division R142 / B Division R160). */
 export const specFor = (s: TrainState): CarSpec => CARS[familyFor(s.sign?.routeId ?? "1")]
 
-/** Where the train stops on platform g: platform-local x of the stop door, the travel direction, the car face z. */
+/** Where the train stops on platform g: platform-local x of the stop door, the travel direction, the car face z.
+ *  The stop door sits where the centre of lane R3's along view (platformEstablishingView: the platform photo's
+ *  3/4 view down the platform, the camera's framing during the train) meets the car side, so the doorway grows
+ *  from the middle of the frame on desktop and phone alike. The train comes from the end that view looks down
+ *  (away from the stairs, R3's foot.dir) and runs the other way, its cab towards the camera. */
 export function trainStop(g: PlatformGeo, spec: CarSpec) {
-  const vl = viewLocal(g)
   const face = g.trackZ + spec.widthM / 2
-  const yaw = PLATFORM_VIEW.view.yawDeg * Math.PI / 180
-  const doorX = vl.x + g.sigma * Math.tan(yaw) * (vl.z - face)
-  // The train comes from the end the viewpoint is turned towards (sigma) and runs the other way.
-  const tau = (-g.sigma) as 1 | -1
-  return { doorX, tau, face }
+  const tau = (-(stairFootLocal(g.def).dir || g.sigma)) as 1 | -1
+  const v = platformEstablishingView(g.def, 1.6)
+  const loc = (p: readonly number[]) => {
+    const dx = p[0]! - g.origin[0], dz = p[2]! - g.origin[2]
+    return { x: dx * g.ex[0] + dz * g.ex[1], z: dx * g.ez[0] + dz * g.ez[1] }
+  }
+  const a = loc(v.position), b = loc(v.target)
+  const t = Math.abs(b.z - a.z) > 1e-6 ? (face - a.z) / (b.z - a.z) : 0
+  return { doorX: a.x + (b.x - a.x) * t, tau, face }
 }
 
 /** Platform-local x of the lead nose for `arrive` (see consist.ts noseX). */

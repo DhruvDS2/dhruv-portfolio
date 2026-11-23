@@ -12,9 +12,9 @@
 //     samples, and the speed of ln D / the look point has no step at the knots (C1);
 //   · the stairs: between the stair top and foot the eye stays inside the stair's width and 1–2.4 m over the
 //     stair line; never below the platform floor + 1 m;
-//   · s = 1: the eye on the platform (floor + 1.6 m, inside its width) facing the track (local −Z ± 30°);
-//   · the train: braking offset monotone, its speed 0 at the stop; the stop door projects on screen near the
-//     centre through the platform camera, inside the viewport.
+//   · s = 1: lane R3's resting view (platformView): on the platform, facing the track (local −Z ± 30°);
+//   · the train: braking offset monotone, its speed 0 at the stop; in the along view (R3's establishing view,
+//     the camera's framing during the train) the stop door projects on screen near the centre, inside the viewport.
 import { registerHooks } from "node:module"
 import { readFileSync, existsSync } from "node:fs"
 import { fileURLToPath, pathToFileURL } from "node:url"
@@ -187,7 +187,9 @@ for (const v of views) {
     const end = P.evalPlatformCam(g, 1, map, v, P.platformCam())
     const lx = (end.ex - g.origin[0]) * g.ex[0] + (end.ez - g.origin[2]) * g.ex[1]
     const lz = (end.ex - g.origin[0]) * g.ez[0] + (end.ez - g.origin[2]) * g.ez[1]
-    ok(Math.abs(end.ey - g.origin[1] - P.PLATFORM_VIEW.view.eyeM) < 0.05, `${tag}: eye height on the platform`)
+    const rest = P.restView(g, v)
+    ok(Math.abs(end.ey - rest.position[1]) < 0.05 && Math.hypot(end.ex - rest.position[0], end.ez - rest.position[2]) < 0.05,
+      `${tag}: the move ends at R3's resting view (${(end.ey - g.origin[1]).toFixed(2)} m eye)`)
     ok(Math.abs(lz) < g.def.platform.widthM / 2 - 0.5 && Math.abs(lx) < g.def.platform.lengthM / 2, `${tag}: eye on the platform (${lx.toFixed(1)}, ${lz.toFixed(1)})`)
     const fwd = [-Math.sin(end.yaw), -Math.cos(end.yaw)]
     const towardTrack = -(fwd[0] * g.ez[0] + fwd[1] * g.ez[1])
@@ -201,6 +203,7 @@ for (const v of views) {
     tstate.setTrainSign(train, { routeId: def.routes[0] ?? "1", color: "#D82233", destination: "x" })
     tstate.setTrainPose(train, def.id, { arrive: 1, doors: 1 })
     P.setPlatformPose(s, def.id, { dive: 1, stairs: 1 })
+    s.trainView = 1 // the train's framing: R3's along view
     P.stepPlatform(s, map, v, out)
     const r = tstate.trainDoorRect(train, s, def.id)
     ok(!!r, `${tag}: door rect`)
