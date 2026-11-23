@@ -5,7 +5,9 @@ import { useEffect, useRef } from "react"
 /**
  * Muted, looping project demo (PAGES-RUN §C). Plays only while on screen and only when the
  * visitor allows motion; under prefers-reduced-motion it stays paused with native controls
- * (RULES 16). No autoplay attribute, so nothing moves before this island decides.
+ * (RULES 16). No autoplay attribute, so nothing moves before this island decides. The server
+ * HTML carries native controls, so with no JS the demo can still be played by hand; the island
+ * drops them once it takes over (unless motion is reduced).
  */
 export function DemoVideo({ src, label }: { src: string; label: string }) {
   const ref = useRef<HTMLVideoElement>(null)
@@ -28,6 +30,7 @@ export function DemoVideo({ src, label }: { src: string; label: string }) {
       ref={ref}
       src={src}
       aria-label={label}
+      controls
       muted
       loop
       playsInline

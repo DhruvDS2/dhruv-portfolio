@@ -1,5 +1,6 @@
 import type { CSSProperties } from "react"
 import { SECTIONS } from "@/lib/sections"
+import { pageLabels } from "@/content/pages"
 import { BigMetric, ContentLink, PageGrid, Ph, RowHeading } from "../projects/parts"
 import type { ExperiencePage, ExperienceStop } from "@/content/types"
 
@@ -22,7 +23,7 @@ export function ExperienceBody({ page }: { page: ExperiencePage }) {
         <RowHeading id="exp-line">{h.line}</RowHeading>
         <ol className="m-0 mt-10 list-none p-0" style={lineVars}>
           {page.stops.map((s, i) => (
-            <Stop key={s.id} stop={s} first={i === 0} last={i === page.stops.length - 1} />
+            <Stop key={s.id} stop={s} first={i === 0} last={i === page.stops.length - 1} labels={pageLabels.experience} />
           ))}
         </ol>
       </section>
@@ -59,7 +60,7 @@ export function ExperienceBody({ page }: { page: ExperiencePage }) {
           </div>
           <p className="m-0 flex gap-5 font-mono text-[13px] tracking-[0.04em] text-[var(--sg-ink-2)]">
             <Ph text={page.education.graduation} />
-            <span>GPA <Ph text={page.education.gpa} /></span>
+            <span>{pageLabels.experience.gpa} <Ph text={page.education.gpa} /></span>
           </p>
         </div>
       </section>
@@ -68,7 +69,9 @@ export function ExperienceBody({ page }: { page: ExperiencePage }) {
 }
 
 /** One station: dates | dot on the line | role, org, line, link | the big number. */
-function Stop({ stop: s, first, last }: { stop: ExperienceStop; first: boolean; last: boolean }) {
+function Stop({ stop: s, first, last, labels }: {
+  stop: ExperienceStop; first: boolean; last: boolean; labels: typeof pageLabels.experience
+}) {
   const segment: CSSProperties = first && last
     ? { display: "none" }
     : { top: first ? "var(--dot-y)" : 0, ...(last ? { height: "var(--dot-y)" } : { bottom: 0 }) }
@@ -89,6 +92,11 @@ function Stop({ stop: s, first, last }: { stop: ExperienceStop; first: boolean; 
           <p className="m-0 font-mono text-[12px] tracking-[0.04em] text-[var(--sg-ink-2)] md:hidden">{s.dates}</p>
           <h3 className="m-0 text-[24px] font-bold leading-[1.2] tracking-[-0.02em]">{s.role}</h3>
           <p className="m-0 text-[17px] text-[var(--sg-ink)]">{s.org}</p>
+          {/* The h3 stays the first line on md+ so the dot (DOT_Y) lines up with it. */}
+          <p className="m-0 flex flex-wrap gap-x-2 font-mono text-[11px] uppercase tracking-[0.08em] text-[var(--sg-ink-2)]">
+            <span>{labels.kind[s.kind]}</span>
+            {s.current && <span className="text-[var(--sg-ink)]"><span aria-hidden="true">· </span>{labels.now}</span>}
+          </p>
           <p className="m-0 mt-2 text-[16px] leading-[1.55] text-[var(--sg-ink)]">{s.line}</p>
           <p className="m-0 mt-2 font-mono text-[13px]"><ContentLink link={s.link} /></p>
         </div>

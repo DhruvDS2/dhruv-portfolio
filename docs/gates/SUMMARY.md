@@ -3,11 +3,13 @@
 **Merged into `next`** (each followed by `npm run check`; handoffs applied; data rebuilds byte-identical)
 - Recovery: repo out of iCloud, 15 worktrees restored, dp-b's abandoned rebase backed up, part 3 rebased; RESUME-PLAN + RIDE-RUN saved.
 - Wave 1: content (zh), zone data (zd), project line (zc), page shell (S3), page layer (S2), pages (PA, PB), nav + persistent map (f-f2), iconic buildings (p3), phone (S5).
+- Zones v2 Lane E: zone tints, dashed edges and label slabs (route bullets, keep-out placement); 23 draw calls (from 26). The dive's getLabelRect now reads the slab exactly as drawn.
+- Section pages finished (P2): every page from content/, no-JS project filter + copy fallback, case-study dates/status, [PLACEHOLDER] where content is missing.
 - Staten Island (land + SIR + towers ≥ 30 m), part 6 perf + safety (CTY3 city.bin, workers, idle deferrals, poster as loading screen), no-WebGL fallback + SEO (FB).
-- Ride: T1 routes (travel.json, penalty 3), T2 camera, T3 HUD, T4 `travelTo` (absorbs S4), S1 dive camera. Globe v2: G1 data, G2 render, G3 camera, G4 About UI.
+- Ride: T1 routes (travel.json, penalty 3), T2 camera, T3 HUD, T4 `travelTo` (absorbs S4), S1 dive camera, and the **end-to-end loop** (nav / zone click / keys → ride → dive → fold → page → back; page → page; project stations; deep links; reduced motion; phone): `tests/travel.spec.ts` 5/5 on a prod build. Globe v2: G1 data, G2 render, G3 camera, G4 About UI.
 
-**Running:** T4 end-to-end wiring with S1's real dive · zones Lane E (zone tints + label slabs) · P2 finishing the section pages · P3 accessibility pass → Playwright suite + `npm run verify`.
-**Queued (not blocked):** part 6's City.tsx build order (land + subway first, buildings streamed) · P4 deploy prep (vercel.json, cache headers; no deploy).
+**Paused at the usage limit (work committed on their branches, not merged):** P3 accessibility pass → Playwright suite + `npm run verify` · part 6 follow-up (City.tsx build order: land + subway first, buildings streamed; "You are here" follows your station; phone Midtown fps) · P4 deploy prep (vercel.json, cache + security headers, DEPLOY.md; no deploy).
+**Left for the next session:** merge P3 / P6 / P4 from their branches; Lane E's follow-ups (focus prop on <Zones>, window boost on hover, landmark labels avoid the zone slabs: docs/handoffs/e-to-i.md); the footer label → content/; refresh the grid + Lighthouse.
 **Blocked on you:** nothing. Content still `[PLACEHOLDER]`: city years/blurbs/photos (9 of 10), project dates, About "now" rows, life photos, "what I'm looking for".
 
 **Lighthouse (mobile, `next start`, median of 3, `next` d26bb1e):** `/` Perf **97** · `/about` Perf **92** · Accessibility 100 · Best Practices 100 · SEO 100 (was 64–67 before part 6).
@@ -29,4 +31,4 @@
 ```
 cd ~/personal-projects/dhruv-portfolio/.worktrees/dp-int && npm run build && npm run start -w @dhruv/web -- -p 3200
 ```
-Then open http://localhost:3200 (dev: `npm run dev -w @dhruv/web -- -p 3200`). Port 3000 is taken by a `next-server` started 16:24 from the root (master) checkout, likely yours.
+Then open http://localhost:3200 (dev: `npm run dev -w @dhruv/web -- -p 3200`). A production preview of `next` is already running there now (restarted after each merge). Port 3000 is taken by a `next-server` started 16:24 from the root (master) checkout, likely yours.

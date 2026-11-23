@@ -74,7 +74,7 @@ export function Row({ id, index, heading, children, aside }: {
       id={id}
       data-row={id}
       aria-labelledby={hid}
-      className={`grid scroll-mt-24 grid-cols-12 gap-x-6 border-t ${RULE} pb-14 pt-5 md:pb-20`}
+      className={`grid scroll-mt-24 grid-cols-12 gap-x-6 border-t ${RULE} pt-5`}
     >
       <header className="col-span-12 mb-6 md:col-span-3 md:mb-0">
         <p aria-hidden="true" className={LABEL}>{pad2(index)}</p>
@@ -88,13 +88,14 @@ export function Row({ id, index, heading, children, aside }: {
   )
 }
 
-/** The page column inside S3's panel: max 1100px, 12-column grid rows, 16px phone gutter. */
-export function PageBody({ children, label }: { children: ReactNode; label: string }) {
-  return (
-    <div data-page={label} className="mx-auto w-full max-w-[1100px] px-4 pb-10 pt-6 text-[var(--sg-ink)] sm:px-6 md:pt-10">
-      {children}
-    </div>
-  )
+/**
+ * The page's rows, handed straight to S3's shell. The (sections) layout already gives the 1100px
+ * column, the 12-column grid, the 16px phone gutter and the row gap (`[data-shell="content"]`), so
+ * this is a fragment: each <Row> becomes a direct grid row, which is what the FOLD stagger
+ * (`[data-shell="content"] > *`) animates. `label` is kept for callers; it is not rendered.
+ */
+export function PageBody({ children }: { children: ReactNode; label?: string }) {
+  return <>{children}</>
 }
 
 /** "github.com/DhruvDS2" from "https://github.com/DhruvDS2"; the address from a mailto: link. */

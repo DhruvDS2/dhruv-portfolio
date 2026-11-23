@@ -44,6 +44,14 @@ const photo = (src: string | null | undefined, alt?: string, caption?: string): 
 export const PLACEHOLDER_LINK: Link = { label: PLACEHOLDER, href: PLACEHOLDER };
 const PH_STAT: Stat = { value: PLACEHOLDER, label: PLACEHOLDER };
 
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+/** "2026-11" → "Nov 2026"; anything else (e.g. "[PLACEHOLDER]") → "[PLACEHOLDER]". Formats, never guesses. */
+export function monthYear(date: string): string {
+  const m = /^(\d{4})-(\d{2})$/.exec(date.trim());
+  const month = m ? MONTHS[Number(m[2]) - 1] : undefined;
+  return m && month ? `${month} ${m[1]}` : PLACEHOLDER;
+}
+
 const emailLink: Link = { label: "Email", href: `mailto:${profile.email}` };
 /** Email + every social. The resume link is left out until apps/web/public/resume.pdf exists. */
 const allLinks: Link[] = [emailLink, ...profile.socials];
@@ -202,7 +210,10 @@ export function caseStudy(slug: string): CaseStudy | undefined {
       links: "Links",
       next: "Next stop",
       prev: "Previous stop",
+      date: "Date",
+      status: "Status",
     },
+    date: monthYear(p.date),
     context: partBody(p, "context").filter((x) => !isPlaceholder(x)),
     problem: orPh(partBody(p, "problem")),
     approach: orPh(partBody(p, "approach")),
@@ -217,7 +228,6 @@ export function caseStudy(slug: string): CaseStudy | undefined {
 
 /* ───────────────────────── /experience (Wall St) ───────────────────────── */
 
-const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 /** "Oct 2026" → sortable number; unknown → -1 (sinks to the bottom). */
 const monthKey = (s: string): number => {
   const [m, y] = s.split(" ");
@@ -409,6 +419,33 @@ export const pageLabels = {
       hintTouch: "Swipe sideways to turn · pinch to zoom",
     },
   },
+  // Interface wording for the PB/P2 pages (labels only, no personal facts).
+  projects: {
+    /** Legend of the "And the rest" line filter (works without JS: radio inputs + CSS). */
+    filter: "Filter by line",
+    /** Screen-reader noun after each line's project count. */
+    units: { one: "project", other: "projects" },
+    demo: "Demo video",
+    /** Shown past either end of the project line on /projects/[slug], linking back to /projects. */
+    endOfLine: "End of the line",
+    allProjects: "All projects",
+    /** Status values from projects.ts, as shown on cards and case studies. */
+    status: { shipped: "Shipped", building: "Building", planned: "Planned" },
+  },
+  experience: {
+    kind: { industry: "Industry", research: "Research" },
+    now: "Now",
+    gpa: "GPA",
+  },
+  interests: {
+    photo: "Photo",
+    /** Shown next to a NYC-line stop that has coordinates: the link opens the 3D map there. */
+    onMap: "On the map",
+  },
   life: { photo: "Photo" },
-  sayHi: { opensChat: "opens a new chat" },
+  sayHi: {
+    opensChat: "opens a new chat",
+    /** No-JS fallback for the copy button: the address as one-click-select text. */
+    copyFallback: "Select to copy",
+  },
 } as const
