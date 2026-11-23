@@ -5,7 +5,8 @@
 // column stripes, the sign bullets, the mosaic). Vertex colours carry the tint, grime and baked shading.
 import { BufferGeometry, Color, Float32BufferAttribute } from "three"
 import { HANG_Z, L, columnXs, stairFootLocal, viewX, wallLayout, type PlatformRecord } from "./layout"
-import { MOSAIC_UV, signCellUV } from "./atlas"
+import { MOSAIC_UV, TACTILE_UV, signCellUV } from "./atlas"
+import { TUBE_ROWS } from "./materials"
 import { ZONES } from "../constants"
 
 type V3 = [number, number, number]
@@ -99,10 +100,11 @@ export interface PlatformBuild {
 }
 
 const TUNNEL = 40          // the trackway continues this far beyond each end, fading to black
-const COL_GREEN = "#235440"
+const COL_GREEN = "#3A4A3C"           // weathered olive-grey green (W 4 St; JUDGE r1)
 const FLOOR = lin("#C9D0D8")          // cools the beige concrete map to the reference's grey
-const CEIL = lin("#5A5048", 0.5)   // the low, dark, warm ceiling (W 4 St reference)
-const BEAM = lin("#4A423B", 0.3)
+const CEIL = lin("#9A7A52")             // × the beige concrete map ≈ #4A3B28 warm brown-grey albedo (JUDGE r1)
+const BEAM = lin("#8A6C48")
+const SOOT = lin("#5A4C3E", 0.55)       // soot-black concrete below the tile and at the edge (#1C1813–#241E17 rendered)
 const YELLOW = "#E3B21C"
 
 export function buildPlatform(def: PlatformRecord, narrow: boolean): PlatformBuild {
@@ -137,8 +139,10 @@ export function buildPlatform(def: PlatformRecord, narrow: boolean): PlatformBui
   const bay = L.columnStep
   for (let x = -H; x < H - 1e-6; x += bay) {
     const w = Math.min(bay, H - x), j = 0.93 + hash(Math.round(x * 10)) * 0.09
-    // far wall: grime at the track, clean tile above platform level
-    const rows: [number, number, number, number][] = [[L.ballastY, -0.15, 0.2, 0.34], [-0.15, 0.55, 0.34, 0.86], [0.55, L.ceilY, 0.86, 0.9]]
+    // far wall: dark soot concrete from the track bed to 0.3 m above platform level (as in real stations), tile above
+    concrete.quad([x, L.ballastY, L.farZ], [w, 0, 0], [0, L.tileFromY - L.ballastY, 0], [0, 0, 1],
+      [scale(SOOT, 0.7 * j), scale(SOOT, 0.7 * j), scale(SOOT, j), scale(SOOT, j)], { uvOrigin: [x, L.ballastY] })
+    const rows: [number, number, number, number][] = [[L.tileFromY, 0.75, 0.62, 0.86], [0.75, L.ceilY, 0.86, 0.9]]
     for (const [y0, y1, c0, c1] of rows) {
       tile.quad([x, y0, L.farZ], [w, 0, 0], [0, y1 - y0, 0], [0, 0, 1],
         [grey(c0 * j), grey(c0 * j), grey(c1 * j), grey(c1 * j)], { uvOrigin: [x, y0] })
@@ -166,16 +170,40 @@ export function buildPlatform(def: PlatformRecord, narrow: boolean): PlatformBui
       // platform face (−Z) and stair face (+Z) of the parapet, then the upper stairwell walls (above the ceiling)
       tile.quad([xA, 0, pz], [xB - xA, 0, 0], [0, top, 0], [0, 0, -1], grey(0.86), { uvOrigin: [-xA, 0] })
       tile.quad([xA, 0, pz + 0.3], [xB - xA, 0, 0], [0, top, 0], [0, 0, 1], grey(0.82), { uvOrigin: [xA, 0] })
-      const loA = Math.max(L.ceilY, stairY(sA) - 0.4), hiA = stairY(sA) + 2.6
-      if (hiA > L.ceilY) {
+      const loA = Math.max(L.ceilY, stairY(sA) - 0.4), hiA = Math.min(L.depth, stairY(sA) + 2.6)
+      if (hiA > L.ceilY && loA < L.depth) {
         const lo = Math.max(L.ceilY, loA - 0.6)
         tile.quad([xA, lo, pz + 0.3], [xB - xA, 0, 0], [0, hiA - lo, 0], [0, 0, 1], grey(0.8), { uvOrigin: [xA, lo] })
         tile.quad([xA, lo, L.backZ], [xB - xA, 0, 0], [0, hiA - lo, 0], [0, 0, -1], grey(0.8), { uvOrigin: [-xA, lo] })
         // the stairwell's soffit (sloped ceiling) above the treads
-        const hiB = stairY(sB) + 2.6
-        concrete.quad([xA, hiA, pz + 0.3], [xB - xA, hiB - hiA, 0], [0, 0, L.backZ - pz - 0.3], [0, -1, 0], grey(0.5))
+        const hiB = Math.min(L.depth, stairY(sB) + 2.6)
+        if (stairY(sB) + 2.6 < L.depth) concrete.quad([xA, hiA, pz + 0.3], [xB - xA, hiB - hiA, 0], [0, 0, L.backZ - pz - 0.3], [0, -1, 0], grey(0.5))
       }
     }
+    // At the street: a sidewalk patch around the opening, and the entrance railing (both long sides + the closed
+    // end over the descending stair; open where you step in at the top).
+    let sOpen = runM
+    while (sOpen > 0 && stairY(sOpen) + 2.6 > L.depth) sOpen -= 0.1
+    const oA = xAt(sOpen), oB = xAt(runM + 0.6), oMin = Math.min(oA, oB), oMax = Math.max(oA, oB)
+    const zA = pz, zB = L.backZ, Y = L.depth - 0.002
+    const walk = (xa: number, xb: number, za: number, zb: number) => {
+      if (xb - xa > 0.01 && zb - za > 0.01) concrete.quad([xa, Y, za], [xb - xa, 0, 0], [0, 0, zb - za], [0, 1, 0], lin("#B9B4AA", 0.95), { uvOrigin: [xa, za] })
+    }
+    walk(oMin - 4, oMax + 4, zA - 3.5, zA); walk(oMin - 4, oMax + 4, zB, zB + 2.5)
+    walk(oMin - 4, oMin, zA, zB); walk(oMax, oMax + 4, zA, zB)
+    const rail = lin("#3A4A3C"), RW = { u0: 0.1, u1: 0.4, v0: 0.1, v1: 0.9 }
+    // open ironwork: top + bottom rails, square posts every 0.9 m, thin balusters every 0.14 m
+    const railRun = (xa: number, xb: number, za: number, zb: number) => {
+      for (const [y0, y1] of [[L.depth + 0.98, L.depth + 1.05], [L.depth + 0.1, L.depth + 0.14]]) column.box([xa, y0, za], [xb, y1, zb], rail, { rect: RW })
+    }
+    for (const z of [zA - 0.05, zB - 0.02]) {
+      railRun(oMin, oMax, z - 0.025, z + 0.025)
+      for (let x = oMin; x <= oMax + 1e-6; x += 0.9) column.box([x - 0.03, L.depth, z - 0.03], [x + 0.03, L.depth + 1.12, z + 0.03], rail, { skip: "ny", rect: RW })
+      for (let x = oMin + 0.07; x < oMax; x += 0.14) column.box([x - 0.008, L.depth + 0.14, z - 0.008], [x + 0.008, L.depth + 0.98, z + 0.008], rail, { skip: "nypy", rect: RW })
+    }
+    const endX = oA // the closed end, over the descending stair
+    railRun(endX - 0.025, endX + 0.025, zA - 0.05, zB)
+    for (let z = zA + 0.07; z < zB; z += 0.14) column.box([endX - 0.008, L.depth + 0.14, z - 0.008], [endX + 0.008, L.depth + 0.98, z + 0.008], rail, { skip: "nypy", rect: RW })
     // the parapet's top cap
     concrete.quad([xAt(0), 1.0, pz], [xAt(sCeil) - xAt(0), Math.min(L.ceilY, stairY(sCeil) + 1) - 1, 0], [0, 0, 0.3], [0, 1, 0], grey(0.55))
   }
@@ -192,11 +220,16 @@ export function buildPlatform(def: PlatformRecord, narrow: boolean): PlatformBui
           [f(k + 1), f(k + 1), f(k), f(k)], { uvOrigin: [x, -zs[k + 1]] })
       }
     }
-    // tactile strip (yellow, raised 3 mm) and the white-ish coping lip at the very edge
-    concrete.quad([-H, 0.004, z0], [2 * H, 0, 0], [0, 0, -L.tactileM + 0.06], [0, 1, 0], lin(YELLOW, 1.15), { uvOrigin: [0, 0] })
-    concrete.quad([-H, 0.002, L.edgeZ + 0.06], [2 * H, 0, 0], [0, 0, -0.06], [0, 1, 0], grey(0.72))
-    concrete.quad([-H, L.ballastY, L.edgeZ], [2 * H, 0, 0], [0, -L.ballastY, 0], [0, 0, -1],
-      [grey(0.12), grey(0.12), grey(0.3), grey(0.3)], { uvOrigin: [-H, L.ballastY] })
+    // tactile strip: safety-yellow truncated-dome tiles (sign atlas cell, below), raised 4 mm; then the dark edge
+    // lip (rubbing board) and the sooty vertical face of the platform edge
+    const tw = L.tactileM - 0.06
+    for (let x = -H; x < H - 1e-6; x += tw) {
+      const w = Math.min(tw, H - x)
+      sign.quad([x, 0.004, z0], [w, 0, 0], [0, 0, -tw], [0, 1, 0], grey(1), { rect: { ...TACTILE_UV, u1: TACTILE_UV.u0 + (TACTILE_UV.u1 - TACTILE_UV.u0) * (w / tw) } })
+    }
+    sign.box([-H, -0.03, L.edgeZ], [H, 0.006, L.edgeZ + 0.06], lin("#15120E"), { skip: "nynxpx", rect: WHITE })
+    concrete.quad([-H, L.ballastY, L.edgeZ], [2 * H, 0, 0], [0, -L.ballastY - 0.03, 0], [0, 0, -1],
+      [scale(SOOT, 0.5), scale(SOOT, 0.5), scale(SOOT, 0.8), scale(SOOT, 0.8)], { uvOrigin: [-H, L.ballastY] })
     // ceiling: over the track + platform, minus the stair opening
     const ceil = (xa: number, xb: number, za: number, zb: number) => {
       if (xb - xa < 0.01 || zb - za < 0.01) return
@@ -265,15 +298,17 @@ export function buildPlatform(def: PlatformRecord, narrow: boolean): PlatformBui
     for (const z of [sz0 + 0.06, sz1 - 0.06]) {
       steel.beam([xAt(-0.3), 0.95, z], [xAt(runM + 0.3), L.depth + 0.95, z], 0.05, 0.05, grey(0.7))
     }
-    // fluorescent fixtures: white housings + the lit diffusers (tube material); rows along the ceiling
-    const fixL = 2.4, gap = 0.04 // end to end: a continuous strip
-    for (const z of [L.farZ + 0.9, ...L.stripZ]) {
-      for (let x = -H + 0.6; x + fixL <= H - 0.6; x += fixL + gap) {
-        const inOpening = z > opZ0 && x + fixL > opMin && x < opMax
-        if (inOpening) continue
-        steel.box([x, L.ceilY - 0.11, z - 0.11], [x + fixL, L.ceilY, z + 0.11], grey(0.8), { skip: "py" })
-        tube.quad([x + 0.05, L.ceilY - 0.112, z - 0.07], [fixL - 0.1, 0, 0], [0, 0, 0.14], [0, -1, 0], grey(1))
+    // fluorescent rows: continuous runs of 4 ft (1.22 m) tubes hung just under the beams (TUBE_ROWS: above the
+    // yellow edge, over the back half, over the track); white housing channel + the lit diffuser (tube material).
+    // The station shader lights the platform from these same rows (materials.ts).
+    const fixL = 1.22, gap = 0.06
+    for (const [ty, tz] of TUBE_ROWS) {
+      steel.box([-H + 0.5, ty + 0.002, tz - 0.09], [H - 0.5, ty + 0.12, tz + 0.09], grey(0.78), { skip: "py" })
+      for (let x = -H + 0.55; x + fixL <= H - 0.5; x += fixL + gap) {
+        tube.quad([x, ty, tz - 0.055], [fixL, 0, 0], [0, 0, 0.11], [0, -1, 0], grey(1))
       }
+      // hangers up to the beams
+      for (let x = -H + 1; x < H - 1; x += L.columnStep / 2) steel.box([x - 0.01, ty + 0.12, tz - 0.01], [x + 0.01, L.ceilY - 0.4, tz + 0.01], grey(0.4), { skip: "pyny" })
     }
     // the poster frame (aluminium) around the poster wall
     const P = lay.poster, fz = L.farZ

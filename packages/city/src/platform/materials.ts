@@ -5,9 +5,10 @@
 // Every material is built once per renderer and shared by all six platforms (one is drawn at a time).
 import {
   BackSide, BoxGeometry, CanvasTexture, Color, Euler, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial,
-  PMREMGenerator, RepeatWrapping, SRGBColorSpace, Scene, ShaderChunk, TextureLoader, type Texture, type WebGLRenderer,
+  PMREMGenerator, RepeatWrapping, SRGBColorSpace, Scene, ShaderChunk, TextureLoader, Vector3, Vector4, type Texture, type WebGLRenderer,
 } from "three"
 import { themeUniforms } from "../theme"
+import { L } from "./layout"
 
 export const TEXTURE_BASE = "/textures/platform/"
 export const SIGN_FONT_URL = `${TEXTURE_BASE}inter-tight-700.woff`
@@ -18,20 +19,82 @@ const DAY = "vec3(0.93, 0.97, 1.04) * 1.35"
 const TUBE_NIGHT = "vec3(0.97, 0.98, 1.00) * 2.6"   // cool white in both themes (JUDGE r0); the room light carries the warmth
 const TUBE_DAY = "vec3(0.92, 0.97, 1.04) * 3.4"
 
-/** Lit by the station env map only: no direct lights, no ambient; IBL tinted by the theme. */
+/** Per-platform uniforms shared by every station material (PlatformScene updates them): the camera in the platform's
+ *  local frame (for the strip reflections) and the column / beam rhythm (for the baked-style AO). */
+export const platformUniforms = {
+  uCamLocal: { value: new Vector3() },
+  uCols: { value: new Vector4(0, L.columnStep, L.columnZ, 0) }, // x: a column's x, y: column step, z: column line z, w: a beam's x
+}
+
+// The tube rows the analytic line lights come from: (y, z, intensity) in the local frame. Must match build.ts TUBE_ROWS.
+export const TUBE_ROWS: readonly (readonly [number, number, number])[] = [
+  [L.tubeY, L.edgeZ + 0.3, 1.0],   // directly above the yellow edge
+  [L.tubeY, 1.5, 0.85],             // over the back half of the platform
+  [L.tubeY, L.farZ + 0.9, 0.55],    // over the track, lighting the far wall
+]
+const ROWS_GLSL = `const vec3 P_ROWS[3] = vec3[3](${TUBE_ROWS.map(r => `vec3(${r.map(v => v.toFixed(3)).join(", ")})`).join(", ")});`
+const LINE_NIGHT = "vec3(1.00, 0.90, 0.74) * 0.95"
+const LINE_DAY = "vec3(0.94, 0.98, 1.05) * 1.25"
+
+/** Lit by the station: the env map (tinted by the theme) + analytic line lights from the three tube rows (diffuse
+ *  falloff + a specular streak, so the floor and edge are brighter under the strips), a little floor bounce on
+ *  down-facing surfaces, and analytic AO at wall/floor joins, column feet and beam/ceiling joins. No direct lights,
+ *  no ambient: the city's sun never reaches underground. 0 extra draw calls. */
 function stationLit(mat: MeshStandardMaterial): MeshStandardMaterial {
   mat.fog = false
   mat.onBeforeCompile = shader => {
     shader.uniforms.uDay = themeUniforms.uDay
-    shader.fragmentShader = "uniform float uDay;\n" + shader.fragmentShader
+    shader.uniforms.uCamLocal = platformUniforms.uCamLocal
+    shader.uniforms.uCols = platformUniforms.uCols
+    shader.vertexShader = "varying vec3 vPLocal;\nvarying vec3 vPNormal;\n" + shader.vertexShader
+      .replace("#include <begin_vertex>", "#include <begin_vertex>\n  vPLocal = position; vPNormal = objectNormal;")
+    shader.fragmentShader = `uniform float uDay;\nuniform vec3 uCamLocal;\nuniform vec4 uCols;\nvarying vec3 vPLocal;\nvarying vec3 vPNormal;\n${ROWS_GLSL}\n` + shader.fragmentShader
       .replace("#include <lights_fragment_begin>", ShaderChunk.lights_fragment_begin
         .replace("getAmbientLightIrradiance( ambientLightColor )", "vec3( 0.0 )"))
       .replace("#include <lights_fragment_maps>", `#include <lights_fragment_maps>
         { vec3 pTint = mix(${NIGHT}, ${DAY}, uDay); iblIrradiance *= pTint; radiance *= pTint; }`)
       .replace("#include <lights_fragment_end>", `#include <lights_fragment_end>
-        reflectedLight.directDiffuse = vec3( 0.0 ); reflectedLight.directSpecular = vec3( 0.0 );`)
+        reflectedLight.directDiffuse = vec3( 0.0 ); reflectedLight.directSpecular = vec3( 0.0 );
+        {
+          vec3 Np = normalize( vPNormal );
+          vec3 V = normalize( uCamLocal - vPLocal );
+          vec3 Rf = reflect( -V, Np );
+          float shin = mix( 90.0, 5.0, material.roughness );
+          float lineD = 0.0, lineS = 0.0;
+          for ( int i = 0; i < 3; i ++ ) {
+            vec2 d = vec2( P_ROWS[ i ].x - vPLocal.y, P_ROWS[ i ].y - vPLocal.z );
+            float dist = max( length( d ), 1e-3 );
+            vec3 Ld = vec3( 0.0, d / dist );
+            float ndl = max( dot( Np, Ld ), 0.0 );
+            lineD += P_ROWS[ i ].z * ndl / ( dist + 0.7 );
+            vec2 r = Rf.yz; float rr = dot( r, r );
+            float t = rr > 1e-4 ? max( dot( d, r ) / rr, 0.0 ) : 0.0;
+            vec2 miss = d - r * t;
+            lineS += P_ROWS[ i ].z * step( 1e-4, ndl ) * exp( - dot( miss, miss ) * shin ) / ( 1.0 + 0.3 * dist );
+          }
+          vec3 lineTint = mix( ${LINE_NIGHT}, ${LINE_DAY}, uDay );
+          float bounce = 0.05 * max( - Np.y, 0.0 );
+          // AO: floor at the back wall and at the column feet; walls/columns at the floor; ceiling at the beams.
+          float ao = 1.0;
+          if ( Np.y > 0.5 ) {
+            ao *= 1.0 - 0.32 * exp( - max( ${L.backZ.toFixed(2)} - vPLocal.z, 0.0 ) / 0.28 );
+            float cx = mod( vPLocal.x - uCols.x + uCols.y * 0.5, uCols.y ) - uCols.y * 0.5;
+            float cz = vPLocal.z - uCols.z;
+            ao *= 1.0 - 0.5 * exp( - ( cx * cx + cz * cz ) / 0.1 );
+          } else if ( Np.y > -0.5 ) {
+            ao *= 1.0 - 0.3 * exp( - abs( vPLocal.y ) / 0.22 );
+          } else {
+            float bx = mod( vPLocal.x - uCols.w + uCols.y * 0.25, uCols.y * 0.5 ) - uCols.y * 0.25;
+            ao *= 1.0 - 0.35 * exp( - abs( bx ) / 0.3 );
+          }
+          ao *= 1.0 - 0.22 * exp( - abs( ${L.ceilY.toFixed(2)} - vPLocal.y ) / 0.25 );
+          reflectedLight.indirectDiffuse += material.diffuseColor * lineTint * ( 0.55 * lineD + bounce );
+          reflectedLight.indirectSpecular += lineTint * lineS * 0.32 * ( 1.0 - material.roughness );
+          reflectedLight.indirectDiffuse *= ao;
+          reflectedLight.indirectSpecular *= ao;
+        }`)
   }
-  mat.customProgramCacheKey = () => "r3-platform-lit"
+  mat.customProgramCacheKey = () => "r3-platform-lit-2"
   return mat
 }
 
@@ -148,7 +211,7 @@ export function platformMaterials(gl: WebGLRenderer): PlatformMaterials {
     }), 1.0),
     concrete: withEnv(new MeshStandardMaterial({
       map: tex("concrete_color", REPEAT_M.concrete, true), normalMap: tex("concrete_normal", REPEAT_M.concrete),
-      roughnessMap: tex("concrete_rough", REPEAT_M.concrete), roughness: 1, metalness: 0, vertexColors: true,
+      roughnessMap: tex("concrete_rough", REPEAT_M.concrete), roughness: 0.62, metalness: 0, vertexColors: true,
     })),
     ballast: withEnv(new MeshStandardMaterial({
       map: tex("ballast_color", REPEAT_M.ballast, true), normalMap: tex("ballast_normal", REPEAT_M.ballast),

@@ -1,4 +1,4 @@
-// /dev/platform?id=<section>&view=content|along|detail&theme=dark|light : a section's station platform with a STATIC
+// /dev/platform?id=<section>&view=content|along|detail|ceiling|stair-foot|stair-mid|stair-top&theme=dark|light&bloom=0 : a section's station platform with a STATIC
 // camera (lane R3), for captures until R4's real camera (dive → stairs → platform) lands. The page's real content
 // becomes the posters on the far wall, with the LED board and the Exit link, through the same PlatformOverlay
 // the (sections) layout mounts. Dev only: production builds 404 here.
@@ -33,7 +33,8 @@ export default async function DevPlatformPage({ searchParams }: { searchParams: 
   const sp = await searchParams
   const raw = typeof sp.id === "string" ? sp.id : "about"
   const id: SectionId = isSectionId(raw) ? raw : "about"
-  const view = sp.view === "along" || sp.view === "detail" ? sp.view : "content"
+  const VIEWS = ["content", "along", "detail", "ceiling", "stair-foot", "stair-mid", "stair-top"] as const
+  const view = VIEWS.find(v => v === sp.view) ?? "content"
   const label = SECTIONS.find(s => s.id === id)?.label ?? id
   return (
     <>
