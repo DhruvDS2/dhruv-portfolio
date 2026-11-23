@@ -28,9 +28,9 @@ export const HAZE_URL = SCOPE.boundsUrl.replace(/[^/]*$/, "haze.bin")
 
 // Tuning (C1). Distances are metres.
 const FADE_M = 5000          // alpha and colour reach the haze tone by here (smoothstep from the edge)
-const SIL_CAP_M = 36         // silhouettes are capped low: a real 36 m (≈ 10 floors) at most
+const SIL_CAP_M = 20         // silhouettes are capped low: a real 20 m (≈ 6 floors) at most (36 m stacked into a wall north of 110th)
 const SIL_MIN_M = 3
-const SIL_ALPHA = 0.6        // × SCOPE.haze.maxOpacity at the edge
+const SIL_ALPHA = 0.4        // × SCOPE.haze.maxOpacity at the edge (0.14)
 const LIGHT_CSS_PX = 1.5     // → round(× dpr) device px, never under 1
 const DAY_LIGHT_SHARE = 0.15 // share of lights still on by day
 const DAY_LIGHT_DIM = 0.6    // their alpha × this by day
