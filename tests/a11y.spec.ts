@@ -161,7 +161,7 @@ test.describe("a11y: focused checks", () => {
       await page.setViewportSize(vp)
       for (const route of routes) {
         await page.goto(route, { waitUntil: "load" })
-        await page.waitForLoadState("networkidle").catch(() => {})
+        await page.waitForLoadState("networkidle", { timeout: 5_000 }).catch(() => {}) // a blob: request (worker) never "finishes": cap the wait (lane C5)
         await page.waitForTimeout(400) // let client islands hydrate (filter buttons, globe strip)
         audits.push({ route, size, problems: await auditPage(page) })
       }
@@ -246,7 +246,7 @@ test.describe("a11y: axe-core (when available)", () => {
       await page.setViewportSize(vp)
       for (const route of MAP_ROUTES) {
         await page.goto(route, { waitUntil: "load" })
-        await page.waitForLoadState("networkidle").catch(() => {})
+        await page.waitForLoadState("networkidle", { timeout: 5_000 }).catch(() => {}) // a blob: request (worker) never "finishes": cap the wait (lane C5)
         await page.addScriptTag({ path: axePath! })
         const res = await page.evaluate(async () => {
           const axe = (window as unknown as { axe: { run(ctx: unknown, opts: unknown): Promise<{ violations: { id: string; impact: string; nodes: { target: string[]; failureSummary: string }[] }[] }> } }).axe

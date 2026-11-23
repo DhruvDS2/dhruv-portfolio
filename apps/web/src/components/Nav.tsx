@@ -34,9 +34,10 @@ export function SiteNav() {
       >
         {profile.name}
       </TravelLink>
-      <div className="flex items-center gap-3.5 lg:gap-[22px]">
+      {/* 768–1023px: tighter gaps so the six routes and the toggle fit on one line (lane C5). */}
+      <div className="flex items-center gap-3 lg:gap-[22px]">
       <nav aria-label={UI_COPY.sectionsNav}>
-        <ul className="m-0 flex list-none justify-end gap-3.5 p-0 lg:gap-[22px]">
+        <ul className="m-0 flex list-none justify-end gap-2.5 p-0 lg:gap-[22px]">
           {SECTIONS.map((s) => (
             <li key={s.id}>
               <TravelLink
@@ -46,7 +47,7 @@ export function SiteNav() {
                 className="sg-route text-[13px] [--bullet-size:24px] lg:text-[14px] lg:[--bullet-size:28px]"
               >
                 <RouteBullet letter={s.bullet} color={s.accent} />
-                <span className="sg-route__label">{s.label}</span>
+                <span className="sg-route__label whitespace-nowrap">{s.label}</span>
               </TravelLink>
             </li>
           ))}
