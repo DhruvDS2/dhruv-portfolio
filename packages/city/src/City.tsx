@@ -12,6 +12,7 @@ import { Trains } from "./scene/Trains"
 import { CityBuildings } from "./scene/Buildings"
 import { LandmarkModels } from "./scene/landmarks/LandmarkModels"
 import { Boroughs } from "./scene/Boroughs"
+import { Haze } from "./scene/Haze"
 import { Entrances } from "./scene/Entrances"
 import { SectionSlabs } from "./scene/SectionSlabs"
 import { Zones } from "./zones"
@@ -362,6 +363,7 @@ export function City({
               gridColor={look.gridColor} gridOpacity={look.gridL2} edgeOpacity={PLANE_EDGE_L2} />
             {boroughData && <Boroughs data={boroughData} rect={plane} y={-1} order={-4}
               lineOpacity={look.boroughLine} fillOpacity={COLORS.boroughFill} />}
+            {stage >= 1 && <Haze verticalScale={vs} />}{/* the "more city" beyond the scope edge (C1), never interactive */}
             {cityData && stage >= 1 && <CityBuildings city={cityData} reducedMotion={reducedMotion} verticalScale={vs} />}
             {cityData && stage >= 2 && <LandmarkModels city={cityData} reducedMotion={reducedMotion} verticalScale={vs} />}
             {sections && <SectionSlabs sections={sections} onFocus={onFocus} />}
