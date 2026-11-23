@@ -1,5 +1,6 @@
 "use client"
-import { Canvas, useFrame, useThree } from "@react-three/fiber"
+import { Canvas, events as createPointerEvents, useFrame, useThree, type EventManager, type RootState } from "@react-three/fiber"
+import type { UseBoundStore, StoreApi } from "zustand"
 import { Suspense, lazy, useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from "react"
 import type * as THREE from "three"
 import type { BoroughData, CityProps, CityBounds, ProjectStation, SectionDef, SubwayData } from "./types"
@@ -286,6 +287,18 @@ export function City({
   const l1Ref = useRef<THREE.Group>(null)
   const l2Ref = useRef<THREE.Group>(null)
   const streetLayers = useMemo(() => [l1Ref, l2Ref] as const, [])
+  // Pointer rays go through the camera that draws the frame (decision 77: the perspective map / platform
+  // camera), not r3f's orthographic parameter camera.
+  const pointerEvents = useCallback((store: UseBoundStore<StoreApi<RootState>>): EventManager<HTMLElement> => {
+    const e = createPointerEvents(store)
+    return {
+      ...e,
+      compute(event, state) {
+        state.pointer.set((event.offsetX / state.size.width) * 2 - 1, -(event.offsetY / state.size.height) * 2 + 1)
+        state.raycaster.setFromCamera(state.pointer, platform.active ? platform.camera : state.camera)
+      },
+    }
+  }, [platform])
 
   // Precedence: live ?tune panel > URL (?gap, ?vs) > props > defaults.
   // City final run (decisions 3 + 4, lane C4): the street layer RESTS on the subway slab (rest gap 0:
@@ -344,6 +357,7 @@ export function City({
     <div ref={wrapRef} style={{ position: "relative", width: "100%", height: "100%" }}>
       <Canvas
         orthographic
+        events={pointerEvents}
         frameloop={paused || region === "hidden" ? "never" : region === "on" ? "demand" : "always"}
         dpr={[1, 2]}
         gl={{ antialias: true, alpha: false }}

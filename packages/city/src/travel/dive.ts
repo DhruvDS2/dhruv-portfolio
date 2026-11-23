@@ -58,12 +58,36 @@ export function basisOf(pitch: number, yaw: number, out: Basis): Basis {
 }
 const _b: Basis = { rx: 1, ry: 0, rz: 0, ux: 0, uy: 1, uz: 0 }
 
+// Perspective map (decision 77, lane R4): the same CamParams stand for a perspective camera of vertical fov θ
+// whose eye is D = H / (2 zoom tan(θ/2)) behind the look point. A point at view depth z_v (D at the focus
+// plane) lands at  x = W/2 + f·(P − E)·right / z_v,  y = H/2 − f·(P − E)·up / z_v,  f = H / (2 tan(θ/2)),
+// which is the orthographic formula above for every point ON the focus plane (and in the limit θ → 0).
+let projectionFov = 0
+/** CameraRig: the map's vertical fov in degrees (0 = orthographic). */
+export function setProjectionFov(fovDeg: number) { projectionFov = fovDeg > 0 ? fovDeg : 0 }
+export const getProjectionFov = () => projectionFov
+
 /** World point → canvas CSS px (y down) under camera params `p` on a width × height canvas. */
 export function projectPoint(p: Readonly<CamParams>, width: number, height: number, x: number, y: number, z: number, out: { x: number; y: number }) {
   const b = basisOf(p.pitch, p.yaw, _b)
   const dx = x - p.fx, dy = y - p.fy, dz = z - p.fz
-  out.x = width / 2 + p.ax + p.zoom * (dx * b.rx + dy * b.ry + dz * b.rz)
-  out.y = height / 2 + p.ay - p.zoom * (dx * b.ux + dy * b.uy + dz * b.uz)
+  const along = dx * b.rx + dy * b.ry + dz * b.rz, up = dx * b.ux + dy * b.uy + dz * b.uz
+  if (projectionFov <= 0) {
+    out.x = width / 2 + p.ax + p.zoom * along
+    out.y = height / 2 + p.ay - p.zoom * up
+    return out
+  }
+  // Forward (−Z of the camera) and the eye: E = look − forward·D, look = F − right·ax/zoom + up·ay/zoom.
+  const t = Math.tan((projectionFov * Math.PI) / 360)
+  const D = height / (2 * p.zoom * t), f = height / (2 * t)
+  const cp = Math.cos(p.pitch)
+  const fx = -Math.sin(p.yaw) * cp, fy = Math.sin(p.pitch), fz = -Math.cos(p.yaw) * cp
+  // P − E = (P − F) + right·ax/zoom − up·ay/zoom + forward·D
+  const xr = along + p.ax / p.zoom, yu = up - p.ay / p.zoom
+  const zv = dx * fx + dy * fy + dz * fz + D
+  const w = Math.max(1e-6, zv)
+  out.x = width / 2 + f * xr / w
+  out.y = height / 2 - f * yu / w
   return out
 }
 

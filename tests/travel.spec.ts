@@ -32,6 +32,7 @@ interface TripRecord {
 interface PlatformStatus {
   id: string | null; dive: number; stairs: number; active: boolean; underground: boolean
   eye: [number, number, number] | null; inset: string | null
+  cam: { lx: number; ly: number; lz: number; h: number; pitch: number; yaw: number; fov: number; u: number; s: number }
   train: { id: string | null; arrive: number; doors: number; routeId: string | null; destination: string | null }
 }
 interface TravelDebug {
@@ -74,11 +75,11 @@ async function onPlatform(page: Page, id: string) {
       ? "on the platform" : JSON.stringify(p)
   }, { timeout: 20_000 }).toBe("on the platform")
 }
-/** Back on the map: pose 0/0, the orthographic map drawn, no train. */
+/** Back on the map: pose 0/0 (the map's own camera: perspective, decision 77), no platform, no train. */
 async function onMap(page: Page) {
   await expect.poll(async () => {
     const p = await status(page, "about")
-    return p && p.id === null && !p.active && p.train.id === null ? "map" : JSON.stringify(p)
+    return p && p.id === null && !p.underground && p.cam.u === 0 && p.train.id === null ? "map" : JSON.stringify(p)
   }, { timeout: 20_000 }).toBe("map")
 }
 

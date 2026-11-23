@@ -1,14 +1,14 @@
 import { useThree, useFrame } from "@react-three/fiber"
-import { useEffect, useRef } from "react"
+import { useEffect, useRef, useState } from "react"
 import * as THREE from "three"
 import type { OrthographicCamera } from "three"
 import { CAMERA, FRAMING, ZOOM } from "../constants"
 import { fromTouch, useTouchGestures, type TouchGestureApi } from "../hooks/useTouchGestures"
 import { camParams } from "../travel/pose"
-import { diveNeedsView, diveView, publishCamera, stepDive, type DiveState } from "../travel/dive"
+import { diveNeedsView, diveView, publishCamera, setProjectionFov, stepDive, type DiveState } from "../travel/dive"
 import { tripCamera, tripView } from "../travel/camera"
 import type { TripState } from "../travel/TripLayer"
-import { readMapCamParam, readReviewParam, stepPlatform, type PlatformState, type PlatformView } from "../travel/platform"
+import { PLATFORM_VIEW, readMapCamParam, readReviewParam, stepPlatform, type PlatformState, type PlatformView } from "../travel/platform"
 import { HULL_XZ, inHull } from "./hull"
 import { setViewCamera } from "../view"
 
@@ -98,6 +98,59 @@ function extent(points: Float32Array) {
   return { minU, maxU, minV, maxV }
 }
 
+/**
+ * The map's fov (degrees) for this page: CAMERA.fovDeg when CAMERA.model is "perspective" (decision 77), the
+ * near-orthographic stand-in (PLATFORM_VIEW.mapFovDeg) under the ?ortho=1 dev flag or the orthographic model;
+ * ?mapcam=persp,<fov> overrides it. Below 1° the fit and the projection maths stay orthographic.
+ */
+export function mapFovFor(search: string): number {
+  if (new URLSearchParams(search).get("ortho") === "1") return PLATFORM_VIEW.mapFovDeg
+  const forced = readMapCamParam(search)
+  if (forced !== null) return forced
+  return CAMERA.model === "perspective" ? CAMERA.fovDeg : PLATFORM_VIEW.mapFovDeg
+}
+const PERSPECTIVE_MIN_DEG = 1
+
+const _rel = new THREE.Vector3()
+/**
+ * Perspective fit (decision 77): refine an orthographic fit (zoom = px per unit AT the focus plane, focus drawn
+ * at the anchor) until every point projects inside the framing rect (÷ FIT_MARGIN) through the perspective camera
+ * that CamParams stand for (look = focus − anchor / zoom, eye D = H / (2 zoom tan(fov / 2)) back): dolly by the
+ * fit factor, slide the focus so the points' box is centred. Basis (_right/_up/_dir) must be set. ≤ 16 rounds.
+ */
+function perspectiveFit(points: Float32Array, zoom0: number, focus: THREE.Vector3, ax: number, ay: number, r: FrameRect,
+  W: number, H: number, fovDeg: number): number {
+  const t = Math.tan((fovDeg * DEG) / 2), f = H / (2 * t)
+  const rcx = (r.x0 + r.x1) / 2, rcy = (r.y0 + r.y1) / 2
+  const rw = (r.x1 - r.x0) / FIT_MARGIN, rh = (r.y1 - r.y0) / FIT_MARGIN
+  let zoom = zoom0
+  for (let it = 0; it < 16; it++) {
+    const D = H / (2 * zoom * t)
+    // eye = look − forward × D = look + _dir × D (_dir is the camera's +Z, pointing back).
+    const ex = focus.x - _right.x * ax / zoom + _up.x * ay / zoom + _dir.x * D
+    const ey = focus.y - _right.y * ax / zoom + _up.y * ay / zoom + _dir.y * D
+    const ez = focus.z - _right.z * ax / zoom + _up.z * ay / zoom + _dir.z * D
+    let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity, behind = false
+    for (let i = 0; i < points.length; i += 3) {
+      _rel.set(points[i]! - ex, points[i + 1]! - ey, points[i + 2]! - ez)
+      const zv = -_rel.dot(_dir)
+      if (zv < D * 0.05) { behind = true; break }
+      const sx = W / 2 + f * _rel.dot(_right) / zv, sy = H / 2 - f * _rel.dot(_up) / zv
+      if (sx < x0) x0 = sx
+      if (sx > x1) x1 = sx
+      if (sy < y0) y0 = sy
+      if (sy > y1) y1 = sy
+    }
+    if (behind) { zoom *= 0.7; continue }
+    const k = Math.min(rw / Math.max(1e-6, x1 - x0), rh / Math.max(1e-6, y1 - y0))
+    const dx = (x0 + x1) / 2 - rcx, dy = (y0 + y1) / 2 - rcy
+    focus.addScaledVector(_right, dx / zoom).addScaledVector(_up, -dy / zoom)
+    zoom *= k
+    if (Math.abs(k - 1) < 1e-4 && Math.abs(dx) < 0.25 && Math.abs(dy) < 0.25) break
+  }
+  return zoom
+}
+
 export function CameraRig({
   reducedMotion,
   pitchDeg = CAMERA.pitchDeg,
@@ -145,6 +198,8 @@ export function CameraRig({
   const lastTouchMs = useTouchGestures(gl.domElement, touchApi)
   const pitch = pitchDeg * DEG
   const yaw = yawDeg * DEG
+  // The map's fov (decision 77: perspective, CAMERA.fovDeg; ?ortho=1 dev flag: the orthographic look).
+  const [mapFov] = useState(() => (typeof window === "undefined" ? CAMERA.fovDeg : mapFovFor(window.location.search)))
 
   const effZoom = () => fitZoom.current * userZoom.current
   const emitState = () => {
@@ -173,15 +228,7 @@ export function CameraRig({
     const pts = size.width < FRAMING.mobileBreakpointPx ? phoneFitPoints(fitPoints, pivot[1] * 2) : fitPoints
     const e = extent(pts)
     const zoom = Math.min(rw / ((e.maxU - e.minU) * FIT_MARGIN), rh / ((e.maxV - e.minV) * FIT_MARGIN))
-    fitZoom.current = zoom
-    fitted.current = true
-
-    if (islandPoints) {
-      const isl = extent(islandPoints)
-      const islandZoom = Math.min(rw / ((isl.maxU - isl.minU) * FIT_MARGIN), rh / ((isl.maxV - isl.minV) * FIT_MARGIN))
-      minFactor.current = Math.min(1, islandZoom / zoom)
-    }
-
+    let fitZ = zoom
     // Focus = the content's camera-plane centre, placed at the pivot's depth.
     const [px, py, pz] = pivot
     const uP = px * _right.x + py * _right.y + pz * _right.z
@@ -189,18 +236,31 @@ export function CameraRig({
     const uc = (e.minU + e.maxU) / 2, vc = (e.minV + e.maxV) / 2
     baseFocus.current.set(px, py, pz).addScaledVector(_right, uc - uP).addScaledVector(_up, vc - vP)
     anchor.current = { x: (r.x0 + r.x1) / 2 - size.width / 2, y: (r.y0 + r.y1) / 2 - size.height / 2 }
+    // Perspective map (decision 77): the same framing, refined through the perspective camera (nearer parts
+    // draw larger, so the dolly backs off until the whole core fits the rect again).
+    const persp = mapFov >= PERSPECTIVE_MIN_DEG
+    if (persp) fitZ = perspectiveFit(pts, zoom, baseFocus.current, anchor.current.x, anchor.current.y, r, size.width, size.height, mapFov)
+    fitZoom.current = fitZ
+    fitted.current = true
+
+    if (islandPoints) {
+      const isl = extent(islandPoints)
+      let islandZoom = Math.min(rw / ((isl.maxU - isl.minU) * FIT_MARGIN), rh / ((isl.maxV - isl.minV) * FIT_MARGIN))
+      if (persp) islandZoom = perspectiveFit(islandPoints, islandZoom, baseFocus.current.clone(), anchor.current.x, anchor.current.y, r, size.width, size.height, mapFov)
+      minFactor.current = Math.min(1, islandZoom / fitZ)
+    }
     focus.current.copy(baseFocus.current)
     userZoom.current = 1
     // Published for other scene parts (subway √zoom width, label tiers, trains). `focus`
     // is the live world point framed at the view's centre (window-light distance fade).
-    camera.userData.fitZoom = zoom
+    camera.userData.fitZoom = fitZ
     camera.userData.focus = focus.current
     if (startView) {
       focus.current.set(startView.x, startView.y, startView.z)
       userZoom.current = Math.min(ZOOM.maxOverCore, Math.max(minFactor.current, startView.zoom))
     }
     emitState()
-  }, [camera, size, fitPoints, islandPoints, pivot, pitch, yaw, startView]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [camera, size, fitPoints, islandPoints, pivot, pitch, yaw, startView, mapFov]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // Zoom / pan / reset input on the canvas (A4; unchanged behaviour).
   useEffect(() => {
@@ -308,12 +368,13 @@ export function CameraRig({
     if (!platform) return
     // Dev review flags (travel/platform.ts): ?review=persp,… (a free perspective camera), ?mapcam=persp[,fov].
     platform.review = readReviewParam(window.location.search)
-    const mapFov = readMapCamParam(window.location.search)
-    if (mapFov !== null) platform.mapFovDeg = mapFov
+    platform.mapFovDeg = mapFov
     platform.invalidate = invalidate
     platform.canvas = gl.domElement
     return () => { platform.invalidate = null; platform.canvas = null; gl.domElement.style.pointerEvents = "" }
-  }, [platform, invalidate, gl])
+  }, [platform, invalidate, gl, mapFov])
+  // S1's pure projection maths (getLabelRect / getStationRect, travel/dive.ts) follow the map's camera.
+  useEffect(() => { setProjectionFov(mapFov >= PERSPECTIVE_MIN_DEG ? mapFov : 0) }, [mapFov])
   const onPlatform = useRef(false)
 
   // Apply zoom + placement (+ eased parallax) every frame. Refs only, no React state.
