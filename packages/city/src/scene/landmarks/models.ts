@@ -73,9 +73,9 @@ const esb: ModelSpec = {
   windows: { density: 1.4, grid: [4, ESB_STOREY, 0], boost: [72 * ESB_STOREY, 1250 * FT, 1.3], warm: [72 * ESB_STOREY, 1050 * FT, 0.07] },
   place: "box",
   lights: [
-    { kind: "flood", color: C.red, intensity: 0.92, y: [72 * ESB_STOREY - 1, 81 * ESB_STOREY + 1], top: 0.8, piers: [4, 0.3], glow: 0.85 },
-    { kind: "flood", color: C.white, intensity: 0.9, y: [81 * ESB_STOREY - 1, ESB_Y86 + 1], top: 0.85, piers: [4, 0.3], glow: 0.7 },
-    { kind: "flood", color: C.blue, intensity: 0.95, y: [ESB_Y86 - 1, ESB_Y_SHAFT + 1], top: 0.85, glow: 1 },
+    { kind: "flood", color: C.red, intensity: 0.95, y: [72 * ESB_STOREY - 1, 81 * ESB_STOREY + 1], bottom: 1, top: 0.78, piers: [4, 0.3, 0.25], glow: 0.85 },
+    { kind: "flood", color: C.white, intensity: 0.92, y: [81 * ESB_STOREY - 1, ESB_Y86 + 1], bottom: 1, top: 0.82, piers: [4, 0.3, 0.25], glow: 0.7 },
+    { kind: "flood", color: C.blue, intensity: 0.95, y: [ESB_Y86 - 1, ESB_Y_SHAFT + 1], bottom: 1, top: 0.85, glow: 1 },
     { kind: "spire", color: C.white, intensity: 0.95, y: [ESB_Y_SHAFT, 1454 * FT], base: 0.7, beaconM: 0, blink: false, glow: 0.6 },
   ],
   build(m, fp) {
@@ -129,7 +129,7 @@ const owtc: ModelSpec = {
   windows: { density: 1.2 },
   place: "box",
   lights: [
-    { kind: "flood", color: C.ledWhite, intensity: 0.75, y: [OWTC_Y.par - 1, OWTC_Y.par + 6], top: 1, glow: 0.5 },
+    { kind: "flood", color: C.ledWhite, intensity: 0.75, y: [OWTC_Y.par - 1, OWTC_Y.par + 6], bottom: 1, top: 1, glow: 0.5 },
     { kind: "spire", color: C.ledWhite, intensity: 1, y: [OWTC_Y.par + 5, OWTC_Y.tip], base: 0.6, beaconM: 8, blink: true, glow: 1 },
     { kind: "edge", color: C.ledWhite, intensity: 0.5, y: [OWTC_Y.base, OWTC_Y.roof], dir: 1, widthPx: 1, glow: 0 },
     { kind: "edge", color: C.ledWhite, intensity: 0.5, y: [OWTC_Y.base, OWTC_Y.roof], dir: -1, widthPx: 1, glow: 0 },
@@ -177,7 +177,7 @@ const chrysler: ModelSpec = {
   windows: { density: 1.0, grid: [4, CHR_STOREY, 0] },
   place: "box",
   lights: [
-    { kind: "chevron", color: C.goldWhite, intensity: 0.95, y: [CHR_Y_CROWN, 925 * FT], count: CHR_RINGS, wallFrac: CHR_WALL, thickness: 0.32, fill: 0.22, glow: 0.9 },
+    { kind: "chevron", color: C.goldWhite, intensity: 1, y: [CHR_Y_CROWN, 925 * FT], count: CHR_RINGS, wallFrac: CHR_WALL, thickness: 0.42, fill: 0.35, glow: 1.3 },
   ],
   build(m, fp) {
     const s = CHR_STOREY
@@ -288,7 +288,8 @@ const p432: ModelSpec = {
 //     stacked masses step in on both sides to the top, ~1 : 0.85 : 0.73 : 0.54 of the width,
 //     with tops at ~0.48, 0.73 and 0.89 of the height; vertical fins on every face.
 // Crown lights (C3, decision 6: a bright white crown): the upper 55% of the top mass (the
-// fourth mass, 0.89 → 1.0 of the height, below) as one sharp-edged band, the fins showing through.
+// fourth mass, 0.89 → 1.0 of the height, below) as one sharp-edged band, brightest at the top,
+// the fins (FIN_SPACING_M / FIN_WIDTH in modelShader.ts) reading as dark lines through it.
 const JPMC_TOP = 1388 * FT
 const jpmc: ModelSpec = {
   name: "270 Park Avenue",
@@ -296,7 +297,7 @@ const jpmc: ModelSpec = {
   windows: { density: 1.0 },
   place: "box",
   lights: [
-    { kind: "flood", color: C.ledWhite, intensity: 0.95, y: [JPMC_TOP * (0.89 + 0.11 * 0.45), JPMC_TOP + 1], top: 1, piers: [3, 0.28], glow: 1 },
+    { kind: "flood", color: C.ledWhite, intensity: 1, y: [JPMC_TOP * (0.89 + 0.11 * 0.45), JPMC_TOP + 1], bottom: 0.5, top: 1, piers: [3, 0.28, 0.5], glow: 1 },
   ],
   build(m, fp) {
     const W = fp.w, D = fp.d

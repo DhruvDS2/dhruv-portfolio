@@ -16,13 +16,15 @@
 // crownLight() draws flood bands, spires + beacon, chamfer edges and chevrons keyed to the
 // model's real heights. Theme: uDay (theme.ts, 0 night / 1 day) mixes the body colours to the
 // light palette and fades the crown lights to DAY_LIGHT.
-// Glow (CrownGlow.tsx): landmarkFragmentShader(specs, { glow: true }) is the bloom source. It is
-// drawn over the lit triangles only, with depthFunc EQUAL against this mesh's own depth, so both
-// vertex shaders declare `invariant gl_Position` (identical depth in both programs).
+// Glow (CrownGlow.tsx): landmarkVertexShader({ glow: true }) + landmarkFragmentShader(specs,
+// { glow: true }) are the bloom source, drawn over the lit triangles only with depthFunc LEQUAL
+// against the frame's depth, nudged GLOW_DEPTH_BIAS world units toward the camera. (EQUAL with
+// `invariant gl_Position` held at close range but not at the overview on ANGLE/Metal: the two
+// programs differ in their live varyings, and the position math rounds differently.)
 import { WINDOW_COMMON_GLSL, WINDOW_LIGHTS_GLSL } from "../shaders/windows"
 import { PART, PART_STRIDE } from "./mesh"
 import type { ModelSpec } from "./models"
-import { packLight } from "./lights"
+import { SPIRE_MIN_PX, packLight } from "./lights"
 
 const f = (v: number) => {
   const s = String(Number(v.toFixed(5)))
@@ -39,7 +41,7 @@ const hexVec3 = (hex: string) => {
 function lightTables(specs: ModelSpec[]) {
   const nM = Math.max(1, specs.length)
   const base: number[] = []
-  const col: string[] = [], a: string[] = [], b: string[] = [], glow: string[] = []
+  const col: string[] = [], a: string[] = [], b: string[] = [], c: string[] = [], glow: string[] = []
   for (const s of specs) {
     base.push(col.length)
     for (const l of s.lights ?? []) {
@@ -47,17 +49,19 @@ function lightTables(specs: ModelSpec[]) {
       col.push(hexVec3(l.color))
       a.push(`vec4(${p.a.map(f).join(", ")})`)
       b.push(`vec4(${p.b.map(f).join(", ")})`)
+      c.push(`vec4(${p.c.map(f).join(", ")})`)
       glow.push(f(l.glow))
     }
   }
   const nL = Math.max(1, col.length)
-  if (col.length === 0) { col.push("vec3(0.0)"); a.push("vec4(0.0)"); b.push("vec4(0.0)"); glow.push("0.0") }
+  if (col.length === 0) { col.push("vec3(0.0)"); a.push("vec4(0.0)"); b.push("vec4(0.0)"); c.push("vec4(0.0)"); glow.push("0.0") }
   if (base.length === 0) base.push(0)
   return /* glsl */ `
   const int LM_LIGHT_BASE[${nM}] = int[${nM}](${base.join(", ")});
   const vec3 LM_LIGHT_COL[${nL}] = vec3[${nL}](${col.join(", ")});
   const vec4 LM_LIGHT_A[${nL}] = vec4[${nL}](${a.join(", ")});
   const vec4 LM_LIGHT_B[${nL}] = vec4[${nL}](${b.join(", ")});
+  const vec4 LM_LIGHT_C[${nL}] = vec4[${nL}](${c.join(", ")});
   const float LM_LIGHT_GLOW[${nL}] = float[${nL}](${glow.join(", ")});
   `
 }
@@ -78,9 +82,12 @@ function tables(specs: ModelSpec[]) {
   `
 }
 
-export function landmarkVertexShader() {
+/** World units the glow source is pulled toward the camera (depth step ≈ 0.007 units at ±60 km). */
+const GLOW_DEPTH_BIAS = 1.5
+
+export function landmarkVertexShader(opts: { glow?: boolean } = {}) {
   return /* glsl */ `
-  invariant gl_Position;  // the glow source depth-tests EQUAL against this mesh (CrownGlow.tsx)
+  invariant gl_Position;
   attribute vec4 aSite;   // model origin x, z (L2 group space), roof metres, rise delay
   attribute vec3 aFace;   // window face: x, z of a point on its centre line, half width (0 = unbounded; < 0 = unbounded, |z| for crown edges)
   attribute vec2 aStyle;  // model index, part + ${PART_STRIDE} × crown light slot
@@ -107,6 +114,16 @@ export function landmarkVertexShader() {
     float eased = 1.0 - pow(1.0 - progress, 3.0);
     vec3 pos = position;
     pos.y *= uVScale * eased;
+    // Lit masts (C3) at least SPIRE_MIN_PX wide on screen: push their thin top out from the
+    // model's axis (aSite.xy, where both spires stand). Identical in the glow source's program.
+    int ps0 = int(aStyle.y + 0.5);
+    float ppu = length(uWinScreenX); // framebuffer px per world unit (0 before the first frame)
+    if (ppu > 1e-6 && ps0 >= ${PART_STRIDE} && ps0 - (ps0 / ${PART_STRIDE}) * ${PART_STRIDE} == ${PART.mast}) {
+      vec2 off = pos.xz - aSite.xy;
+      float r = length(off);
+      float minR = 0.5 * ${f(SPIRE_MIN_PX)} * uWinPanePx / ppu;
+      if (r > 1e-4 && r < minR) pos.xz = aSite.xy + off * (minR / r);
+    }
 
     // Normals under the y scale: inverse transpose of diag(1, s, 1).
     vec3 n = normal;
@@ -130,6 +147,7 @@ export function landmarkVertexShader() {
     vWinP = vPart == ${PART.mast} ? 0.0 : windowDensity(aSite.z, origin, 0.0) * smoothstep(0.85, 1.0, eased);
 
     gl_Position = projectionMatrix * viewMatrix * wp;
+    ${opts.glow ? `gl_Position.z += projectionMatrix[2][2] * ${f(GLOW_DEPTH_BIAS)} * gl_Position.w; // glow source: a hair toward the camera` : ""}
   }
 `
 }
@@ -177,7 +195,6 @@ export function landmarkFragmentShader(specs: ModelSpec[], opts: { glow?: boolea
   const float GRID_FRAME = 0.35;   // 432 Park: frame share of each 15 ft 6 in bay (10 ft openings)
   const float GRID_LIFT = 0.4;
   const float DAY_LIGHT = 0.06;    // crown lights in daytime (uDay = 1): near-off
-  const float PIER_DARK = 0.22;    // flood piers read this much darker than the lit bays
   const float BEACON_BLINK = 0.35; // One WTC's beacon dips this far …
   const float BEACON_PERIOD_S = 2.4; // … once per period (uWinTime: frozen under reduced motion)
 
@@ -206,8 +223,8 @@ export function landmarkFragmentShader(specs: ModelSpec[], opts: { glow?: boolea
       if (!side) return vec4(0.0);
       float fh = abs(dH.x) + abs(dH.y);
       float band = smoothstep(A.z - fh, A.z + fh, vHM) * (1.0 - smoothstep(A.w - fh, A.w + fh, vHM));
-      amt = band * mix(1.0, B.x, clamp(h, 0.0, 1.0));
-      if (B.y > 0.0) amt *= 1.0 - PIER_DARK * stripe(u / B.y, B.z);
+      amt = band * mix(B.w, B.x, clamp(h, 0.0, 1.0));
+      if (B.y > 0.0) amt *= 1.0 - LM_LIGHT_C[li].x * stripe(u / B.y, B.z);
     } else if (kind == 2) {           // spire: every face, ramping up to the tip; beacon on top
       float r = clamp(h, 0.0, 1.0);
       amt = mix(B.x, 1.0, r * r);

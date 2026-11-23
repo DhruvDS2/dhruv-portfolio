@@ -37,10 +37,12 @@ interface LightBase {
 /** Side faces lit as a band (floodlit setbacks): sharp top/bottom edges, optional pier lines. */
 export interface FloodLight extends LightBase {
   kind: "flood"
-  /** Brightness at the band's top relative to its bottom (floodlights stand on the terrace below). */
+  /** Brightness at the band's bottom and top (linear in between): floodlights on the terrace
+   *  below read bottom-bright (ESB); a lit crown reads top-bright (270 Park). */
+  bottom: number
   top: number
-  /** Vertical pier lines: (spacing m, width share of a bay); they read darker than the bays. */
-  piers?: readonly [number, number]
+  /** Vertical pier lines: (spacing m, width share of a bay, how much darker than the bays). */
+  piers?: readonly [number, number, number]
 }
 
 /** Every face lit, ramping up the mast to the tip; an optional beacon (and blink) at the very top. */
@@ -63,6 +65,10 @@ export interface EdgeLight extends LightBase {
   widthPx: number
 }
 
+/** Lit masts (spire kind) are drawn at least this wide on screen (CSS px): a sub-pixel antenna
+ *  would otherwise flicker in and out; the shader widens only the thin top of the mast. */
+export const SPIRE_MIN_PX = 2
+
 /** One chevron per face on each of `count` stacked rings (Chrysler's terraced crown). */
 export interface ChevronLight extends LightBase {
   kind: "chevron"
@@ -79,14 +85,17 @@ export type CrownLight = FloodLight | SpireLight | EdgeLight | ChevronLight
 
 export const LIGHT_KIND = { flood: 1, spire: 2, edge: 3, chevron: 4 } as const
 
-/** GLSL table rows for one light: A = (kind, intensity, y0, y1), B = kind params, glow. */
-export function packLight(l: CrownLight): { a: [number, number, number, number]; b: [number, number, number, number] } {
-  const a: [number, number, number, number] = [LIGHT_KIND[l.kind], l.intensity, l.y[0], l.y[1]]
+type V4 = [number, number, number, number]
+
+/** GLSL table rows for one light: A = (kind, intensity, y0, y1), B and C = kind params. */
+export function packLight(l: CrownLight): { a: V4; b: V4; c: V4 } {
+  const a: V4 = [LIGHT_KIND[l.kind], l.intensity, l.y[0], l.y[1]]
+  const z: V4 = [0, 0, 0, 0]
   switch (l.kind) {
-    case "flood": return { a, b: [l.top, l.piers?.[0] ?? 0, l.piers?.[1] ?? 0, 0] }
-    case "spire": return { a, b: [l.base, l.beaconM, l.blink ? 1 : 0, 0] }
-    case "edge": return { a, b: [l.dir, l.widthPx, 0, 0] }
-    case "chevron": return { a, b: [l.count, l.wallFrac, l.thickness, l.fill] }
+    case "flood": return { a, b: [l.top, l.piers?.[0] ?? 0, l.piers?.[1] ?? 0, l.bottom], c: [l.piers?.[2] ?? 0, 0, 0, 0] }
+    case "spire": return { a, b: [l.base, l.beaconM, l.blink ? 1 : 0, 0], c: z }
+    case "edge": return { a, b: [l.dir, l.widthPx, 0, 0], c: z }
+    case "chevron": return { a, b: [l.count, l.wallFrac, l.thickness, l.fill], c: z }
   }
 }
 
@@ -97,8 +106,14 @@ export function packLight(l: CrownLight): { a: [number, number, number, number];
 /** The glow source lives on this layer only: the camera never sees it in the city's own passes. */
 export const GLOW_LAYER = 13
 
-/** Bloom look (tuning, C3). levels: mip steps (reach ≈ 2^levels device px); intensity: light added. */
-export const GLOW = { levels: 6, radius: 0.8, intensity: 2.2, dayCutoff: 0.995 } as const
+/**
+ * Bloom look (tuning, C3). levels: mip steps (reach ≈ 2^levels device px), radius: their mix
+ * (postprocessing MipmapBlurPass), intensity: × the blurred crown light added to the frame,
+ * core: the share of it kept on the lit crown itself (its colours stay readable), farBoost: × the
+ * intensity at the default overview (zoomFactor ≤ 1, crowns a few px wide), easing to × 1 by
+ * zoomFactor 3, dayCutoff: the pass is skipped from this uDay on.
+ */
+export const GLOW = { levels: 5, radius: 0.75, intensity: 6, core: 0.3, farBoost: 1.8, dayCutoff: 0.995 } as const
 
 /** Reads ?landmarkGlow once: 0 / false / off / no turn the glow off; anything else = `defaultOn`. */
 export function readGlowFlag(param: string, defaultOn: boolean): boolean {

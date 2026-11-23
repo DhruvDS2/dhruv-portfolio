@@ -16,10 +16,9 @@
 // mipmap-blur bloom SelectiveBloomEffect extends) on a selection we mask ourselves:
 //   1. keep the finished frame: canvas → texture (copyTexSubImage2D, not a draw call);
 //   2. clear the canvas COLOUR only and draw the glow source (the lit crown triangles, the crown
-//      light alone) with depthFunc EQUAL against the frame's own depth buffer: only crown pixels
-//      that survived the depth test in the real frame light up, so towers in front occlude the
-//      glow exactly like SelectiveBloom's EqualDepth mask (both vertex shaders declare
-//      `invariant gl_Position`);
+//      light alone) against the frame's own depth buffer (LEQUAL, the source nudged 1.5 units
+//      toward the camera): only crown pixels that are front-most in the real frame light up, so
+//      towers in front occlude the glow, like SelectiveBloom's EqualDepth mask;
 //   3. canvas → source texture; BloomEffect.update() blurs it (mipmap blur, no luminance pass);
 //   4. one full-screen draw puts back frame + bloom × intensity (display space, no colour change).
 // Skipped (zero cost) in daytime (uDay ≈ 1) and on frames that aren't frameloop "always" (S1's
@@ -39,20 +38,26 @@ const compositeFragment = /* glsl */ `
   uniform sampler2D uFrame;
   uniform sampler2D uBloom;
   uniform float uIntensity;
+  uniform float uCore;      // share of the bloom kept over the lit crown itself (keeps its colours)
+  uniform sampler2D uSource;
   varying vec2 vUv;
   void main() {
-    gl_FragColor = vec4(texture2D(uFrame, vUv).rgb + texture2D(uBloom, vUv).rgb * uIntensity, 1.0);
+    vec3 src = texture2D(uSource, vUv).rgb;
+    float onCrown = clamp(max(src.r, max(src.g, src.b)) * 3.0, 0.0, 1.0);
+    vec3 glow = texture2D(uBloom, vUv).rgb * uIntensity * mix(1.0, uCore, onCrown);
+    gl_FragColor = vec4(texture2D(uFrame, vUv).rgb + glow, 1.0);
   }
 `
 
 export default function CrownGlow({ source }: { source: RefObject<THREE.Mesh | null> }) {
   const pass = useMemo(() => {
-    const bloom = new BloomEffect({ mipmapBlur: true, levels: GLOW.levels, radius: GLOW.radius, intensity: GLOW.intensity, luminanceThreshold: 0 })
+    const G = GLOW
+    const bloom = new BloomEffect({ mipmapBlur: true, levels: G.levels, radius: G.radius, intensity: G.intensity, luminanceThreshold: 0 })
     bloom.luminancePass.enabled = false // the source is crown light only: no threshold needed
     const composite = new THREE.ShaderMaterial({
       vertexShader: compositeVertex,
       fragmentShader: compositeFragment,
-      uniforms: { uFrame: { value: null as THREE.Texture | null }, uBloom: { value: null as THREE.Texture | null }, uIntensity: { value: GLOW.intensity } },
+      uniforms: { uFrame: { value: null as THREE.Texture | null }, uBloom: { value: null as THREE.Texture | null }, uIntensity: { value: G.intensity }, uCore: { value: G.core }, uSource: { value: null as THREE.Texture | null } },
       depthTest: false, depthWrite: false, blending: THREE.NoBlending,
     })
     const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), composite)
@@ -63,13 +68,16 @@ export default function CrownGlow({ source }: { source: RefObject<THREE.Mesh | n
       bloom, composite, quad, scene, camera: new THREE.OrthographicCamera(),
       frame: null as THREE.FramebufferTexture | null,
       src: null as THREE.WebGLRenderTarget | null,
-      size: new THREE.Vector2(), w: 0, h: 0, ready: false,
+      size: new THREE.Vector2(), w: 0, h: 0, ready: false, intensity: G.intensity,
       clear: new THREE.Color(),
     }
   }, [])
+  // Dispose AND forget the targets, so a remount (StrictMode's dev double effect) rebuilds them
+  // instead of copying into a deleted texture.
   useEffect(() => () => {
     pass.bloom.dispose(); pass.composite.dispose(); pass.quad.geometry.dispose()
     pass.frame?.dispose(); pass.src?.dispose()
+    pass.frame = null; pass.src = null; pass.w = 0; pass.h = 0; pass.ready = false
   }, [pass])
 
   useFrame((state, delta) => {
@@ -79,6 +87,10 @@ export default function CrownGlow({ source }: { source: RefObject<THREE.Mesh | n
     if (state.frameloop !== "always") return
     if (themeUniforms.uDay.value >= GLOW.dayCutoff) return
     const { gl, scene, camera } = state
+    // Stronger at the overview, where each crown is a few px wide (camera.userData from CameraRig).
+    const zf = typeof camera.userData.zoomFactor === "number" ? camera.userData.zoomFactor : 1
+    const far = 1 - Math.min(1, Math.max(0, (zf - 1) / 2))
+    pass.composite.uniforms.uIntensity.value = pass.intensity * (1 + (GLOW.farBoost - 1) * far * far * (3 - 2 * far))
 
     if (!pass.ready) {
       const half = gl.extensions.has("EXT_color_buffer_float") || gl.extensions.has("EXT_color_buffer_half_float")
@@ -95,6 +107,7 @@ export default function CrownGlow({ source }: { source: RefObject<THREE.Mesh | n
       pass.bloom.setSize(w, h)
       pass.composite.uniforms.uFrame.value = pass.frame
       pass.composite.uniforms.uBloom.value = pass.bloom.texture
+      pass.composite.uniforms.uSource.value = pass.src.texture
       pass.w = w; pass.h = h
     }
 
@@ -106,7 +119,7 @@ export default function CrownGlow({ source }: { source: RefObject<THREE.Mesh | n
       gl.setRenderTarget(null)
       // 1. The finished frame.
       gl.copyFramebufferToTexture(pass.frame)
-      // 2. Glow source on the cleared colour buffer, depth-tested EQUAL against the frame's depth.
+      // 2. Glow source on the cleared colour buffer, depth-tested against the frame's depth.
       gl.setClearColor(0x000000, 1)
       gl.clear(true, false, false)
       scene.background = null // a Color background would clear the depth too

@@ -41,10 +41,7 @@ export function LandmarkModels(props: LandmarkModelsProps) {
   return go ? <Models {...props} /> : null
 }
 
-/**
- * The glow source: the lit triangles of the LANDMARK_GLOW models whose light has glow > 0, copied
- * verbatim (same vertices, same order, so the EQUAL depth test against the main draw holds).
- */
+/** The glow source: the lit triangles of the LANDMARK_GLOW models whose light has glow > 0, copied verbatim. */
 function glowGeometry(scene: LandmarkScene): THREE.BufferGeometry | null {
   const glowIds: readonly string[] = LANDMARK_GLOW.ids
   const keep: number[] = []
@@ -121,17 +118,18 @@ function Models({ city, reducedMotion = false, verticalScale = VERTICAL.scaleDef
     },
   }), [scene]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Glow source: same vertex shader and the SAME uniform objects as the main material, depth
-  // EQUAL (CrownGlow.tsx). Never in the city's own passes: its only layer is GLOW_LAYER.
+  // Glow source: the same vertex shader (+ a tiny depth bias toward the camera) and the SAME uniform
+  // objects as the main material, depth LEQUAL against the frame (CrownGlow.tsx). Never in the
+  // city's own passes: its only layer is GLOW_LAYER.
   const glow = useMemo(() => {
     if (!glowOn) return null
     const geo = glowGeometry(scene)
     if (!geo) return null
     const mat = new THREE.ShaderMaterial({
-      vertexShader: landmarkVertexShader(),
+      vertexShader: landmarkVertexShader({ glow: true }),
       fragmentShader: landmarkFragmentShader(scene.models.map(m => m.spec), { glow: true }),
       uniforms: material.uniforms,
-      depthFunc: THREE.EqualDepth,
+      depthFunc: THREE.LessEqualDepth,
       depthWrite: false,
     })
     return { geo, mat }
