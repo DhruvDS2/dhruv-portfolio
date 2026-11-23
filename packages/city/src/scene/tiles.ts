@@ -11,8 +11,8 @@
 // city.bin itself (CityData.data) is untouched: landmarks, labels and zones keep their indices.
 import type { CityData } from "../loaders"
 
-/** Tile edge, metres along and across the street grid. ~33 tiles cover Battery → 110th St. */
-export const TILE_M = 1200
+/** Tile edge, metres along and across the street grid (~24 tiles cover the Battery → 110th St). */
+export const TILE_M = 1500
 export const TILE_FIELDS = 7
 
 export interface CityTiles {

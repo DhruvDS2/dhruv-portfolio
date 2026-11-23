@@ -11,6 +11,7 @@
  *            DOM draw calls (median/max) and fps over the last 2 s
  *   travel   "/" → window.__travel.openZone("experience") (the real trip), desktop + phone: fps and
  *            draw calls over the whole trip, and at rest for 2 s after it ends
+ *   travelprof  the trip again with a CPU profile: every long task during it and its hottest functions
  *   rm       reduced motion close-up (Times Sq): two frames 2.5 s apart must be identical
  * Per-frame draw calls are counted by wrapping the WebGL draw calls (the same counter as
  * docs/screens/p6/probe.mjs), canvases in the document only.
@@ -167,6 +168,44 @@ for (const suite of SUITES_ARG.split(",")) {
       const fr = await frames(page)
       out.captures[`travel ${vp}`] = { trip, restBefore: rest, during: stats(fr, start, end), dprDuring, dprRestAfter: dprRest, wallSeconds: Math.round(end - start) / 1000, errors: uniq(rec.errors), pageErrors: uniq(rec.pageErrors) }
       log("travel", vp, JSON.stringify(out.captures[`travel ${vp}`].during), "rest", JSON.stringify(rest), "dpr during", JSON.stringify(dprDuring), "after", dprRest)
+      await ctx.close()
+    }
+  }
+
+  if (suite === "travelprof") {
+    // The trip's long frames, attributed: CPU profile (CDP, 100 µs) over "/" → openZone("experience"),
+    // every task > 50 ms during the trip with the functions holding the most samples inside it.
+    for (const vp of ["desktop", "mobile"]) {
+      const { ctx, page, rec } = await newPage(browser, vp)
+      await page.addInitScript(() => {
+        window.__c2lt = []
+        try { new PerformanceObserver(l => { for (const e of l.getEntries()) window.__c2lt.push([Math.round(e.startTime), Math.round(e.duration)]) }).observe({ type: "longtask", buffered: true }) } catch {}
+      })
+      await page.goto(`${BASE}/`, { waitUntil: "commit", timeout: 60000 })
+      await page.waitForFunction(() => window.__travel?.ready() === true, null, { timeout: 120000, polling: 250 })
+      await page.waitForTimeout(3000)
+      const cdp = await ctx.newCDPSession(page)
+      await cdp.send("Profiler.enable")
+      await cdp.send("Profiler.setSamplingInterval", { interval: 100 })
+      await cdp.send("Profiler.start")
+      const start = await page.evaluate(() => { window.__c2mark = () => { const t = performance.now(); while (performance.now() - t < 3) {} return t }; const m = window.__c2mark(); window.__travel.openZone("experience"); return m })
+      await page.waitForFunction(() => { const t = window.__travel.trips(); return t.length > 0 && t[t.length - 1].endedAt !== null && !window.__travel.busy() }, null, { timeout: 60000, polling: 100 })
+      const end = await page.evaluate(() => performance.now())
+      const { profile } = await cdp.send("Profiler.stop")
+      const lts = (await page.evaluate(() => window.__c2lt)).filter(([t]) => t >= start && t <= end)
+      const byId = new Map(profile.nodes.map(n => [n.id, n]))
+      let ts = profile.startTime
+      const samples = profile.samples.map((id, i) => { ts += profile.timeDeltas[i]; return [ts, id] })
+      const mark = samples.find(([, id]) => byId.get(id).callFrame.functionName.includes("__c2mark"))
+      const off = mark ? start - mark[0] / 1000 : 0
+      const label = cf => `${cf.functionName || "(anon)"} ${cf.url.replace(/^.*\/chunks\//, "")}:${cf.lineNumber}:${cf.columnNumber}`
+      const tasks = lts.map(([s0, d]) => {
+        const m = new Map()
+        for (const [t, id] of samples) { const tt = t / 1000 + off; if (tt >= s0 && tt <= s0 + d) { const k = label(byId.get(id).callFrame); m.set(k, (m.get(k) || 0) + 0.1) } }
+        return { start: s0, duration: d, top: [...m].sort((a, b) => b[1] - a[1]).slice(0, 8).map(([k, v]) => [k, Math.round(v)]) }
+      })
+      out.captures[`travelprof ${vp}`] = { tripMs: Math.round(end - start), aligned: !!mark, tasks, errors: uniq(rec.errors), pageErrors: uniq(rec.pageErrors) }
+      log("travelprof", vp, JSON.stringify(tasks.map(t => [t.start - Math.round(start), t.duration, t.top.slice(0, 3)])))
       await ctx.close()
     }
   }

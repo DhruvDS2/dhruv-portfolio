@@ -10,7 +10,7 @@ import { fogUniforms } from "./shaders/fog"
 import { buildTiles, TILE_FIELDS, type CityTiles } from "./tiles"
 import { themeUniforms } from "../theme"
 import { landmarkScene } from "./landmarks/sites"
-import { sceneState } from "./landmarks/state"
+import { sceneState, whenIdle } from "./landmarks/state"
 import { zoneLevels, zoneScene } from "../zones/state"
 import { zoneAt } from "../zones/data"
 
@@ -25,6 +25,10 @@ const ZONE_CHUNK = 128
 // pick by camera distance, which never changes under this orthographic camera, so the switch is by
 // zoom). Both draw the same records with the same program: the swap is pixel-identical.
 export const TILE_ZOOM = 1.6
+// Draw-call budget (RULES: < 50 in all): when the frustum touches more tiles than this (a low, side-on
+// trip camera sees far down the island), the whole mesh is ONE call instead and culling wouldn't skip
+// most of the city anyway.
+export const MAX_TILE_DRAWS = 12
 const CULL_PAD_M = 40
 const _frustum = new THREE.Frustum()
 const _m = new THREE.Matrix4()
@@ -166,7 +170,7 @@ export function CityBuildings({
     const whole = new THREE.Mesh(geometry(0, count))
     whole.frustumCulled = false // the overview: everything is on screen
     whole.visible = false
-    const parts: { mesh: THREE.Mesh; cx: number; cz: number; r: number; hM: number; box: THREE.Box3; world: THREE.Box3 }[] = []
+    const parts: { mesh: THREE.Mesh; cx: number; cz: number; r: number; hM: number; box: THREE.Box3; world: THREE.Box3; inView: boolean }[] = []
     for (let k = 0; k < tiles.tiles.length; k += TILE_FIELDS) {
       const t = tiles.tiles
       const mesh = new THREE.Mesh(geometry(t[k], t[k + 1]))
@@ -174,7 +178,7 @@ export function CityBuildings({
       mesh.matrixAutoUpdate = false
       const [x0, x1, z0, z1, hM] = [t[k + 2], t[k + 3], t[k + 4], t[k + 5], t[k + 6]]
       const box = new THREE.Box3(new THREE.Vector3(x0, 0, z0), new THREE.Vector3(x1, 1, z1))
-      parts.push({ mesh, cx: (x0 + x1) / 2, cz: (z0 + z1) / 2, r: Math.hypot(x1 - x0, z1 - z0) / 2, hM, box, world: new THREE.Box3() })
+      parts.push({ mesh, cx: (x0 + x1) / 2, cz: (z0 + z1) / 2, r: Math.hypot(x1 - x0, z1 - z0) / 2, hM, box, world: new THREE.Box3(), inView: false })
     }
     whole.matrixAutoUpdate = false
     const dispose = () => {
@@ -246,11 +250,13 @@ export function CityBuildings({
   useEffect(() => () => built.dispose(), [built])
   useEffect(() => () => { material.dispose(); farMaterial.dispose() }, [material, farMaterial])
 
-  // Compile both programs without blocking the main thread (KHR_parallel_shader_compile via
-  // compileAsync), and draw only once they're ready (PERF-RUN, part 6). Without this the first frame
-  // waited on the link synchronously (three's checkShaderErrors → getProgramInfoLog).
+  // Compile without blocking the main thread (KHR_parallel_shader_compile via compileAsync), and draw
+  // only once ready (PERF-RUN, part 6). Without this the first frame waited on the link synchronously
+  // (three's checkShaderErrors → getProgramInfoLog). The far-tile program is only needed zoomed in, so it
+  // compiles later, at idle; until then far tiles use the full program (same pixels, more work).
   const { gl, camera, scene } = useThree()
   const ready = useRef(false)
+  const farReady = useRef(false)
   const drawnFlag = useRef(false)
   const zoneFilled = useRef(false)
   const zoneFill = useRef({ next: 0 })
@@ -261,16 +267,27 @@ export function CityBuildings({
     ready.current = false
     whole.material = material
     for (const p of parts) { p.mesh.material = material; p.mesh.visible = false }
-    // compile() only visits visible objects: the whole mesh (full program) + one tile (far program).
+    // compile() only visits visible objects: the whole mesh (the full program).
     whole.visible = true
-    parts[0].mesh.material = farMaterial
-    parts[0].mesh.visible = true
-    const done = gl.compileAsync(group, camera, scene)
+    const done = gl.compileAsync(whole, camera, scene)
     whole.visible = false
-    parts[0].mesh.visible = false
-    parts[0].mesh.material = material
-    done.catch(() => {}).then(() => { if (live) ready.current = true })
-    return () => { live = false }
+    farReady.current = false
+    let cancelIdle = () => {}
+    done.catch(() => {}).then(() => {
+      if (!live) return
+      ready.current = true
+      cancelIdle = whenIdle(() => {
+        if (!live) return
+        const t = parts[0].mesh
+        t.material = farMaterial
+        t.visible = true
+        const far = gl.compileAsync(t, camera, scene)
+        t.visible = false
+        t.material = material
+        far.catch(() => {}).then(() => { if (live) farReady.current = true })
+      }, 3000)
+    })
+    return () => { live = false; cancelIdle() }
   }, [gl, camera, scene, whole, parts, material, farMaterial])
 
   // Window uniforms right before each draw, so they match this frame's camera exactly (the pixel
@@ -313,22 +330,29 @@ export function CityBuildings({
       }
     }
 
-    // Overview: the one whole mesh. Zoomed in: the tiles (three culls the ones off screen); a tile all
-    // of whose buildings lie beyond the window fade (uWinFar, last frame's) takes the far program.
+    // Overview: the one whole mesh. Zoomed in: the tiles in the frustum (box test, then three's own
+    // sphere culling); a tile all of whose buildings lie beyond the window fade (uWinFar, last frame's)
+    // takes the far program. More than MAX_TILE_DRAWS tiles in view → the whole mesh again.
     if (ready.current) {
       const zf = typeof camera.userData.zoomFactor === "number" ? camera.userData.zoomFactor : 1
-      const tiled = zf >= TILE_ZOOM
-      whole.visible = !tiled
-      const fx = win.uWinFocusXZ.value.x, fz = win.uWinFocusXZ.value.y
-      const farM = win.uWinFar.value.y * UNITS_PER_METRE
+      let tiled = zf >= TILE_ZOOM
+      let inView = 0
       if (tiled) {
         camera.updateMatrixWorld() // this frame's pose (the rig moved it in its useFrame)
         _frustum.setFromProjectionMatrix(_m.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse))
+        for (const p of parts) {
+          // The layer's matrixWorld is last frame's (a lift moves it): CULL_PAD_M covers that much motion.
+          p.inView = _frustum.intersectsBox(p.world.copy(p.box).applyMatrix4(p.mesh.matrixWorld).expandByScalar(CULL_PAD_M))
+          if (p.inView) inView++
+        }
+        if (inView > MAX_TILE_DRAWS) tiled = false
       }
+      whole.visible = !tiled
+      const fx = win.uWinFocusXZ.value.x, fz = win.uWinFocusXZ.value.y
+      const farM = win.uWinFar.value.y * UNITS_PER_METRE
       for (const p of parts) {
-        // The layer's matrixWorld is last frame's (a lift moves it): CULL_PAD_M covers that much motion.
-        p.mesh.visible = tiled && _frustum.intersectsBox(p.world.copy(p.box).applyMatrix4(p.mesh.matrixWorld).expandByScalar(CULL_PAD_M))
-        if (p.mesh.visible) p.mesh.material = Math.hypot(p.cx - fx, p.cz - fz) - p.r > farM ? farMaterial : material
+        p.mesh.visible = tiled && p.inView
+        if (p.mesh.visible) p.mesh.material = farReady.current && Math.hypot(p.cx - fx, p.cz - fz) - p.r > farM ? farMaterial : material
       }
     }
 

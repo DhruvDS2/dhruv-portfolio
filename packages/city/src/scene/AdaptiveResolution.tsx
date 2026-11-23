@@ -12,9 +12,11 @@
 //     to 1. Three flip-flops at most, then it stays declined.
 //   - Never below 1 device px per CSS px: on a 1× screen (desktop) there is nothing to drop, so motion
 //     never regresses there and a decline can't blur it.
+//   - Both start SETTLE_S after the buildings first draw (<html data-city="drawn">): the start-up frames
+//     (program links, staged mounts) would read as a decline, and a canvas resize then is wasted work.
 // Every pixel-snapped effect (windows, street/car lights) reads the renderer's pixel ratio per frame,
 // so they stay crisp at either DPR.
-import { useEffect, useRef } from "react"
+import { useEffect, useRef, useState } from "react"
 import { useFrame, useThree } from "@react-three/fiber"
 import { AdaptiveDpr, PerformanceMonitor } from "@react-three/drei"
 import * as THREE from "three"
@@ -27,6 +29,7 @@ const CAMERA_DIST = 3000   // CameraRig's DIST: a rotation by θ moves the focus
 // fps bounds for PerformanceMonitor: decline under 40 (60 on ≥ 100 Hz screens), incline from 90% of the
 // refresh rate (drei's default upper bound, 60, is rarely reached on a 60 Hz screen).
 const BOUNDS = (hz: number): [number, number] => (hz > 100 ? [60, 0.9 * hz] : [40, 54])
+const SETTLE_S = 3
 
 const _pos = new THREE.Vector3()
 const _q = new THREE.Quaternion()
@@ -41,7 +44,14 @@ export function AdaptiveResolution() {
   useEffect(() => { level(1) }, [initialDpr]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const last = useRef<{ pos: THREE.Vector3; q: THREE.Quaternion; zoom: number } | null>(null)
-  useFrame(({ camera, size, performance }) => {
+  const [on, setOn] = useState(false)
+  const drawnAt = useRef<number | null>(null)
+  useFrame(({ camera, size, performance, clock }) => {
+    if (!on) {
+      if (drawnAt.current === null && document.documentElement.getAttribute("data-city") === "drawn") drawnAt.current = clock.elapsedTime
+      if (drawnAt.current !== null && clock.elapsedTime - drawnAt.current > SETTLE_S) setOn(true)
+      return
+    }
     const o = camera as THREE.OrthographicCamera
     _pos.setFromMatrixPosition(camera.matrixWorld)
     _q.setFromRotationMatrix(camera.matrixWorld)
@@ -57,6 +67,7 @@ export function AdaptiveResolution() {
     if (moved > MOVE_PX && performance.min < performance.max) performance.regress()
   })
 
+  if (!on) return null
   return (
     <>
       <PerformanceMonitor flipflops={3} bounds={BOUNDS} onDecline={() => level(Math.max(floor, DECLINED))} onIncline={() => level(1)}
