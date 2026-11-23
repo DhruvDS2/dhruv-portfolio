@@ -15,3 +15,4 @@ data-raw/
 # screenshot harness: keep grid.png / variants.png / variant-*.png / perf.json, not every frame
 docs/screens/**/app-*.png
 docs/screens/**/preview-*.png
+.worktrees/
