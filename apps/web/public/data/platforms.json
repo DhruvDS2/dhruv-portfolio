@@ -1,0 +1,481 @@
+{
+ "meta": {
+  "generator": "scripts/data/platforms.mjs (lane R3)",
+  "gtfsFeedVersion": "20261028-fall-2026-pick-with-long-term-supplements",
+  "sources": {
+   "station": "MTA NYCT GTFS static (gtfs_subway.zip): stops.txt, trips.txt, stop_times.txt, shapes.txt; station choice from travel.json (T1)",
+   "entrance": "MTA Subway Entrances and Exits: 2024 (i9wp-a4ja, data.ny.gov, rows updated 2025-12-05T18:36:18.000Z): the entry-allowed stair nearest the GTFS station point (decision 73); descent along the street it stands on (NYC Street Centerline inkn-q76z)"
+  },
+  "conventions": {
+   "heading": "three.js rotation.y; direction(h) = (cos h, 0, -sin h) in scene x/z. platform: local +X along the track, local +Z from the track to the back wall; entrance.heading = the descent direction",
+   "units": "scene metres (1 unit = 1 m); street level y = 0; platform.y = the floor; track.y = the rail top"
+  },
+  "crossSection": {
+   "edgeToTrackM": 1.55,
+   "stairInsetM": 3,
+   "railTopBelowFloorM": 1.05,
+   "stairRunM": 18.79
+  }
+ },
+ "platforms": [
+  {
+   "id": "about",
+   "stopId": "127",
+   "name": "Times Sq-42 St",
+   "routes": [
+    "1",
+    "2",
+    "3"
+   ],
+   "entrance": {
+    "x": -157.01,
+    "z": 306.35,
+    "heading": 1.075,
+    "source": "mta",
+    "type": "Stair",
+    "street": "7 AVE"
+   },
+   "stairs": {
+    "top": [
+     -157.01,
+     0,
+     306.35
+    ],
+    "bottom": [
+     -148.07,
+     -11,
+     289.83
+    ],
+    "widthM": 2.2
+   },
+   "platform": {
+    "x": -160.36,
+    "y": -11,
+    "z": 305.99,
+    "heading": 1.069,
+    "lengthM": 150,
+    "widthM": 9
+   },
+   "track": {
+    "x": -165.66,
+    "y": -12.05,
+    "z": 303.08,
+    "offsetM": 2.92
+   },
+   "shapeId": "1..N15R",
+   "next": [
+    {
+     "to": "projects",
+     "minutes": 5
+    },
+    {
+     "to": "interests",
+     "minutes": 9
+    },
+    {
+     "to": "life",
+     "minutes": 10
+    },
+    {
+     "to": "say-hi",
+     "minutes": 13
+    },
+    {
+     "to": "experience",
+     "minutes": 14
+    }
+   ],
+   "bullets": [
+    {
+     "label": "1",
+     "color": "#D82233"
+    },
+    {
+     "label": "2",
+     "color": "#D82233"
+    },
+    {
+     "label": "3",
+     "color": "#D82233"
+    }
+   ]
+  },
+  {
+   "id": "interests",
+   "stopId": "122",
+   "name": "79 St",
+   "routes": [
+    "1"
+   ],
+   "entrance": {
+    "x": 459.64,
+    "z": -2904.07,
+    "heading": -2.0982,
+    "source": "mta",
+    "type": "Stair",
+    "street": "BROADWAY"
+   },
+   "stairs": {
+    "top": [
+     459.64,
+     0,
+     -2904.07
+    ],
+    "bottom": [
+     450.18,
+     -11,
+     -2887.84
+    ],
+    "widthM": 2.2
+   },
+   "platform": {
+    "x": 457.35,
+    "y": -11,
+    "z": -2894.49,
+    "heading": -2.0817,
+    "lengthM": 150,
+    "widthM": 9
+   },
+   "track": {
+    "x": 462.63,
+    "y": -12.05,
+    "z": -2891.53,
+    "offsetM": 9.33
+   },
+   "shapeId": "1..N15R",
+   "next": [
+    {
+     "to": "about",
+     "minutes": 8
+    },
+    {
+     "to": "projects",
+     "minutes": 13
+    },
+    {
+     "to": "life",
+     "minutes": 18
+    },
+    {
+     "to": "say-hi",
+     "minutes": 19
+    },
+    {
+     "to": "experience",
+     "minutes": 20
+    }
+   ],
+   "bullets": [
+    {
+     "label": "1",
+     "color": "#D82233"
+    }
+   ]
+  },
+  {
+   "id": "life",
+   "stopId": "627",
+   "name": "77 St",
+   "routes": [
+    "6",
+    "6X"
+   ],
+   "entrance": {
+    "x": 2168.12,
+    "z": -1729.14,
+    "heading": 1.0666,
+    "source": "mta",
+    "type": "Stair",
+    "street": "LEXINGTON AVE"
+   },
+   "stairs": {
+    "top": [
+     2168.12,
+     0,
+     -1729.14
+    ],
+    "bottom": [
+     2177.2,
+     -11,
+     -1745.59
+    ],
+    "widthM": 2.2
+   },
+   "platform": {
+    "x": 2167.87,
+    "y": -11,
+    "z": -1734.93,
+    "heading": 1.066,
+    "lengthM": 150,
+    "widthM": 9
+   },
+   "track": {
+    "x": 2162.58,
+    "y": -12.05,
+    "z": -1737.85,
+    "offsetM": 1.99
+   },
+   "shapeId": "6..N03R",
+   "next": [
+    {
+     "to": "about",
+     "minutes": 9
+    },
+    {
+     "to": "projects",
+     "minutes": 10
+    },
+    {
+     "to": "interests",
+     "minutes": 18
+    },
+    {
+     "to": "experience",
+     "minutes": 19
+    },
+    {
+     "to": "say-hi",
+     "minutes": 22
+    }
+   ],
+   "bullets": [
+    {
+     "label": "6",
+     "color": "#009952"
+    }
+   ]
+  },
+  {
+   "id": "projects",
+   "stopId": "635",
+   "name": "14 St-Union Sq",
+   "routes": [
+    "4",
+    "5",
+    "6",
+    "6X"
+   ],
+   "entrance": {
+    "x": -393.1,
+    "z": 2618.97,
+    "heading": 1.633,
+    "source": "mta",
+    "type": "Stair",
+    "street": "UNION SQ E"
+   },
+   "stairs": {
+    "top": [
+     -393.1,
+     0,
+     2618.97
+    ],
+    "bottom": [
+     -394.27,
+     -11,
+     2600.22
+    ],
+    "widthM": 2.2
+   },
+   "platform": {
+    "x": -391.44,
+    "y": -11,
+    "z": 2598.13,
+    "heading": -1.4864,
+    "lengthM": 150,
+    "widthM": 9
+   },
+   "track": {
+    "x": -385.41,
+    "y": -12.05,
+    "z": 2597.62,
+    "offsetM": 10.13
+   },
+   "shapeId": "5..N46R",
+   "next": [
+    {
+     "to": "about",
+     "minutes": 6
+    },
+    {
+     "to": "experience",
+     "minutes": 9
+    },
+    {
+     "to": "life",
+     "minutes": 10
+    },
+    {
+     "to": "say-hi",
+     "minutes": 11
+    },
+    {
+     "to": "interests",
+     "minutes": 14
+    }
+   ],
+   "bullets": [
+    {
+     "label": "4",
+     "color": "#009952"
+    },
+    {
+     "label": "5",
+     "color": "#009952"
+    },
+    {
+     "label": "6",
+     "color": "#009952"
+    }
+   ]
+  },
+  {
+   "id": "experience",
+   "stopId": "230",
+   "name": "Wall St",
+   "routes": [
+    "2",
+    "3"
+   ],
+   "entrance": {
+    "x": -2029.98,
+    "z": 5729.44,
+    "heading": 0.9784,
+    "source": "mta",
+    "type": "Stair",
+    "street": "WILLIAM ST"
+   },
+   "stairs": {
+    "top": [
+     -2029.98,
+     0,
+     5729.44
+    ],
+    "bottom": [
+     -2019.49,
+     -11,
+     5713.86
+    ],
+    "widthM": 2.2
+   },
+   "platform": {
+    "x": -2000.13,
+    "y": -11,
+    "z": 5690.43,
+    "heading": -2.1627,
+    "lengthM": 150,
+    "widthM": 9
+   },
+   "track": {
+    "x": -1995.11,
+    "y": -12.05,
+    "z": 5693.81,
+    "offsetM": 6.16
+   },
+   "shapeId": "3..N01R",
+   "next": [
+    {
+     "to": "projects",
+     "minutes": 8
+    },
+    {
+     "to": "say-hi",
+     "minutes": 9
+    },
+    {
+     "to": "about",
+     "minutes": 13
+    },
+    {
+     "to": "life",
+     "minutes": 17
+    },
+    {
+     "to": "interests",
+     "minutes": 20
+    }
+   ],
+   "bullets": [
+    {
+     "label": "2",
+     "color": "#D82233"
+    },
+    {
+     "label": "3",
+     "color": "#D82233"
+    }
+   ]
+  },
+  {
+   "id": "say-hi",
+   "stopId": "142",
+   "name": "South Ferry",
+   "routes": [
+    "1"
+   ],
+   "entrance": {
+    "x": -2445.39,
+    "z": 6144.93,
+    "heading": -1.0507,
+    "source": "mta",
+    "type": "Stair",
+    "street": "STATE ST"
+   },
+   "stairs": {
+    "top": [
+     -2445.39,
+     0,
+     6144.93
+    ],
+    "bottom": [
+     -2436.05,
+     -11,
+     6161.23
+    ],
+    "widthM": 2.2
+   },
+   "platform": {
+    "x": -2400.51,
+    "y": -11,
+    "z": 6203.31,
+    "heading": -0.9238,
+    "lengthM": 150,
+    "widthM": 9
+   },
+   "track": {
+    "x": -2395.68,
+    "y": -12.05,
+    "z": 6199.66,
+    "offsetM": 0.54
+   },
+   "shapeId": "1..N15R",
+   "next": [
+    {
+     "to": "experience",
+     "minutes": 9
+    },
+    {
+     "to": "projects",
+     "minutes": 10
+    },
+    {
+     "to": "about",
+     "minutes": 12
+    },
+    {
+     "to": "interests",
+     "minutes": 19
+    },
+    {
+     "to": "life",
+     "minutes": 22
+    }
+   ],
+   "bullets": [
+    {
+     "label": "1",
+     "color": "#D82233"
+    }
+   ]
+  }
+ ]
+}

@@ -34,6 +34,7 @@ import { createCityApi } from "./travel/cityApi"
 import { DIVE_REGION_FPS, createDiveState, regionMode, type DiveState, type RegionMode } from "./travel/dive"
 import { palette, setTheme } from "./theme"
 import { DayLights, OrthoGround } from "./scene/day" // lane R2: the day look (sun, sky, shadows, orthoimagery)
+import { Platforms } from "./platform/Platforms"
 
 // The Leva panel (and leva itself) is a separate chunk, only in development and only
 // rendered with ?tune. `process.env.NODE_ENV` is inlined at build time, so the
@@ -401,6 +402,7 @@ export function City({
             {projects && projects.length > 0 && stage >= 2 && <ProjectLine projects={projects} reducedMotion={reducedMotion} onOpen={onProjectOpen} subway={subwayData} />}
             {cityData && stage >= 2 && <LandmarkLabels city={cityData} landmarks={data.landmarks} verticalScale={vs} reducedMotion={reducedMotion} stations={subwayData?.stations} />}
           </group>
+          <Platforms />{/* R3: the active station platform underground (0 draw calls while none is active) */}
           <ReadyProbe ready={settled} onReady={fireReady} />
           {dev.perf && <PerfProbe overlay={perfRef} />}
         </Suspense>
