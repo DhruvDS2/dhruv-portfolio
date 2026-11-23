@@ -27,6 +27,7 @@ import { K, LAT0, LON0, cosLat as COS0, project } from "../../projection"
 import { themeUniforms } from "../../theme"
 import { DAY } from "./config"
 import { groundRect, metresPerCssPx, type GroundRect } from "./view"
+import { pxPerUnitAt, viewCamera, viewIsPerspective } from "../../view" // R4's shared view scale (decision 78)
 import { ROOF_PROJ_LAYER, ROOF_PROJ_SIZE, roofProjection } from "./roofProjection"
 
 interface ZoomIndex { x0: number; y0: number; cols: number; rows: number; count: number; mask: string }
@@ -205,9 +206,12 @@ export function OrthoGround({ url = DAY.ortho.url }: { url?: string }) {
   // Drop decoded bitmaps that never got uploaded.
   useEffect(() => () => { for (const r of st.current.ready) r.bitmap.close(); st.current.ready.length = 0 }, [built])
 
-  useFrame(({ camera }) => {
+  useFrame(({ camera: r3fCamera }) => {
     const s = st.current
     const { mesh } = built
+    // This frame's drawing camera (R4's view.ts: the perspective aerial, or the orthographic map).
+    const drawing = viewCamera()
+    const camera = drawing ?? r3fCamera
     const day = themeUniforms.uDay.value > 0.5
     mesh.visible = day && built.geo.instanceCount > 0
     if (!day) roofProjection.uRoofProjOn.value = 0
@@ -248,8 +252,9 @@ export function OrthoGround({ url = DAY.ortho.url }: { url?: string }) {
     const texel = (z: number) => (EARTH * cosLat) / (TILE * 2 ** z) // ground metres per tile pixel
     // Orthographic: one target zoom for the whole view (metres per pixel are the same everywhere).
     // Perspective: every zoom up to the finest, and each tile is kept only where the distance needs it.
-    const persp = !(camera as THREE.OrthographicCamera).isOrthographicCamera
-    const need = (x: number, z: number) => metresPerCssPx(camera, size.width, size.height, x, z) * DAY.ortho.texelPerCssPx
+    const persp = drawing ? viewIsPerspective() : !(camera as THREE.OrthographicCamera).isOrthographicCamera
+    // Metres per CSS px at a ground point (view.ts pxPerUnitAt: one formula for both camera kinds) × the texel bias.
+    const need = (x: number, z: number) => (drawing ? 1 / Math.max(1e-9, pxPerUnitAt(x, 0, z)) : metresPerCssPx(camera, size.width, size.height, x, z)) * DAY.ortho.texelPerCssPx
     let target = zooms[0].z
     for (const zi of zooms) {
       target = zi.z

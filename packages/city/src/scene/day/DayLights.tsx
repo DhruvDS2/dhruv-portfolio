@@ -24,6 +24,7 @@ import { THEME, UNITS_PER_METRE } from "../../constants"
 import { themeUniforms } from "../../theme"
 import { DAY } from "./config"
 import { GROUND_POINTS, groundRect, type GroundRect } from "./view"
+import { viewCamera, viewIsPerspective } from "../../view" // R4's shared view scale (decision 78)
 
 const _p = new THREE.Vector3()
 const _m = new THREE.Matrix4()
@@ -111,10 +112,14 @@ export function DayLights({ maxHeightM, verticalScale, nightBackground }: {
   const wasDay = useRef<boolean | null>(null)
 
   const st = useRef({ g: { minX: 0, maxX: 0, minZ: 0, maxZ: 0 } as GroundRect, fp: new Float64Array(GROUND_POINTS * 2), dir: new THREE.Vector3(), size: 0 })
-  useFrame(({ camera }) => {
+  useFrame(({ camera: r3fCamera }) => {
     const { sun, hemi, sky, dome } = parts
     const day = themeUniforms.uDay.value > 0.5
-    const bg = day ? ((camera as THREE.PerspectiveCamera).isPerspectiveCamera ? dome : sky) : night
+    // This frame's drawing camera (R4's view.ts); the shadow frustum is fitted to what IT sees.
+    const drawing = viewCamera()
+    const camera = drawing ?? r3fCamera
+    const persp = drawing ? viewIsPerspective() : (camera as THREE.PerspectiveCamera).isPerspectiveCamera === true
+    const bg = day ? (persp ? dome : sky) : night
     if (wasDay.current !== day || (day && scene.background !== bg)) {
       wasDay.current = day
       scene.background = bg
