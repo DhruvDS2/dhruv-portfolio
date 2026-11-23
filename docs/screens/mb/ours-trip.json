@@ -1,0 +1,30 @@
+{
+  "segments": [
+    {
+      "name": "descend",
+      "start": 0,
+      "end": 0.5
+    },
+    {
+      "name": "ride",
+      "start": 0.5,
+      "end": 2.252
+    },
+    {
+      "name": "dive",
+      "start": 2.252,
+      "end": 3.202
+    },
+    {
+      "name": "fold",
+      "start": 3.202,
+      "end": 4.492
+    }
+  ],
+  "duration": 4.492,
+  "seekTimes": {
+    "times": 0.5,
+    "mid": 1.376,
+    "wall": 2.252
+  }
+}

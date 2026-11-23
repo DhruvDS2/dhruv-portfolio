@@ -1,0 +1,54 @@
+{
+  "ours_rest": {
+    "fps": 61,
+    "maxGapMs": 50,
+    "frames": 123
+  },
+  "ours_trip_descend_ride": {
+    "fps": 47.5,
+    "maxGapMs": 300,
+    "frames": 107
+  },
+  "ours_trip_dive_fold": {
+    "fps": 58.1,
+    "maxGapMs": 83.3,
+    "frames": 131
+  },
+  "ours_trip_run2_descend_ride": {
+    "fps": 59.8,
+    "maxGapMs": 50,
+    "frames": 135
+  },
+  "mb_rest": {
+    "fps": 59.1,
+    "maxGapMs": 33.4,
+    "frames": 119,
+    "mapRenders": 0
+  },
+  "mb_trip": {
+    "fps": 35.7,
+    "maxGapMs": 699.9,
+    "frames": 182,
+    "mapRenders": 184,
+    "mapRenderFps": 36.1
+  },
+  "mb_trip_warm": {
+    "fps": 44.1,
+    "maxGapMs": 466.7,
+    "frames": 225,
+    "mapRenders": 227
+  },
+  "mb_split_trip": {
+    "fps": 58.7,
+    "maxGapMs": 66.7,
+    "frames": 300,
+    "mapRenders": 302
+  },
+  "mb_split_trip_warm": {
+    "fps": 59.1,
+    "maxGapMs": 50,
+    "frames": 302,
+    "mapRenders": 306
+  },
+  "gpu": "ANGLE (Apple, ANGLE Metal Renderer: Apple M2, Unspecified Version)"
+}

@@ -18,6 +18,7 @@
     "@react-three/drei": "^10.7.9",
     "@react-three/fiber": "^9.8.2",
     "gsap": "^3.15.1",
+    "mapbox-gl": "^3.35.2",
     "next": "16.4.6",
     "react": "19.3.1",
     "react-dom": "19.3.1",
