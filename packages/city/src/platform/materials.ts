@@ -13,10 +13,10 @@ export const TEXTURE_BASE = "/textures/platform/"
 export const SIGN_FONT_URL = `${TEXTURE_BASE}inter-tight-700.woff`
 
 // Light tints (linear RGB × intensity). Tuning (R3).
-const NIGHT = "vec3(1.00, 0.80, 0.58) * 0.78"
-const DAY = "vec3(0.90, 0.96, 1.06) * 1.22"
-const TUBE_NIGHT = "vec3(1.00, 0.86, 0.66) * 2.4"
-const TUBE_DAY = "vec3(0.92, 0.97, 1.02) * 3.4"
+const NIGHT = "vec3(1.00, 0.90, 0.76) * 0.98"
+const DAY = "vec3(0.93, 0.97, 1.04) * 1.35"
+const TUBE_NIGHT = "vec3(0.97, 0.98, 1.00) * 2.6"   // cool white in both themes (JUDGE r0); the room light carries the warmth
+const TUBE_DAY = "vec3(0.92, 0.97, 1.04) * 3.4"
 
 /** Lit by the station env map only: no direct lights, no ambient; IBL tinted by the theme. */
 function stationLit(mat: MeshStandardMaterial): MeshStandardMaterial {
@@ -145,7 +145,7 @@ export function platformMaterials(gl: WebGLRenderer): PlatformMaterials {
     tile: withEnv(new MeshStandardMaterial({
       map: tex("tile_color", REPEAT_M.tile, true), normalMap: tex("tile_normal", REPEAT_M.tile),
       roughnessMap: tex("tile_rough", REPEAT_M.tile), roughness: 0.55, metalness: 0, color: 0xf3f1ea, vertexColors: true,
-    }), 1.05),
+    }), 1.0),
     concrete: withEnv(new MeshStandardMaterial({
       map: tex("concrete_color", REPEAT_M.concrete, true), normalMap: tex("concrete_normal", REPEAT_M.concrete),
       roughnessMap: tex("concrete_rough", REPEAT_M.concrete), roughness: 1, metalness: 0, vertexColors: true,

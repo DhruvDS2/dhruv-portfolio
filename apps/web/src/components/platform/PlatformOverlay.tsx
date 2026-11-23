@@ -3,11 +3,12 @@
 // content becomes the posters on the far wall, an amber LED countdown board lists the other sections as the
 // next trains (the navigation), and the Exit sign is a real link back to the map. Never drei <Html>: plain DOM
 // placed over the 3D regions that CityApi.getPlatformRect projects every frame, written through refs (no React
-// state per frame).
+// state per frame). Each DOM region keeps a stable layout size (its size at the resting camera) and is mapped onto
+// the region's 4 projected corners with a CSS matrix3d, so it follows the wall in perspective.
 //
 // How the posters work: this island sets data-platform="on" (+ the module's .on class) on the shell root ([data-shell="root"], S3) and
-// writes the wall rect into CSS variables (--pw-x/y/w/h); platform.module.css then turns the shell's panel into
-// a scroll box over the wall and every content row into a poster. The content is the same server-rendered page,
+// maps the panel onto the wall (size + matrix3d, inline); platform.module.css then turns the shell's panel into
+// a scroll box mapped onto the wall and every content row into a poster. The content is the same server-rendered page,
 // so without JS or WebGL nothing here runs and the plain page renders as before (RULES 4). R4 owns when a
 // platform is on screen (its camera + setActivePlatform); this only follows getPlatformRect.
 import { useEffect, useRef } from "react"
@@ -23,6 +24,42 @@ import styles from "./platform.module.css"
 type Region = "wall" | "board" | "exit"
 export type PlatformRectFn = (id: SectionId, region: Region) => ScreenRect | null
 const cityRect: PlatformRectFn = (id, region) => getCityApi()?.getPlatformRect(id, region) ?? null
+
+/** R3's extras on the rect (packages/city platform/layout.ts PlatformScreenRect): the 4 screen corners (tl, tr, br,
+ *  bl) and the region's size at the resting camera. Absent → a plain rect (no perspective). */
+type QuadRect = ScreenRect & { quad?: [number, number][]; logical?: { width: number; height: number } }
+
+/** CSS matrix3d mapping a w × h box (origin top-left) onto the quad tl, tr, br, bl (Heckbert's square → quad). */
+function quadMatrix(w: number, h: number, q: [number, number][]): string {
+  const [[x0, y0], [x1, y1], [x2, y2], [x3, y3]] = q
+  const sx = x0 - x1 + x2 - x3, sy = y0 - y1 + y2 - y3
+  let g = 0, k = 0
+  if (Math.abs(sx) > 1e-9 || Math.abs(sy) > 1e-9) {
+    const dx1 = x1 - x2, dx2 = x3 - x2, dy1 = y1 - y2, dy2 = y3 - y2
+    const den = dx1 * dy2 - dx2 * dy1
+    g = (sx * dy2 - dx2 * sy) / den
+    k = (dx1 * sy - sx * dy1) / den
+  }
+  const a = x1 - x0 + g * x1, b = x3 - x0 + k * x3, c = x0
+  const d = y1 - y0 + g * y1, e = y3 - y0 + k * y3, f = y0
+  const n = (v: number) => (Math.abs(v) < 1e-12 ? 0 : +v.toPrecision(10))
+  return `matrix3d(${n(a / w)},${n(d / w)},0,${n(g / w)},${n(b / h)},${n(e / h)},0,${n(k / h)},0,0,1,0,${n(c)},${n(f)},0,1)`
+}
+
+/** Puts `el` over the region: a stable layout size (the rest-pose size) mapped onto the quad in perspective. */
+function fit(el: HTMLElement, r: QuadRect, last: { size: string; m: string }): void {
+  const w = Math.max(1, Math.round(r.logical?.width ?? r.width)), h = Math.max(1, Math.round(r.logical?.height ?? r.height))
+  const size = `${w}x${h}`
+  if (size !== last.size) {
+    last.size = size
+    el.style.width = `${w}px`
+    el.style.height = `${h}px`
+    el.style.setProperty("--ph", `${h}px`)
+  }
+  const quad = r.quad ?? [[r.x, r.y], [r.x + r.width, r.y], [r.x + r.width, r.y + r.height], [r.x, r.y + r.height]]
+  const m = quadMatrix(w, h, quad)
+  if (m !== last.m) { last.m = m; el.style.transform = m }
+}
 
 export interface PlatformOverlayProps {
   /** Per-section board + station info (server: components/platform/boards.ts). */
@@ -42,47 +79,43 @@ export function PlatformOverlay({ info, section, getRect = cityRect }: PlatformO
 
   useEffect(() => {
     if (!id) return
-    let raf = 0
-    let root: HTMLElement | null = null
-    const last = { wall: "", board: "", exit: "" }
-    const place = (el: HTMLElement | null, r: ScreenRect | null, key: "board" | "exit") => {
+    let raf = 0, idle = 0
+    let root: HTMLElement | null = null, panel: HTMLElement | null = null
+    const last = { wall: { size: "", m: "" }, board: { size: "", m: "" }, exit: { size: "", m: "" } }
+    const show = (el: HTMLElement | null, r: QuadRect | null, l: { size: string; m: string }) => {
       if (!el) return
-      const sig = r ? `${r.x.toFixed(1)},${r.y.toFixed(1)},${r.width.toFixed(1)},${r.height.toFixed(1)}` : ""
-      if (sig === last[key]) return
-      last[key] = sig
-      el.hidden = !r
-      if (!r) return
-      el.style.transform = `translate3d(${r.x}px, ${r.y}px, 0)`
-      el.style.width = `${r.width}px`
-      el.style.height = `${r.height}px`
-      el.style.setProperty("--ph", `${r.height}px`)
+      if (el.hidden !== !r) el.hidden = !r
+      if (r) fit(el, r, l)
+      else l.m = ""
     }
     const tick = () => {
-      raf = requestAnimationFrame(tick)
       root ??= document.querySelector<HTMLElement>('[data-shell="root"]')
-      const wall = getRect(id, "wall")
-      const sig = wall ? `${Math.round(wall.x)},${Math.round(wall.y)},${Math.round(wall.width)},${Math.round(wall.height)}` : ""
-      if (root && sig !== last.wall) {
-        last.wall = sig
+      panel ??= root?.querySelector<HTMLElement>('[data-shell="panel"]') ?? null
+      const wall = getRect(id, "wall") as QuadRect | null
+      if (root && panel) {
         if (wall) {
-          root.dataset.platform = "on"
-          root.classList.add(styles.on)
-          root.style.setProperty("--pw-x", `${wall.x}px`)
-          root.style.setProperty("--pw-y", `${wall.y}px`)
-          root.style.setProperty("--pw-w", `${wall.width}px`)
-          root.style.setProperty("--pw-h", `${wall.height}px`)
-        } else {
+          if (!root.classList.contains(styles.on)) { root.dataset.platform = "on"; root.classList.add(styles.on) }
+          fit(panel, wall, last.wall)
+        } else if (root.classList.contains(styles.on)) {
           delete root.dataset.platform
           root.classList.remove(styles.on)
+          panel.style.removeProperty("width"); panel.style.removeProperty("height"); panel.style.removeProperty("transform")
+          last.wall = { size: "", m: "" }
         }
       }
-      place(board.current, getRect(id, "board"), "board")
-      place(exit.current, getRect(id, "exit"), "exit")
+      const b = getRect(id, "board") as QuadRect | null, e = getRect(id, "exit") as QuadRect | null
+      show(board.current, b, last.board)
+      show(exit.current, e, last.exit)
+      // Every frame while a platform is on screen; a cheap 4 Hz poll otherwise (ordinary section pages).
+      if (wall || b || e) raf = requestAnimationFrame(tick)
+      else idle = window.setTimeout(() => { raf = requestAnimationFrame(tick) }, 250)
     }
     raf = requestAnimationFrame(tick)
     return () => {
       cancelAnimationFrame(raf)
+      clearTimeout(idle)
       if (root) { delete root.dataset.platform; root.classList.remove(styles.on) }
+      if (panel) { panel.style.removeProperty("width"); panel.style.removeProperty("height"); panel.style.removeProperty("transform") }
     }
   }, [id, getRect])
 

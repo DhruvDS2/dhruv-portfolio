@@ -1,4 +1,4 @@
-// /dev/platform?id=<section>&view=content|along&theme=dark|light : a section's station platform with a STATIC
+// /dev/platform?id=<section>&view=content|along|detail&theme=dark|light : a section's station platform with a STATIC
 // camera (lane R3), for captures until R4's real camera (dive → stairs → platform) lands. The page's real content
 // becomes the posters on the far wall, with the LED board and the Exit link, through the same PlatformOverlay
 // the (sections) layout mounts. Dev only: production builds 404 here.
@@ -33,13 +33,14 @@ export default async function DevPlatformPage({ searchParams }: { searchParams: 
   const sp = await searchParams
   const raw = typeof sp.id === "string" ? sp.id : "about"
   const id: SectionId = isSectionId(raw) ? raw : "about"
-  const view = sp.view === "along" ? "along" : "content"
+  const view = sp.view === "along" || sp.view === "detail" ? sp.view : "content"
   const label = SECTIONS.find(s => s.id === id)?.label ?? id
   return (
     <>
       <PlatformDev section={id} view={view} info={PLATFORM_INFO} />
-      {/* The (sections) shell's structure (data-shell hooks), so the overlay's poster CSS applies as on a real page. */}
-      <div data-shell="root" className="relative z-[1]">
+      {/* The (sections) shell's structure (data-shell hooks), so the overlay's poster CSS applies as on a real page.
+          The "along" view is the bare platform (no page). */}
+      {view === "content" && <div data-shell="root" className="relative z-[1]">
         <div data-shell="panel" className="flex flex-col bg-[var(--sg-bg)] text-[var(--sg-ink)]">
           <main id="main" className="flex-1 px-4 pb-20 pt-7 md:px-8">
             <div className="mx-auto max-w-[1100px]">
@@ -50,7 +51,7 @@ export default async function DevPlatformPage({ searchParams }: { searchParams: 
             </div>
           </main>
         </div>
-      </div>
+      </div>}
     </>
   )
 }

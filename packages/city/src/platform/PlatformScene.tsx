@@ -1,6 +1,7 @@
 "use client"
 // One station platform (lane R3), drawn in the world under its station: tile walls with the mosaic band and
-// name tablets, the black station signs with GTFS bullets, green columns with striped bases, fluorescent strips,
+// name tablets, the black station signs with GTFS bullets, green columns with yellow/black bases and ID plates,
+// continuous fluorescent strips,
 // the yellow tactile edge, the track bed (ballast, ties, rails, third rail + cover board), and the stairs up to
 // the real street entrance. ~9 draw calls (one per material + one BatchedText for every sign's words).
 //
@@ -12,7 +13,7 @@ import { Text } from "@react-three/drei"
 import { MeshBasicMaterial, type BufferGeometry } from "three"
 import { BatchedText } from "troika-three-text"
 import { buildPlatform } from "./build"
-import { isNarrow, wallLayout, type PlatformRecord } from "./layout"
+import { isNarrow, type PlatformRecord } from "./layout"
 import { SIGN_FONT_URL, platformMaterials, setEnvHeading } from "./materials"
 import { mosaicAtlas, signAtlas, signFontReady } from "./atlas"
 import { clearPlatformView, registerPlatformView } from "./runtime"
@@ -25,7 +26,7 @@ export function PlatformScene({ def }: { def: PlatformRecord }) {
   const mats = useMemo(() => platformMaterials(gl), [gl])
 
   // Geometry: rebuilt only for another platform or a portrait ↔ landscape flip (the wall furniture moves).
-  const built = useMemo(() => buildPlatform(def, wallLayout(narrow ? 0.5 : 1.6)), [def, narrow])
+  const built = useMemo(() => buildPlatform(def, narrow), [def, narrow])
   const geoms = useMemo(() => Object.fromEntries(KEYS.map(k => [k, built[k].build()])) as Record<(typeof KEYS)[number], BufferGeometry>, [built])
   useEffect(() => () => { for (const g of Object.values(geoms)) g.dispose() }, [geoms])
 

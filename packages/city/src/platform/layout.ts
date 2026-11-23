@@ -50,25 +50,54 @@ export const L = {
 /** Phones (and any portrait viewport) get the close-up framing and the narrow wall layout. */
 export const isNarrow = (aspect: number) => aspect < 1
 
-/** The furniture near the content view, along x relative to the view centre. Metres, local frame. */
-export function wallLayout(aspect: number) {
+/** Hanging signs (station sign, Exit, LED board) hang from the ceiling at this depth: in front of the column line
+ *  (L.columnZ), so no column ever stands between the camera and a DOM-covered sign. */
+export const HANG_Z = L.edgeZ + 1.7
+
+/** The furniture around the content view, in local x offsets from viewX (sorted x0 < x1). `dir` = the stair
+ *  foot's walking direction: the layout is designed looking down the platform (+u = away from the stairs) and
+ *  mirrored for dir −1.
+ *  Landscape (the resting view looks ~23° down the platform): posters on the far wall; the station sign, Exit and
+ *  LED board hang in a row above them (HANG_Z). Portrait: square-on and close, so everything is wall-mounted above
+ *  the posters (the frame is too narrow for a hanging row). */
+export function wallLayout(aspect: number, dir = 1) {
   const narrow = isNarrow(aspect)
-  const posterHalf = narrow ? 1.3 : 3.5
+  const wallZ = L.farZ + 0.05
+  const m = <T extends { x0: number; x1: number }>(r: T): T => ({ ...r, x0: Math.min(dir * r.x0, dir * r.x1), x1: Math.max(dir * r.x0, dir * r.x1) })
+  if (narrow) {
+    return {
+      narrow,
+      poster: m({ x0: -1.25, x1: 1.25, y0: 0.2, y1: 1.94 }),
+      tablet: null,
+      sign: m({ x0: 0.02, x1: 1.25, y0: 2.86, y1: 3.26, z: wallZ, hang: false }),
+      board: m({ x0: -1.25, x1: 1.25, y0: 2.03, y1: 2.78, z: wallZ, hang: false }),
+      exit: m({ x0: -1.25, x1: -0.08, y0: 2.86, y1: 3.26, z: wallZ, hang: false }),
+    }
+  }
   return {
     narrow,
-    // Poster wall (DOM posters align here): on the far wall.
-    poster: { x0: -posterHalf, x1: posterHalf, y0: 0.22, y1: 2.42 },
-    // The mosaic name tablet centred over the posters (one every tabletStep along the wall).
-    tablet: { halfW: 1.25, y0: 2.6, y1: 3.32 },
-    // Hanging from the ceiling over the platform edge: the black station sign, the LED countdown board (DOM)
-    // and the Exit sign (DOM link), facing the camera (+Z).
-    hangZ: L.edgeZ + 0.45,
-    sign: narrow ? { x0: -1.55, x1: 0.15, y0: 2.6, y1: 3.02 } : { x0: -4.6, x1: -1.6, y0: 2.62, y1: 3.08 },
-    board: narrow ? { x0: 0.3, x1: 1.6, y0: 2.18, y1: 2.82 } : { x0: 1.3, x1: 3.9, y0: 2.3, y1: 3.05 },
-    exit: narrow ? { x0: -1.55, x1: -0.55, y0: 2.18, y1: 2.5 } : { x0: -1.25, x1: 0.15, y0: 2.68, y1: 3.02 },
+    poster: m({ x0: -3.2, x1: 3.5, y0: 0.22, y1: 2.42 }),
+    // The mosaic name tablet over the posters (and one every 15 m along the wall).
+    tablet: { cx: dir * 0.15, halfW: 1.25, y0: 2.56, y1: 3.24 },
+    sign: m({ x0: -3.3, x1: -1.15, y0: 2.72, y1: 3.12, z: HANG_Z, hang: true }),
+    exit: m({ x0: -0.98, x1: 0.62, y0: 2.74, y1: 3.1, z: HANG_Z, hang: true }),
+    board: m({ x0: 0.82, x1: 3.0, y0: 2.3, y1: 3.12, z: HANG_Z, hang: true }),
   }
 }
 export type WallLayout = ReturnType<typeof wallLayout>
+
+/** Column x positions (local). Phased so that, from the landscape resting view, no column crosses a sight line to
+ *  the posters (the DOM posters would otherwise draw over a column that stands in front of them). */
+export function columnXs(def: PlatformDef): number[] {
+  const vx = viewX(def), d = stairFootLocal(def).dir
+  const out: number[] = []
+  const phase = vx + d * 0.9
+  for (let k = -40; k <= 40; k++) {
+    const x = phase + k * L.columnStep
+    if (Math.abs(x) < L.halfLen - 1) out.push(x)
+  }
+  return out
+}
 
 /** Where the stair foot meets the platform, local x (from platforms.json, so R4's camera and the scene agree). */
 export function stairFootLocal(def: PlatformDef): { x: number; z: number; dir: number } {
@@ -108,11 +137,12 @@ export function worldFromLocal(def: PlatformDef) {
 /** The resting camera on the platform, facing the poster wall (R4: the end pose of the stairs move). */
 export interface PlatformView { position: [number, number, number]; target: [number, number, number]; fov: number }
 export function platformView(def: PlatformDef, aspect: number): PlatformView {
-  const w = worldFromLocal(def), vx = viewX(def)
+  const w = worldFromLocal(def), vx = viewX(def), d = stairFootLocal(def).dir
   if (isNarrow(aspect)) {
-    return { position: w(vx, 1.5, -1.0), target: w(vx, 1.62, L.farZ), fov: 64 }
+    return { position: w(vx, 1.5, L.edgeZ + 1.1), target: w(vx, 1.78, L.farZ), fov: 66 }
   }
-  return { position: w(vx, 1.6, 2.4), target: w(vx, 1.55, L.farZ), fov: 40 }
+  // Eye height, ~23° down the platform from square-on: the columns and the edge recede to a vanishing point.
+  return { position: w(vx - d * 3.0, 1.6, 2.4), target: w(vx + d * 1.5, 1.5, L.farZ), fov: 38 }
 }
 
 /** A 3/4 view along the platform (the classic platform photo): from the back of the platform near the stairs,
@@ -128,13 +158,14 @@ export type PlatformRegion = "wall" | "board" | "door" | "exit"
 
 /** The 4 world corners of a DOM region (CityApi.getPlatformRect). */
 export function regionCorners(def: PlatformDef, region: PlatformRegion, aspect: number): [number, number, number][] {
-  const w = worldFromLocal(def), vx = viewX(def), lay = wallLayout(aspect)
+  const w = worldFromLocal(def), vx = viewX(def), lay = wallLayout(aspect, stairFootLocal(def).dir)
+  // Corner order: top-left, top-right, bottom-right, bottom-left as seen from the platform (local +X = right).
   const quad = (x0: number, x1: number, y0: number, y1: number, z: number) =>
-    [w(vx + x0, y0, z), w(vx + x1, y0, z), w(vx + x1, y1, z), w(vx + x0, y1, z)]
+    [w(vx + x0, y1, z), w(vx + x1, y1, z), w(vx + x1, y0, z), w(vx + x0, y0, z)]
   switch (region) {
     case "wall": return quad(lay.poster.x0, lay.poster.x1, lay.poster.y0, lay.poster.y1, L.farZ + 0.03)
-    case "board": return quad(lay.board.x0, lay.board.x1, lay.board.y0, lay.board.y1, lay.hangZ + 0.08)
-    case "exit": return quad(lay.exit.x0, lay.exit.x1, lay.exit.y0, lay.exit.y1, lay.hangZ + 0.05)
+    case "board": return quad(lay.board.x0, lay.board.x1, lay.board.y0, lay.board.y1, lay.board.z + 0.075)
+    case "exit": return quad(lay.exit.x0, lay.exit.x1, lay.exit.y0, lay.exit.y1, lay.exit.z + 0.025)
     // R4's train: a door pair (1.27 m, IRT 50") centred on the view, car floor at platform level, on the car
     // side facing the platform (track centre + half a 2.67 m IRT car). R4 owns the train; this is where its
     // middle door should stop.
@@ -142,20 +173,27 @@ export function regionCorners(def: PlatformDef, region: PlatformRegion, aspect: 
   }
 }
 
+/** A ScreenRect plus R3's extras: the region's 4 screen corners (tl, tr, br, bl; the rect is their bounds) and
+ *  its size at the resting camera (CSS px), so the DOM can be mapped onto the quad with a matrix3d at a stable
+ *  layout size. Extra fields on the frozen ScreenRect; readers of the contract ignore them. */
+export type PlatformScreenRect = ScreenRect & { quad: [number, number][]; logical?: { width: number; height: number } }
+
 /** Projects world corners to a viewport rect. `project` maps a world point to NDC (x, y in −1..1, z) or null. */
 export function cornersToRect(
   corners: readonly [number, number, number][],
   project: (p: [number, number, number]) => [number, number, number] | null,
   size: { width: number; height: number; left: number; top: number },
-): ScreenRect | null {
+): PlatformScreenRect | null {
   let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity
+  const quad: [number, number][] = []
   for (const c of corners) {
     const p = project(c)
     if (!p || p[2] < -1 || p[2] > 1) return null
     const sx = size.left + (p[0] * 0.5 + 0.5) * size.width
     const sy = size.top + (-p[1] * 0.5 + 0.5) * size.height
+    quad.push([sx, sy])
     minX = Math.min(minX, sx); maxX = Math.max(maxX, sx); minY = Math.min(minY, sy); maxY = Math.max(maxY, sy)
   }
   if (maxX < size.left || minX > size.left + size.width || maxY < size.top || minY > size.top + size.height) return null
-  return { x: minX, y: minY, width: maxX - minX, height: maxY - minY }
+  return { x: minX, y: minY, width: maxX - minX, height: maxY - minY, quad }
 }

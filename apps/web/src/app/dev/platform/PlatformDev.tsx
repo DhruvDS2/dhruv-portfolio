@@ -8,7 +8,7 @@ import { PlatformOverlay, type PlatformInfo } from "@/components/platform"
 const PlatformStage = dynamic(() => import("./PlatformStage"), { ssr: false })
 
 export function PlatformDev({ section, view, info }: {
-  section: SectionId; view: "content" | "along"; info: Readonly<Partial<Record<SectionId, PlatformInfo>>>
+  section: SectionId; view: "content" | "along" | "detail"; info: Readonly<Partial<Record<SectionId, PlatformInfo>>>
 }) {
   return (
     <>

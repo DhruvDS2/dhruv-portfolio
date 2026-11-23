@@ -4,7 +4,7 @@
 // UVs: channel 0 in metres (the PBR maps repeat per metre, materials.ts REPEAT_M); channel 1 = atlas UVs (the
 // column stripes, the sign bullets, the mosaic). Vertex colours carry the tint, grime and baked shading.
 import { BufferGeometry, Color, Float32BufferAttribute } from "three"
-import { L, stairFootLocal, viewX, type PlatformRecord, type WallLayout } from "./layout"
+import { HANG_Z, L, columnXs, stairFootLocal, viewX, wallLayout, type PlatformRecord } from "./layout"
 import { MOSAIC_UV, signCellUV } from "./atlas"
 
 type V3 = [number, number, number]
@@ -98,12 +98,14 @@ export interface PlatformBuild {
 }
 
 const TUNNEL = 40          // the trackway continues this far beyond each end, fading to black
-const COL_GREEN = "#2C5A43"
-const CEIL = lin("#5A5048", 0.42)   // the low, dark, warm ceiling (W 4 St reference)
-const BEAM = lin("#4A423B", 0.36)
+const COL_GREEN = "#235440"
+const FLOOR = lin("#C9D0D8")          // cools the beige concrete map to the reference's grey
+const CEIL = lin("#5A5048", 0.5)   // the low, dark, warm ceiling (W 4 St reference)
+const BEAM = lin("#4A423B", 0.3)
 const YELLOW = "#E3B21C"
 
-export function buildPlatform(def: PlatformRecord, lay: WallLayout): PlatformBuild {
+export function buildPlatform(def: PlatformRecord, narrow: boolean): PlatformBuild {
+  const lay = wallLayout(narrow ? 0.5 : 1.6, stairFootLocal(def).dir)
   const tile = new Geo(), concrete = new Geo(), ballast = new Geo(), steel = new Geo()
   const column = new Geo(), tube = new Geo(), sign = new Geo(), mosaic = new Geo()
   const texts: SignText[] = []
@@ -183,9 +185,10 @@ export function buildPlatform(def: PlatformRecord, lay: WallLayout): PlatformBui
     for (let x = -H; x < H - 1e-6; x += bay) {
       const w = Math.min(bay, H - x), j = 0.92 + hash(Math.round(x * 7) + 3) * 0.12
       const zs = [z0, z0 + 0.9, L.backZ - 0.6, L.backZ], cs = [0.5, 0.66, 0.66, 0.5]
+      const f = (k: number) => scale(FLOOR, cs[k] * j)
       for (let k = 0; k < 3; k++) {
         concrete.quad([x, 0, zs[k + 1]], [w, 0, 0], [0, 0, zs[k] - zs[k + 1]], [0, 1, 0],
-          [grey(cs[k + 1] * j), grey(cs[k + 1] * j), grey(cs[k] * j), grey(cs[k] * j)], { uvOrigin: [x, -zs[k + 1]] })
+          [f(k + 1), f(k + 1), f(k), f(k)], { uvOrigin: [x, -zs[k + 1]] })
       }
     }
     // tactile strip (yellow, raised 3 mm) and the white-ish coping lip at the very edge
@@ -262,7 +265,7 @@ export function buildPlatform(def: PlatformRecord, lay: WallLayout): PlatformBui
       steel.beam([xAt(-0.3), 0.95, z], [xAt(runM + 0.3), L.depth + 0.95, z], 0.05, 0.05, grey(0.7))
     }
     // fluorescent fixtures: white housings + the lit diffusers (tube material); rows along the ceiling
-    const fixL = 2.4, gap = 0.22
+    const fixL = 2.4, gap = 0.04 // end to end: a continuous strip
     for (const z of [L.farZ + 0.9, ...L.stripZ]) {
       for (let x = -H + 0.6; x + fixL <= H - 0.6; x += fixL + gap) {
         const inOpening = z > opZ0 && x + fixL > opMin && x < opMax
@@ -279,8 +282,8 @@ export function buildPlatform(def: PlatformRecord, lay: WallLayout): PlatformBui
     fr(P.x0 - 0.07, P.x0, P.y0, P.y1)
     fr(P.x1, P.x1 + 0.07, P.y0, P.y1)
     // rods for everything that hangs
-    for (const r of [lay.sign, lay.board, lay.exit]) for (const x of [r.x0 + 0.15, r.x1 - 0.15]) {
-      steel.box([vx + x - 0.012, r.y1, lay.hangZ - 0.012], [vx + x + 0.012, L.ceilY, lay.hangZ + 0.012], grey(0.35), { skip: "pyny" })
+    for (const r of [lay.sign, lay.board, lay.exit]) if (r.hang) for (const x of [r.x0 + 0.15, r.x1 - 0.15]) {
+      steel.box([vx + x - 0.012, r.y1, r.z - 0.012], [vx + x + 0.012, L.ceilY, r.z + 0.012], grey(0.35), { skip: "pyny" })
     }
   }
 
@@ -288,11 +291,10 @@ export function buildPlatform(def: PlatformRecord, lay: WallLayout): PlatformBui
   // beams (transverse, every bay) and the girder over the column line, painted dark ──────────────────────────
   {
     const green = lin(COL_GREEN), cz = L.columnZ, top = L.ceilY - 0.42
-    const first = vx - Math.floor((vx + H - 2) / bay) * bay - bay / 2
+    const xs = columnXs(def)
     const W1 = { u0: 0.1, u1: 0.4, v0: 0.1, v1: 0.9 }
     const yellow = lin(YELLOW, 1.05), kick = grey(0.015)
-    for (let x = first; x < H - 1; x += bay) {
-      if (x < -H + 1) continue
+    xs.forEach((x, n) => {
       for (const [za, zb] of [[cz - 0.16, cz - 0.13], [cz + 0.13, cz + 0.16]]) {
         column.box([x - 0.15, 0.82, za], [x + 0.15, top, zb], green, { rect: W1 })
         column.box([x - 0.15, 0.14, za], [x + 0.15, 0.82, zb], yellow, { skip: "pyny", rect: W1 })
@@ -303,9 +305,12 @@ export function buildPlatform(def: PlatformRecord, lay: WallLayout): PlatformBui
       column.box([x - 0.012, 0, cz - 0.13], [x + 0.012, 0.14, cz + 0.13], kick, { skip: "pznypy", rect: W1 })
       // the cap plate where the column meets the girder
       column.box([x - 0.2, top - 0.04, cz - 0.2], [x + 0.2, top, cz + 0.2], scale(green, 0.8), { skip: "py", rect: W1 })
-    }
+      // column ID plate (the bay number from the station's end, as stencilled on NYC columns), on the platform-side flange
+      sign.quad([x - 0.12, 2.06, cz + 0.162], [0.24, 0, 0], [0, 0.22, 0], [0, 0, 1], grey(0.012), { rect: WHITE })
+      texts.push({ text: String(n + 1), position: [x, 2.17, cz + 0.164], fontSize: 0.13, anchorX: "center", color: "#F2F2F2" })
+    })
     // exposed beams across the station (each bay, over the columns and halfway between), 0.42 m deep
-    for (let x = first - bay / 2; x < H; x += bay / 2) {
+    for (let x = xs[0] - bay; x < H; x += bay / 2) {
       if (x < -H + 0.3) continue
       concrete.box([x - 0.1, L.ceilY - 0.42, L.farZ], [x + 0.1, L.ceilY, L.backZ], BEAM, { skip: "py" })
     }
@@ -327,16 +332,18 @@ export function buildPlatform(def: PlatformRecord, lay: WallLayout): PlatformBui
         sign.quad([bxR - d, by, z + 0.002], [d, 0, 0], [0, d, 0], [0, 0, 1], grey(1), { rect: signCellUV(k + 1) })
         bxR -= d + 0.05
       }
-      texts.push({ text: def.name, position: [x0 + 0.09, by + d / 2, z + 0.003], fontSize: Math.min(0.24, d * 0.9), anchorX: "left", color: "#FFFFFF", maxWidth: bxR - x0 - 0.15 })
+      // Inter Tight Bold averages ~0.54 em per character on these names; fit the free width, one line.
+      const free = bxR - x0 - 0.16
+      texts.push({ text: def.name, position: [x0 + 0.09, by + d / 2, z + 0.003], fontSize: Math.min(0.24, d * 0.92, free / (0.54 * def.name.length)), anchorX: "left", color: "#FFFFFF" })
     }
     const S = lay.sign
-    stationSign(vx + S.x0, vx + S.x1, S.y0, S.y1, lay.hangZ + 0.02)
+    stationSign(vx + S.x0, vx + S.x1, S.y0, S.y1, S.z + 0.02)
     // and every 13.8 m (3 bays) down the platform, over the edge, between columns
     for (let k = -5; k <= 5; k++) {
       const x = vx + k * bay * 3
       if (k === 0 || Math.abs(x) > H - 3) continue
-      stationSign(x - 1.5, x + 1.5, 2.62, 3.08, lay.hangZ + 0.02)
-      for (const rx of [x - 1.35, x + 1.35]) steel.box([rx - 0.012, 3.08, lay.hangZ - 0.012], [rx + 0.012, L.ceilY, lay.hangZ + 0.012], grey(0.35), { skip: "pyny" })
+      stationSign(x - 1.5, x + 1.5, 2.72, 3.12, HANG_Z + 0.02)
+      for (const rx of [x - 1.35, x + 1.35]) steel.box([rx - 0.012, 3.12, HANG_Z - 0.012], [rx + 0.012, L.ceilY, HANG_Z + 0.012], grey(0.35), { skip: "pyny" })
     }
     // black signs along the far wall, every 15 m, clear of the poster wall
     for (let x = vx - 15 * 6; x <= vx + 15 * 6; x += 15) {
@@ -345,11 +352,11 @@ export function buildPlatform(def: PlatformRecord, lay: WallLayout): PlatformBui
     }
     // LED board: a black housing (the DOM board is drawn over its face)
     const B = lay.board
-    sign.box([vx + B.x0 - 0.06, B.y0 - 0.06, lay.hangZ - 0.1], [vx + B.x1 + 0.06, B.y1 + 0.06, lay.hangZ + 0.07], grey(0.02), { rect: WHITE })
-    sign.quad([vx + B.x0, B.y0, lay.hangZ + 0.071], [B.x1 - B.x0, 0, 0], [0, B.y1 - B.y0, 0], [0, 0, 1], lin("#140A02"), { rect: WHITE })
+    sign.box([vx + B.x0 - 0.06, B.y0 - 0.06, B.z - 0.04], [vx + B.x1 + 0.06, B.y1 + 0.06, B.z + 0.07], grey(0.02), { rect: WHITE })
+    sign.quad([vx + B.x0, B.y0, B.z + 0.071], [B.x1 - B.x0, 0, 0], [0, B.y1 - B.y0, 0], [0, 0, 1], lin("#140A02"), { rect: WHITE })
     // Exit sign (as at W 4 St): black panel, white up arrow, a red panel with "Exit", the street it leads to
     // (the real MTA entrance's street, platforms.json entrance.street). The DOM link sits over all of it.
-    const E = lay.exit, ez = lay.hangZ + 0.02, eh = E.y1 - E.y0
+    const E = lay.exit, ez = E.z + 0.02, eh = E.y1 - E.y0
     sign.box([vx + E.x0, E.y0, ez - 0.035], [vx + E.x1, E.y1, ez], black, { rect: WHITE })
     const ax = vx + E.x0 + 0.06 + eh * 0.28, ay = E.y0 + eh * 0.14, ah = eh * 0.72
     sign.quad([ax - eh * 0.045, ay, ez + 0.002], [eh * 0.09, 0, 0], [0, ah * 0.62, 0], [0, 0, 1], grey(0.92), { rect: WHITE })
@@ -367,15 +374,16 @@ export function buildPlatform(def: PlatformRecord, lay: WallLayout): PlatformBui
   // ── Mosaic: the band along both walls, a name tablet every 15 m on the far wall (one over the posters) ─
   {
     const period = 0.34 * (MOSAIC_PERIOD_PX / 128)
-    const y0 = 2.76, y1 = 3.1
+    const y0 = 2.72, y1 = 3.06
     for (let x = -H; x < H - 1e-6; x += period) {
       const w = Math.min(period, H - x), r = { ...MOSAIC_UV.band, u1: MOSAIC_UV.band.u0 + (w / period) * PERIOD_U }
       mosaic.quad([x, y0, L.farZ + 0.012], [w, 0, 0], [0, y1 - y0, 0], [0, 0, 1], grey(0.92), { rect: r })
       mosaic.quad([x + w, y0, L.backZ - 0.012], [-w, 0, 0], [0, y1 - y0, 0], [0, 0, -1], grey(0.9), { rect: r })
     }
-    const T = lay.tablet
-    for (let x = vx - 15 * 6; x <= vx + 15 * 6; x += 15) {
-      if (Math.abs(x) > H - 2) continue
+    const T = lay.tablet ?? { cx: 0, halfW: 1.25, y0: 2.56, y1: 3.24 }
+    for (let k = -6; k <= 6; k++) {
+      const x = vx + T.cx + k * 15
+      if (Math.abs(x) > H - 2 || (!lay.tablet && k === 0)) continue
       mosaic.quad([x - T.halfW, T.y0, L.farZ + 0.018], [2 * T.halfW, 0, 0], [0, T.y1 - T.y0, 0], [0, 0, 1], grey(0.94), { rect: MOSAIC_UV.tablet })
       sign.box([x - T.halfW - 0.03, T.y0 - 0.03, L.farZ], [x + T.halfW + 0.03, T.y1 + 0.03, L.farZ + 0.016], lin("#8A7A62", 0.7), { skip: "nz", rect: WHITE })
     }

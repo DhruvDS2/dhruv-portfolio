@@ -1,12 +1,13 @@
 /* The platform overlay (lane R3). Everything here applies only while PlatformOverlay has set
    .on (and data-platform="on") on the shell root, i.e. while a platform is on screen (JS + WebGL). Without it the shell
-   is the plain page (RULES 4). The wall rect comes in as --pw-x/y/w/h (viewport px), written every frame. */
+   is the plain page (RULES 4). The panel, board and Exit get their size + a matrix3d (the region's projected quad) inline, every frame. */
 
 /* ── Posters: the shell's panel becomes a scroll box over the far wall; each content row a poster ── */
 .on :global([data-shell="band"]) { display: none; }
 .on :global([data-shell="panel"]) {
+  /* width, height and a matrix3d (the wall's quad) are written inline by PlatformOverlay every frame */
   position: fixed;
-  left: var(--pw-x); top: var(--pw-y); width: var(--pw-w); height: var(--pw-h);
+  left: 0; top: 0; transform-origin: 0 0;
   min-height: 0 !important;
   overflow-y: auto; overscroll-behavior: contain;
   background: transparent; border: 0;
@@ -23,7 +24,9 @@
 .on :global([data-shell="footer"]) { display: none; }
 .on :global([data-shell="content"]) {
   display: grid !important;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 290px), 1fr));
+  /* One poster per content row, full wall width (the rows are desktop layouts: md: classes follow the
+     viewport, not the poster); two across once the wall is wider than 2 × 640 px. */
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 640px), 1fr));
   gap: 8px !important;
   align-items: start;
   /* Poster paper: the light palette (ink 14.6:1, ink-2 5.9:1 on #E4E8EC; higher on these lighter papers). */
@@ -50,7 +53,7 @@
 
 /* ── The LED countdown board (the navigation) ── */
 .board {
-  position: fixed; left: 0; top: 0; z-index: 3;
+  position: fixed; left: 0; top: 0; z-index: 3; transform-origin: 0 0;
   box-sizing: border-box;
   display: flex; align-items: center;
   padding: calc(var(--ph) * 0.06) calc(var(--ph) * 0.09);
@@ -78,7 +81,7 @@
 
 /* ── The Exit sign: a real link over the 3D sign (its own words are in the scene) ── */
 .exit {
-  position: fixed; left: 0; top: 0; z-index: 3;
+  position: fixed; left: 0; top: 0; z-index: 3; transform-origin: 0 0;
   display: block;
   border-radius: 2px;
 }

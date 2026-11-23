@@ -6,20 +6,29 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react"
 import { Canvas, useFrame, useThree } from "@react-three/fiber"
 import type { PerspectiveCamera } from "three"
 import {
-  PlatformScene, getPlatformDef, loadPlatforms, platformEstablishingView, platformView, setActivePlatform, setTheme,
-  type PlatformRecord, type SectionId,
+  PLATFORM_LAYOUT as L, PlatformScene, columnXs, getPlatformDef, loadPlatforms, platformEstablishingView, platformView,
+  setActivePlatform, setTheme, stairFootLocal, viewX, worldFromLocal, type PlatformRecord, type PlatformView, type SectionId,
 } from "@dhruv/city"
+
+export type DevView = "content" | "along" | "detail"
+
+/** Close-up for the JUDGE: a hanging station sign, a column base and the tactile edge in one frame. */
+function detailView(def: PlatformRecord, aspect: number): PlatformView {
+  const w = worldFromLocal(def), d = stairFootLocal(def).dir, vx = viewX(def)
+  const col = columnXs(def).reduce((a, b) => (Math.abs(b - (vx + d * 14.7)) < Math.abs(a - (vx + d * 14.7)) ? b : a))
+  return { position: w(col - d * 3.2, 1.45, L.edgeZ + 2.6), target: w(col + d * 0.4, 1.35, L.edgeZ - 0.2), fov: aspect < 1 ? 68 : 50 }
+}
 
 declare global {
   interface Window { __platformPerf?: { calls: number; triangles: number; fps: number; ready: boolean } }
 }
 
-function DevCamera({ def, view }: { def: PlatformRecord; view: "content" | "along" }) {
+function DevCamera({ def, view }: { def: PlatformRecord; view: DevView }) {
   const camera = useThree(s => s.camera) as PerspectiveCamera
   const size = useThree(s => s.size)
   useLayoutEffect(() => {
     const aspect = size.width / Math.max(1, size.height)
-    const v = view === "along" ? platformEstablishingView(def, aspect) : platformView(def, aspect)
+    const v = view === "along" ? platformEstablishingView(def, aspect) : view === "detail" ? detailView(def, aspect) : platformView(def, aspect)
     camera.position.set(...v.position)
     camera.fov = v.fov
     camera.near = 0.05
@@ -42,7 +51,7 @@ function Probe() {
   return null
 }
 
-export default function PlatformStage({ section, view }: { section: SectionId; view: "content" | "along" }) {
+export default function PlatformStage({ section, view }: { section: SectionId; view: DevView }) {
   const [def, setDef] = useState<PlatformRecord | null>(null)
   useEffect(() => {
     let live = true
