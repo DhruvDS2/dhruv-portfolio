@@ -3,31 +3,32 @@
 // travelTo) owns time and easing and calls setDivePose(id, { dive, band }) on every frame with the
 // numbers it also writes to the DOM; CameraRig evaluates the pose in the next frame (stepDive).
 //
-//   DIVE   (dive 0 → 1) from the CURRENT camera (the ride's arrival camera if a ride just ended,
-//          else the map view) into the station: the zoom grows to TRANSITION.diveZoom × the ride's
-//          zoom (a 3× dolly after a ride), the pitch eases to TRANSITION.divePitch (−60°), the focus
-//          glides (in screen space) onto the station on L1 and the station onto the viewport centre;
-//          the yaw is kept (a dolly, not a turn). L2 fades to RIDE.l2Opacity, as in the ride.
+//   DIVE   (dive 0 → 1) from the CURRENT camera (the trip's close street view if a trip just arrived,
+//          else the map view) into the station: the zoom grows to TRANSITION.diveZoom × a
+//          RIDE_VIEW.spanM-wide view, the pitch eases to TRANSITION.divePitch (−60°), the focus glides
+//          (in screen space) onto the station at street level (y 0: since the city final run the street
+//          layer rests on the subway slab, C4) and the station onto the viewport centre; the yaw is kept
+//          (a dolly, not a turn).
 //   FOLD   (band 0 → 1, dive 1) the station moves from the viewport centre to the centre of the page's
 //          header band (the rect frameBand recorded). UNFOLD / UNDIVE are the same setter backwards.
 //
 //   Pose 0/0 returns the camera it was given, untouched: undive ends exactly where the dive began.
 //   At dive 1 the camera depends only on the station (latched when the dive starts: its point and the
-//   yaw), never on the live base camera, so T4 can reset the ride (setRidePose 0/0) any time the
+//   yaw), never on the live base camera, so the app can reset the trip (setTripPose 0/0/0) any time the
 //   camera is fully dived (dived or folded) and nothing moves; UNDIVE then returns to the map.
-//   Page → page (unfold → ride → dive → fold): a ride that starts while fully dived "parks" the dive
-//   pose and descends from it (CameraRig passes `park` to blendRideCamera instead of the map view).
+//   Page → page (unfold → separate → ride → rejoin → dive → fold): a trip that starts while fully dived
+//   "parks" the dive pose and separates from it (CameraRig blends from `park` instead of the map view).
 //
 //   getLabelRect  the zone's label slab on screen in the MAP pose (the map params CameraRig computes
 //                 every frame before any ride or dive), so it is the undive target even while dived.
 //                 slabRect() reads Lane E's zones/labelAnchor.ts (the slab exactly as drawn).
-//   setRenderRegion  regionBox() turns the band rect into LayerRenderer's scissor (and the L1 copy
-//                 box of the 2-pass L2 crossfade); City caps the loop at DIVE_REGION_FPS and pauses it
-//                 while the band is scrolled off-screen (regionMode).
+//   setRenderRegion  regionBox() turns the band rect into CityRenderer's scissor (travel/TripLayer.tsx);
+//                 City caps the loop at DIVE_REGION_FPS and pauses it while the band is scrolled
+//                 off-screen (regionMode).
 import type { CityApi, DivePose, ProjectStation, ScreenRect, SectionId, SubwayData, TravelTarget } from "../types"
-import { RIDE, RIDE_STATIONS, TRANSITION, ZONES } from "../constants"
+import { RIDE_STATIONS, TRANSITION, ZONES } from "../constants"
 import { project } from "../projection"
-import { RIDE_VIEW, angleDelta, camParams, type CamParams, type RideFrame } from "./pose"
+import { RIDE_VIEW, angleDelta, camParams, type CamParams } from "./pose"
 import { getTravelPath, parseTarget, type TravelIndex } from "./data"
 import { zoneLabelAnchor, zoneLabelRect } from "../zones/labelAnchor"
 
@@ -84,10 +85,13 @@ export interface DiveLatch {
 }
 
 export interface DiveFrame {
-  /** The dive (or a parked dive) shapes this frame: LayerRenderer uses `l2` instead of the ride's. */
+  /** The dive (or a parked dive) shapes this frame. */
   active: boolean
-  l2: number
 }
+
+/** What the dive needs from the trip (travel/pose.ts TripFrame): active, arrived (rejoined at the
+ *  destination), and the trip camera, whose focus at arrival is the destination station. */
+export interface TripArrival { active: boolean; arrived: boolean; cam: Readonly<CamParams> }
 
 export interface DiveView {
   width: number; height: number   // canvas, CSS px
@@ -121,7 +125,7 @@ export interface DiveState {
   applied: CamParams
   mapValid: boolean
   width: number; height: number; gap: number
-  /** The last ride frame ended at its arrival (descend 1, ride 1): its point is the dive's station. */
+  /** The last trip frame ended at its arrival (rejoin 1): its point is the dive's station. */
   arrived: boolean
   arrival: { x: number; z: number }
   canvas: HTMLElement | null
@@ -135,7 +139,7 @@ const nullRef = { current: null }
 export function createDiveState(sources: Partial<DiveSources> = {}): DiveState {
   return {
     id: null, dive: 0, band: 0, bandRect: null, bandAt: { width: 0, height: 0 }, latch: null, park: null, target: null,
-    frame: { active: false, l2: 1 },
+    frame: { active: false },
     region: null, regionScroll: 0, regionAt: { width: 0, height: 0 },
     map: camParams(), applied: camParams(), mapValid: false, width: 0, height: 0, gap: 0, arrived: false, arrival: { x: 0, z: 0 },
     canvas: null, invalidate: null, onRegion: null,
@@ -214,16 +218,16 @@ function zoneAnchor(id: SectionId): { x: number; z: number } | null {
   return { x, z }
 }
 
-const rideArrived = (r: Readonly<RideFrame> | null) => !!r?.active && r.descend >= 1 - EPS && r.ride >= 1 - EPS
+const rideArrived = (r: Readonly<TripArrival> | null) => !!r?.active && r.arrived
 
-function latchDive(s: DiveState, id: SectionId, base: Readonly<CamParams>, ride: Readonly<RideFrame> | null): DiveLatch | null {
+function latchDive(s: DiveState, id: SectionId, base: Readonly<CamParams>, ride: Readonly<TripArrival> | null): DiveLatch | null {
   if (rideArrived(ride)) return { id, x: base.fx, z: base.fz, yaw: base.yaw, fromRide: true, fixed: true }
   const st = stationFor(s, id)
   return st ? { id, x: st.x, z: st.z, yaw: base.yaw, fromRide: false, fixed: st.fixed } : null
 }
 
 // ── The pose ────────────────────────────────────────────────────────────────
-/** The ride's zoom for this view (pose.ts rideCamera): the dive dollies TRANSITION.diveZoom × into it. */
+/** The dive's reference zoom for this view (a RIDE_VIEW.spanM-wide view, T2's ride zoom): the dive ends at TRANSITION.diveZoom × it. */
 export const diveZoomFor = (v: Readonly<DiveView>) =>
   TRANSITION.diveZoom * Math.max(1e-4, v.rectWidth / (v.phone ? RIDE_VIEW.spanMPhone : RIDE_VIEW.spanM))
 
@@ -284,10 +288,10 @@ export const diveNeedsView = (s: DiveState) => s.dive > 0 || !!s.latch
 const _t = camParams()
 
 /**
- * One frame of the dive, called by CameraRig after the ride blend: `base` = the camera it would apply
- * without a dive (the map view, or the ride camera). Returns the params to apply (base itself when idle).
+ * One frame of the dive, called by CameraRig after the trip blend: `base` = the camera it would apply
+ * without a dive (the map view, or the trip camera). Returns the params to apply (base itself when idle).
  */
-export function stepDive(s: DiveState, base: Readonly<CamParams>, ride: Readonly<RideFrame> | null,
+export function stepDive(s: DiveState, base: Readonly<CamParams>, ride: Readonly<TripArrival> | null,
   view: Readonly<DiveView> | null, out: CamParams): Readonly<CamParams> {
   const f = s.frame
   const riding = !!ride?.active
@@ -295,13 +299,13 @@ export function stepDive(s: DiveState, base: Readonly<CamParams>, ride: Readonly
   s.arrived = rideArrived(ride)
   if (s.arrived) { s.arrival.x = ride!.cam.fx; s.arrival.z = ride!.cam.fz }
 
-  // Page → page: a new ride is moving while the camera is fully dived. Park the dived pose (the ride
-  // descends from it from the next frame on: CameraRig) and let the dive go; this frame shows the park.
+  // Page → page: a new trip is moving while the camera is fully dived. Park the dived pose (the trip
+  // separates from it from the next frame on: CameraRig) and let the dive go; this frame shows the park.
   if (riding && !rideArrived(ride) && s.latch && s.dive >= 1 - EPS && view) {
     s.park = diveTarget(s, s.latch, s.band, view, camParams())
     s.latch = null; s.dive = 0; s.band = 0
     Object.assign(out, s.park)
-    f.active = true; f.l2 = RIDE.l2Opacity
+    f.active = true
     return out
   }
 
@@ -309,7 +313,6 @@ export function stepDive(s: DiveState, base: Readonly<CamParams>, ride: Readonly
   if (d <= 0 || !s.id || !view) {
     s.latch = null
     f.active = !!s.park
-    f.l2 = s.park ? RIDE.l2Opacity : 1
     return base
   }
   if (!s.latch || s.latch.id !== s.id) s.latch = latchDive(s, s.id, base, ride)
@@ -317,13 +320,11 @@ export function stepDive(s: DiveState, base: Readonly<CamParams>, ride: Readonly
     const st = stationFor(s, s.id)
     if (st) { s.latch.x = st.x; s.latch.z = st.z; s.latch.fixed = st.fixed }
   }
-  if (!s.latch) { f.active = false; f.l2 = 1; return base }
+  if (!s.latch) { f.active = false; return base }
 
   diveTarget(s, s.latch, s.band, view, _t)
   blendDive(base, _t, d, out)
-  const l2From = s.park ? RIDE.l2Opacity : riding ? ride!.l2 : 1
   f.active = true
-  f.l2 = lerp(l2From, RIDE.l2Opacity, d)
   return out
 }
 
@@ -363,9 +364,9 @@ export function labelRect(s: DiveState, id: SectionId): ScreenRect | null {
 
 /**
  * Extra (s1-to-i.md #1): where the dive will dolly into, on screen in the CURRENT camera, as a
- * TRANSITION.phoneDiveRadiusPx square (viewport px). After a ride that is the arrival platform (the lead
- * light); from the map, the station. The DIVE clip grows from here when a ride precedes it (the slab's
- * map-pose rect is usually off-screen in the ride camera).
+ * TRANSITION.phoneDiveRadiusPx square (viewport px). After a trip that is the arrival station at the
+ * centre of the close street view; from the map, the station. The DIVE clip grows from here when a trip
+ * precedes it.
  */
 export function stationRect(s: DiveState, id: SectionId): ScreenRect | null {
   if (!s.mapValid) return null

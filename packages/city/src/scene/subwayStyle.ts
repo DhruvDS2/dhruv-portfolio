@@ -1,5 +1,5 @@
 import * as THREE from "three"
-import { COLORS, CORE_BOUNDS_LATLON } from "../constants"
+import { COLORS, CORE_BOUNDS_LATLON, THEME } from "../constants"
 import { project } from "../projection"
 
 // The subway's tone, shared by the ribbons (SubwayLines.tsx) and anything drawn on
@@ -12,6 +12,9 @@ import { project } from "../projection"
 //               that sits behind the ribbons on L1 (COLORS.bg under the L1 plane fill).
 //               Same look as alpha over that background, without sorting or darker
 //               overlaps inside bundles; the L2 fill then veils ribbon and ground alike.
+//   theme       (city final run, C4) the target follows the theme: the dark slab, or THEME.light's
+//               (bg under the land fill), mixed by `uDay` (themeUniforms; shaders using the GLSL
+//               below must pass it, else they stay dark). Line colours never change.
 //
 // All maths is in sRGB, like the framebuffer blend it imitates: shaders using this
 // write sRGB straight to gl_FragColor (no <colorspace_fragment>), as the buildings do.
@@ -52,25 +55,31 @@ export function srgbOf(color: THREE.ColorRepresentation, scale = 1): [number, nu
 
 // What L1 looks like behind the ribbons: COLORS.bg under the L1 plane fill (the
 // fill blends in sRGB in the framebuffer, so the mix is in sRGB too).
-const bg = srgbOf(COLORS.bg), fill = srgbOf(COLORS.planeFill), a = COLORS.planeFillOpacity
-export const SUBWAY_FADE_TARGET_SRGB: readonly [number, number, number] = [
-  bg[0] + (fill[0] - bg[0]) * a, bg[1] + (fill[1] - bg[1]) * a, bg[2] + (fill[2] - bg[2]) * a,
-]
+function slabColour(bgHex: string, fillHex: string): [number, number, number] {
+  const bg = srgbOf(bgHex), fill = srgbOf(fillHex), a = COLORS.planeFillOpacity
+  return [bg[0] + (fill[0] - bg[0]) * a, bg[1] + (fill[1] - bg[1]) * a, bg[2] + (fill[2] - bg[2]) * a]
+}
+export const SUBWAY_FADE_TARGET_SRGB: readonly [number, number, number] = slabColour(COLORS.bg, COLORS.planeFill)
+/** The same for the light theme (THEME.light bg under its land fill). */
+export const SUBWAY_FADE_TARGET_LIGHT_SRGB: readonly [number, number, number] = slabColour(THEME.light.bg, THEME.light.land)
 
 const glf = (v: number) => v.toFixed(5)
 /**
  * GLSL for shaders that draw on the subway (paste into vertex or fragment source):
  *   float subwayFade(vec2 worldXZ)              → SUBWAY_FADE.far … 1
- *   vec3  subwayFadeMix(vec3 srgb, float fade)  → opaque fade toward the L1 background
- * Additive or transparent overlays (train lights) can use subwayFade() as alpha.
+ *   vec3  subwayFadeMix(vec3 srgb, float fade)  → opaque fade toward the L1 background (theme: uDay)
+ * Additive or transparent overlays (train lights) can use subwayFade() as alpha. Declares `uDay`.
  */
 export const SUBWAY_FADE_GLSL = /* glsl */ `
+  uniform float uDay;
   const vec2 SUBWAY_FADE_CENTER = vec2(${glf(SUBWAY_FADE.centerX)}, ${glf(SUBWAY_FADE.centerZ)});
   const vec2 SUBWAY_FADE_HALF = vec2(${glf(SUBWAY_FADE.halfX)}, ${glf(SUBWAY_FADE.halfZ)});
-  const vec3 SUBWAY_FADE_TARGET = vec3(${SUBWAY_FADE_TARGET_SRGB.map(glf).join(", ")});
+  const vec3 SUBWAY_FADE_TARGET_DARK = vec3(${SUBWAY_FADE_TARGET_SRGB.map(glf).join(", ")});
+  const vec3 SUBWAY_FADE_TARGET_LIGHT = vec3(${SUBWAY_FADE_TARGET_LIGHT_SRGB.map(glf).join(", ")});
+  vec3 subwayFadeTarget() { return mix(SUBWAY_FADE_TARGET_DARK, SUBWAY_FADE_TARGET_LIGHT, uDay); }
   float subwayFade(vec2 xz) {
     float d = length((xz - SUBWAY_FADE_CENTER) / SUBWAY_FADE_HALF);
     return mix(1.0, ${glf(SUBWAY_FADE.far)}, smoothstep(${glf(SUBWAY_FADE.start)}, ${glf(SUBWAY_FADE.end)}, d));
   }
-  vec3 subwayFadeMix(vec3 srgb, float fade) { return mix(SUBWAY_FADE_TARGET, srgb, fade); }
+  vec3 subwayFadeMix(vec3 srgb, float fade) { return mix(subwayFadeTarget(), srgb, fade); }
 `

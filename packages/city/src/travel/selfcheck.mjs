@@ -1,7 +1,8 @@
 #!/usr/bin/env node
-// Self-checks for the ride's pure modules (lane T2). No test runner is installed, so this is a plain
-// Node script: Node ≥ 22.18 strips the TypeScript types itself; the hook below only adds the ".ts"
-// extension the sources leave out. Offline: reads the committed public/data files.
+// Self-checks for the trip's modules (lane T2's data + lane C4's layer split: schedule, pose, camera).
+// No test runner is installed, so this is a plain Node script: Node ≥ 22.18 strips the TypeScript
+// types itself; the hook below only adds the ".ts" extension the sources leave out. Offline: reads the
+// committed public/data files. camera.ts needs three.js (from node_modules), nothing else.
 //
 //   node packages/city/src/travel/selfcheck.mjs          (from the repo root; exit 1 on any failure)
 import { registerHooks } from "node:module"
@@ -24,11 +25,12 @@ registerHooks({
 const here = path.dirname(fileURLToPath(import.meta.url))
 const root = path.resolve(here, "../../../..")
 const DATA = path.join(root, "apps/web/public/data")
-const { RIDE } = await import("../constants.ts")
+const { RIDE, TRAVEL, LAYERS } = await import("../constants.ts")
 const data = await import("./data.ts")
 const sched = await import("./schedule.ts")
 const geo = await import("./geometry.ts")
 const pose = await import("./pose.ts")
+const cam = await import("./camera.ts")
 
 let failed = 0, passed = 0
 const check = (ok, msg) => { if (ok) passed++; else { failed++; console.error(`FAIL ${msg}`) } }
@@ -81,21 +83,21 @@ const all = [...index.pairs.values(), pa, pp].filter(Boolean)
 let minRide = Infinity, maxRide = -Infinity, minPhone = Infinity, maxPhone = -Infinity
 for (const p of all) {
   for (const phone of [false, true]) {
-    const s = sched.rideSchedule(p, { phone, range: index.range, remember: false })
-    const scale = phone ? RIDE.mobileScale : 1
-    check(s.moving >= RIDE.rideMin * scale - 1e-9 && s.moving <= RIDE.rideMax * scale + 1e-9, `${p.from}>${p.to} moving in range`)
+    const s = sched.tripSchedule(p, { phone, range: index.range, remember: false })
+    const scale = phone ? TRAVEL.phoneScale : 1
+    check(s.ride >= TRAVEL.rideMin * scale - 1e-9 && s.ride <= TRAVEL.rideMax * scale + 1e-9, `${p.from}>${p.to} ride in range`)
+    check(s.separate === TRAVEL.separate && s.rejoin === TRAVEL.rejoin && near(s.total, s.separate + s.ride + s.rejoin, 1e-9), "separate + ride + rejoin = total")
     check(s.transfers === p.legs.length - 1, "transfers = legs − 1")
-    check(near(s.ride, s.moving + s.transfers * RIDE.transferPause, 1e-9) && near(s.total, s.ride + RIDE.descend, 1e-9), "ride = moving + pauses; total = + descend")
+    check(near(s.ride, s.moving + s.transfers * s.pause, 1e-9) && s.pause <= RIDE.transferPause + 1e-12 && s.transfers * s.pause <= 0.25 * s.ride + 1e-9, "pauses carved out of the ride (≤ a quarter)")
     check(s.legs[0].t0 === 0 && near(s.legs.at(-1).t1, s.ride, 1e-9) && s.legs.at(-1).r1 === 1, "legs span the ride")
     for (let i = 1; i < s.legs.length; i++) {
       const pz = s.pauses[i - 1]
-      check(near(pz.t0, s.legs[i - 1].t1) && near(pz.t1, s.legs[i].t0) && near(pz.t1 - pz.t0, RIDE.transferPause), "pause between legs")
+      check(near(pz.t0, s.legs[i - 1].t1) && near(pz.t1, s.legs[i].t0) && near(pz.t1 - pz.t0, s.pause), "pause between legs")
     }
     if (p.to !== "projects" || !p.legs.some(l => l.routeId === data.PROJECT_LEG_ROUTE)) {
-      if (!phone) { minRide = Math.min(minRide, s.moving); maxRide = Math.max(maxRide, s.moving) }
-      else { minPhone = Math.min(minPhone, s.moving); maxPhone = Math.max(maxPhone, s.moving) }
+      if (!phone) { minRide = Math.min(minRide, s.ride); maxRide = Math.max(maxRide, s.ride) }
+      else { minPhone = Math.min(minPhone, s.ride); maxPhone = Math.max(maxPhone, s.ride) }
     }
-    // cursor: monotone, ends right, pauses are transfers
     let prevM = -1, prevLeg = 0, mono = true
     for (let k = 0; k <= 400; k++) {
       const c = sched.rideCursor(s, k / 400, p)
@@ -109,45 +111,96 @@ for (const p of all) {
     for (const pz of s.pauses) check(sched.rideCursor(s, (pz.r0 + pz.r1) / 2, p).kind === "transfer", "mid-pause is a transfer")
   }
 }
-check(near(minRide, RIDE.rideMin) && near(maxRide, RIDE.rideMax), `section rides span rideMin…rideMax (got ${minRide.toFixed(3)}…${maxRide.toFixed(3)})`)
-check(near(minPhone, RIDE.rideMin * RIDE.mobileScale) && near(maxPhone, RIDE.rideMax * RIDE.mobileScale), "phone rides × mobileScale")
+check(near(minRide, TRAVEL.rideMin) && near(maxRide, TRAVEL.rideMax), `section rides span rideMin…rideMax (got ${minRide.toFixed(3)}…${maxRide.toFixed(3)})`)
+check(near(minPhone, TRAVEL.rideMin * TRAVEL.phoneScale) && near(maxPhone, TRAVEL.rideMax * TRAVEL.phoneScale), "phone rides × phoneScale")
 check(near(sched.legProfile(0), 0) && near(sched.legProfile(1), 1) && near(sched.legProfile(0.5), 0.5) && sched.legSpeed(0) === 0 && sched.legSpeed(1) === 0, "leg profile starts and ends at rest")
-const remembered = sched.rideSchedule(base, { phone: true, range: index.range })
+const remembered = sched.tripSchedule(base, { phone: true, range: index.range })
 check(sched.scheduleFor(base) === remembered, "scheduleFor returns the timeline's schedule")
 const ns = sched.nextStop(remembered, base, 0)
 check(ns && ns.name === base.legs[0].stationNames[1], "next stop at departure = the second stop")
 
-// ── geometry + pose (raw track: the ribbon snap needs three.js and is checked in the browser) ──
-const view = { width: 1440, height: 900, rect: { x0: 480, x1: 1440, y0: 0, y1: 900 }, phone: false, gap: 550 }
+// ── geometry, pose, camera (raw track: the ribbon snap needs the bundled ribbons, checked in the browser) ──
+const H = TRAVEL.liftFrac * LAYERS.gapDefault
+const DEG = Math.PI / 180
+const keys = ["fx", "fy", "fz", "ax", "ay", "zoom", "pitch", "yaw"]
+const same = (a, b, eps = 0) => keys.every(k => Math.abs(a[k] - b[k]) <= eps)
+const view = { width: 1440, height: 900, left: 0, top: 0, vw: 1440, vh: 900, phone: false, fitZoom: 0.16 }
+const map = { fx: 100, fy: 0, fz: 200, ax: 230, ay: 0, zoom: 0.16, pitch: -34 * DEG, yaw: -32 * DEG }
+const P = (separate, ride, rejoin) => ({ separate, ride, rejoin })
 for (const p of all) {
   const g = geo.rideGeometry(p, null)
   check(g.n > 2 && g.legs.length === p.legs.length && g.legs.every((w, i) => w.s1 >= w.s0 && (i === 0 || w.s0 >= g.legs[i - 1].s1)), `${p.from}>${p.to} geometry legs ordered`)
   check(Array.from(g.heading).every(Number.isFinite), "heading finite")
-  let maxTurn = 0
-  for (let i = 1; i < g.n; i++) { const ds = g.s[i] - g.s[i - 1]; if (ds > 1) maxTurn = Math.max(maxTurn, Math.abs(g.heading[i] - g.heading[i - 1]) / ds) }
-  check(maxTurn < (Math.PI / geo.HEADING_HALF_M) * 1.5, `smoothed heading turns gently (${(maxTurn * 1000).toFixed(2)} rad/km)`)
-  const s = sched.rideSchedule(p, { phone: false, range: index.range, remember: false })
-  const map = { fx: 100, fy: 275, fz: 200, ax: 60, ay: 0, zoom: 0.12, pitch: -34 * Math.PI / 180, yaw: -32 * Math.PI / 180 }
-  const f = pose.rideFrame(), out = pose.camParams()
-  pose.evalRide(p, g, s, 0, 0, view, f)
-  pose.blendRideCamera(map, f, out)
-  check(!f.active && f.l2 === 1 && f.others === 1 && Object.keys(map).every(k => out[k] === map[k]), "pose 0/0 = the map view exactly")
-  pose.evalRide(p, g, s, 1, 0, view, f)
-  pose.blendRideCamera(map, f, out)
-  check(f.active && near(f.l2, RIDE.l2Opacity) && near(f.others, RIDE.otherLines) && Object.keys(out).every(k => out[k] === f.cam[k]), "descend 1 = the ride camera, L2 and lines at their RIDE values")
-  check(near(f.cam.fx, g.x[0]) && near(f.cam.fz, g.z[0]) && f.cam.fy === 0 && near(f.cam.pitch, RIDE.ridePitch * Math.PI / 180), "the ride starts on the boarding platform at L1, ridePitch")
-  const a = pose.camParams()
-  pose.evalRide(p, g, s, 0.999, 0, view, f); pose.blendRideCamera(map, f, a)
-  check(Math.abs(a.fx - out.fx) < 2 && Math.abs(a.fz - out.fz) < 2 && Math.abs(a.fy) < 2 && Math.abs(Math.log(a.zoom / out.zoom)) < 0.01, "descend → ride is continuous")
-  pose.evalRide(p, g, s, 1, 1, view, f)
-  check(near(f.cam.fx, g.x[g.n - 1], 1e-6) && near(f.cam.fz, g.z[g.n - 1], 1e-6), "ride 1 = the arrival platform")
+  const s = sched.tripSchedule(p, { phone: false, range: index.range, remember: false })
+  const f = pose.tripFrame(), out = pose.camParams()
+
+  // Pose 0/0/0 = inactive: CameraRig applies the map view untouched.
+  pose.evalTrip(p, g, s, P(0, 0, 0), H, null, false, f)
+  check(!f.active && f.lift === 0 && f.network === 0 && f.lines === 0 && f.route === 0 && f.light.alpha === 0, "pose 0/0/0 is inactive (map view, layers at rest, lines hidden)")
+  // Separated: the lift, the network at TRAVEL.networkOpacity, the lines; the camera on the side view at the origin.
+  pose.evalTrip(p, g, s, P(1, 0, 0), H, null, false, f)
+  cam.tripCamera(g, f, map, map, view, out)
+  check(f.active && near(f.lift, H) && near(f.network, TRAVEL.networkOpacity) && f.lines === 1 && f.head === 0 && f.light.alpha === 1, "separate 1: lifted, network at 45%, lines on, light on the platform")
+  const c = cam.tripCurves(g)
+  check(same(out, f.cam) && near(out.pitch, TRAVEL.sideCam.pitchDeg * DEG) && near(out.yaw, c.yaw) && near(out.zoom, TRAVEL.sideCam.zoomFactor * view.fitZoom), "separate 1 = the side view (pitch, yaw, zoom)")
+  check(Math.hypot(out.fx - g.x[0], out.fz - g.z[0]) < 1e-6 && out.fy === 0, "the side view starts at the boarding platform")
+  const yawOff = Math.abs(pose.angleDelta(c.yaw, pose.yawForHeading(Math.atan2(g.z[g.n - 1] - g.z[0], g.x[g.n - 1] - g.x[0]))))
+  check(Math.hypot(g.x[g.n - 1] - g.x[0], g.z[g.n - 1] - g.z[0]) < 1 || near(yawOff, TRAVEL.sideCam.yawOffsetDeg * DEG, 1e-9), "side yaw = yawOffsetDeg off the trip's direction")
+  // Separate 0 → the from camera exactly; continuity through the separate.
+  pose.evalTrip(p, g, s, P(1e-9, 0, 0), H, null, false, f)
+  cam.tripCamera(g, f, map, map, view, out)
+  check(same(out, map, 1e-3), "separate → 0 = the map view")
+  let prev = null, smooth = true
+  for (let k = 0; k <= 50; k++) {
+    pose.evalTrip(p, g, s, P(k / 50, 0, 0), H, null, false, f)
+    const o = cam.tripCamera(g, f, map, map, view, pose.camParams())
+    if (prev && (Math.abs(Math.log(o.zoom / prev.zoom)) > 0.1 || Math.abs(o.pitch - prev.pitch) > 0.05)) smooth = false
+    prev = o
+  }
+  check(smooth, "separate is continuous")
+  // Ride: the head runs monotone from 0 to the polyline's end; the route shows.
+  let head = -1, mono = true
+  for (let k = 0; k <= 100; k++) {
+    pose.evalTrip(p, g, s, P(1, k / 100, 0), H, null, false, f)
+    if (f.head < head - 1e-6) mono = false
+    head = f.head
+  }
+  check(mono && near(head, g.length, 1e-6) && f.route === 1, "ride: the route draws to the end, head monotone")
+  // Rejoin: the swoop from the side view at the destination to the close view, one continuous curve.
+  pose.evalTrip(p, g, s, P(1, 1, 0), H, null, false, f)
+  const side = cam.tripCamera(g, f, map, map, view, pose.camParams())
+  pose.evalTrip(p, g, s, P(1, 1, 1e-9), H, null, false, f)
+  const sw0 = cam.tripCamera(g, f, map, map, view, pose.camParams())
+  check(same(side, sw0, 1e-3), "rejoin starts where the ride ended")
+  prev = null; smooth = true
+  let lastPitch = 0
+  for (let k = 0; k <= 100; k++) {
+    pose.evalTrip(p, g, s, P(1, 1, k / 100), H, null, false, f)
+    const o = cam.tripCamera(g, f, map, map, view, pose.camParams())
+    if (prev && (Math.abs(Math.log(o.zoom / prev.zoom)) > 0.06 || Math.abs(pose.angleDelta(o.yaw, prev.yaw)) > 0.08 || Math.abs(o.pitch - prev.pitch) > 0.03)) smooth = false
+    prev = o; lastPitch = o.pitch
+  }
+  check(smooth, `${p.from}>${p.to} swoop is one smooth curve (no steps)`)
+  pose.evalTrip(p, g, s, P(1, 1, 1), H, null, false, f)
+  cam.tripCamera(g, f, map, map, view, out)
+  check(f.arrived && f.lift === 0 && f.network === 0 && f.lines === 0 && f.route === 0, "rejoin 1: rejoined, lines out")
+  check(near(out.fx, g.x[g.n - 1]) && near(out.fz, g.z[g.n - 1]) && out.fy === 0 && near(out.yaw, map.yaw) && near(out.pitch, TRAVEL.closeCam.pitchDeg * DEG) && near(out.zoom, TRAVEL.closeCam.zoomFactor * view.fitZoom), "rejoin 1 = the close view over the destination, map yaw")
+  check(near(out.ax, 0) && near(out.ay, 0) && near(lastPitch, out.pitch), "close view: the station at the viewport centre")
+  // Back home with no split (an interrupted trip after the rejoin): separate 1 → 0 at rejoin 1.
+  pose.evalTrip(p, g, s, P(1e-9, 1, 1), H, null, false, f)
+  cam.tripCamera(g, f, map, map, view, out)
+  check(f.lift === 0 && same(out, map, 1e-3), "rejoined, separate → 0 = the map, no lift")
+  // Interrupt: a parked state blends out from where it was (lift kept at separate 0).
+  const from = { lift: H, network: TRAVEL.networkOpacity, lines: 1 }
+  pose.evalTrip(p, g, s, P(0, 0, 0), H, from, true, f)
+  check(f.active && near(f.lift, H) && near(f.network, TRAVEL.networkOpacity) && f.lines === 1, "parked: the new trip starts from the old lift / network / lines")
 }
 
 console.log(`travel selfcheck: ${passed} passed, ${failed} failed`)
-console.log(`  shortest/longest pair ${index.range.minM} / ${index.range.maxM} m → ride ${RIDE.rideMin}–${RIDE.rideMax} s desktop, ${(RIDE.rideMin * RIDE.mobileScale).toFixed(2)}–${(RIDE.rideMax * RIDE.mobileScale).toFixed(2)} s phone (+ ${RIDE.transferPause} s per transfer, + ${RIDE.descend} s descend)`)
+console.log(`  shortest/longest pair ${index.range.minM} / ${index.range.maxM} m → ride ${TRAVEL.rideMin}–${TRAVEL.rideMax} s desktop, ${(TRAVEL.rideMin * TRAVEL.phoneScale).toFixed(2)}–${(TRAVEL.rideMax * TRAVEL.phoneScale).toFixed(2)} s phone (separate ${TRAVEL.separate} s + rejoin ${TRAVEL.rejoin} s)`)
 for (const id of ["about>experience", "interests>life", "life>say-hi"]) {
   const p = index.pairs.get(id)
-  const d = sched.rideSchedule(p, { phone: false, range: index.range, remember: false }), m = sched.rideSchedule(p, { phone: true, range: index.range, remember: false })
-  console.log(`  ${id.padEnd(18)} ${p.legs.map(l => l.routeId).join(" > ").padEnd(14)} ${String(Math.round(p.lengthM)).padStart(5)} m  total ${d.total.toFixed(2)} s desktop / ${m.total.toFixed(2)} s phone`)
+  const d = sched.tripSchedule(p, { phone: false, range: index.range, remember: false }), m = sched.tripSchedule(p, { phone: true, range: index.range, remember: false })
+  console.log(`  ${id.padEnd(18)} ${p.legs.map(l => l.routeId).join(" > ").padEnd(14)} ${String(Math.round(p.lengthM)).padStart(5)} m  ride ${d.ride.toFixed(2)} / ${m.ride.toFixed(2)} s · trip ${d.total.toFixed(2)} s desktop / ${m.total.toFixed(2)} s phone`)
 }
 process.exit(failed ? 1 : 0)
