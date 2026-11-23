@@ -16,6 +16,8 @@
     "three": ">=0.160.0",
     "@react-three/fiber": ">=8",
     "@react-three/drei": ">=9",
-    "troika-three-text": ">=0.50"
+    "troika-three-text": ">=0.50",
+    "postprocessing": ">=6.36",
+    "@react-three/postprocessing": ">=3"
   }
 }
