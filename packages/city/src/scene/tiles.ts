@@ -6,14 +6,14 @@
 //   data    the records re-ordered tile by tile (stride 8: cx, cz, w, d, angle, h, delay, borough;
 //           a legacy 7-field file is padded with borough 1). Inside a tile the city.bin order is kept.
 //   order   order[i] = the city.bin index of tile record i (aHidden / any per-record array follows it)
-//   tiles   TILE_FIELDS floats per tile: start, count (records), cx, cz (ground centre, scene units),
-//           radius (ground: every footprint corner is within it), maxHM (tallest roof, metres)
+//   tiles   TILE_FIELDS floats per tile: start, count (records), minX, maxX, minZ, maxZ (every
+//           footprint corner is inside, scene units), maxHM (tallest roof, metres)
 // city.bin itself (CityData.data) is untouched: landmarks, labels and zones keep their indices.
 import type { CityData } from "../loaders"
 
 /** Tile edge, metres along and across the street grid. ~33 tiles cover Battery → 110th St. */
 export const TILE_M = 1200
-export const TILE_FIELDS = 6
+export const TILE_FIELDS = 7
 
 export interface CityTiles {
   data: Float32Array
@@ -71,13 +71,7 @@ export function buildTiles(city: CityData): CityTiles {
       z0 = Math.min(z0, data[o + 1] - r); z1 = Math.max(z1, data[o + 1] + r)
       hM = Math.max(hM, data[o + 5])
     }
-    const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2
-    let r2 = 0
-    for (let j = start; j < end; j++) {
-      const o = j * 8, r = 0.5 * Math.hypot(data[o + 2], data[o + 3])
-      r2 = Math.max(r2, Math.hypot(data[o] - cx, data[o + 1] - cz) + r)
-    }
-    out.push(start, end - start, cx, cz, r2, hM)
+    out.push(start, end - start, x0, x1, z0, z1, hM)
   }
   return { data, order, tiles: Float32Array.from(out), count }
 }

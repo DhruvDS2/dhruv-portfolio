@@ -25,6 +25,9 @@ const ZONE_CHUNK = 128
 // pick by camera distance, which never changes under this orthographic camera, so the switch is by
 // zoom). Both draw the same records with the same program: the swap is pixel-identical.
 export const TILE_ZOOM = 1.6
+const CULL_PAD_M = 40
+const _frustum = new THREE.Frustum()
+const _m = new THREE.Matrix4()
 const F_W = 2, F_D = 3, F_ANGLE = 4, F_H = 5
 
 // A design token as a uniform holding its sRGB components (written to the screen as-is).
@@ -163,13 +166,15 @@ export function CityBuildings({
     const whole = new THREE.Mesh(geometry(0, count))
     whole.frustumCulled = false // the overview: everything is on screen
     whole.visible = false
-    const parts: { mesh: THREE.Mesh; cx: number; cz: number; r: number; hM: number }[] = []
+    const parts: { mesh: THREE.Mesh; cx: number; cz: number; r: number; hM: number; box: THREE.Box3; world: THREE.Box3 }[] = []
     for (let k = 0; k < tiles.tiles.length; k += TILE_FIELDS) {
       const t = tiles.tiles
       const mesh = new THREE.Mesh(geometry(t[k], t[k + 1]))
       mesh.visible = false
       mesh.matrixAutoUpdate = false
-      parts.push({ mesh, cx: t[k + 2], cz: t[k + 3], r: t[k + 4], hM: t[k + 5] })
+      const [x0, x1, z0, z1, hM] = [t[k + 2], t[k + 3], t[k + 4], t[k + 5], t[k + 6]]
+      const box = new THREE.Box3(new THREE.Vector3(x0, 0, z0), new THREE.Vector3(x1, 1, z1))
+      parts.push({ mesh, cx: (x0 + x1) / 2, cz: (z0 + z1) / 2, r: Math.hypot(x1 - x0, z1 - z0) / 2, hM, box, world: new THREE.Box3() })
     }
     whole.matrixAutoUpdate = false
     const dispose = () => {
@@ -217,17 +222,19 @@ export function CityBuildings({
     u.uLightXZ.value = light
   }, [u, p90, light])
 
-  // Tile bounds (local = world xz; the street layer's group only moves in y): the ground radius and
-  // the tallest roof at the current vertical scale. Every tile mesh is frustum-culled against them
-  // (set before the first frame: three would otherwise compute a sphere from the unit box).
+  // Tile bounds (local coordinates: the footprints' box, up to the tallest roof at the current
+  // vertical scale), set before the first frame (three would otherwise compute them from the unit box).
+  // Each tile is tested against the camera frustum by its BOX every frame (three's Frustum.intersectsBox:
+  // a tall tower makes a tile's bounding sphere far larger than the tile, and Mesh culling only uses
+  // the sphere), and three's own sphere culling stays on behind it.
   useLayoutEffect(() => {
     const vs = Math.max(0, verticalScale) * UNITS_PER_METRE
     u.uVScale.value = vs
     for (const p of parts) {
-      const top = p.hM * vs
+      p.box.max.y = Math.max(1, p.hM * vs)
       const g = p.mesh.geometry
-      g.boundingBox = new THREE.Box3(new THREE.Vector3(p.cx - p.r, 0, p.cz - p.r), new THREE.Vector3(p.cx + p.r, top, p.cz + p.r))
-      g.boundingSphere = new THREE.Sphere(new THREE.Vector3(p.cx, top / 2, p.cz), Math.hypot(p.r, top / 2))
+      g.boundingBox = p.box.clone()
+      g.boundingSphere = p.box.getBoundingSphere(new THREE.Sphere())
     }
   }, [u, parts, verticalScale])
 
@@ -314,9 +321,14 @@ export function CityBuildings({
       whole.visible = !tiled
       const fx = win.uWinFocusXZ.value.x, fz = win.uWinFocusXZ.value.y
       const farM = win.uWinFar.value.y * UNITS_PER_METRE
+      if (tiled) {
+        camera.updateMatrixWorld() // this frame's pose (the rig moved it in its useFrame)
+        _frustum.setFromProjectionMatrix(_m.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse))
+      }
       for (const p of parts) {
-        p.mesh.visible = tiled
-        if (tiled) p.mesh.material = Math.hypot(p.cx - fx, p.cz - fz) - p.r > farM ? farMaterial : material
+        // The layer's matrixWorld is last frame's (a lift moves it): CULL_PAD_M covers that much motion.
+        p.mesh.visible = tiled && _frustum.intersectsBox(p.world.copy(p.box).applyMatrix4(p.mesh.matrixWorld).expandByScalar(CULL_PAD_M))
+        if (p.mesh.visible) p.mesh.material = Math.hypot(p.cx - fx, p.cz - fz) - p.r > farM ? farMaterial : material
       }
     }
 
