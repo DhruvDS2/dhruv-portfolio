@@ -5,6 +5,7 @@ import type { CityApi, ProjectStation, SectionId } from "@dhruv/city"
 import { TRANSITION } from "@dhruv/city/constants"
 import { sectionForPath } from "@/lib/sections"
 import { openProject, openSection, travelToMap } from "@/lib/travel"
+import { useTheme } from "@/lib/theme"
 import { CityHero } from "./CityHero"
 import { ZoneKeys } from "./ZoneKeys"
 
@@ -13,8 +14,8 @@ import { ZoneKeys } from "./ZoneKeys"
  * layout, outside {children}, so the WebGL context survives client navigations between "/" and
  * the section pages under app/(sections)/ (use next/link or router.push, never a plain <a>).
  *
- *   "/"                      home: absolute, first viewport, scrolls away with the page; pauses
- *                            off-screen. Keyboard zone layer + RESET VIEW chip.
+ *   "/"                      home: absolute, the whole viewport (the page never scrolls, city final
+ *                            run decision 2). Keyboard zone layer + RESET VIEW chip.
  *   "/about", "/projects/x"  section: fixed behind the page. The page's transparent header band
  *                            (S3, TRANSITION.bandVh / bandVhPhone) shows it; pauses once the
  *                            band has scrolled away. Esc goes back to "/".
@@ -22,6 +23,8 @@ import { ZoneKeys } from "./ZoneKeys"
  *
  * Same box (full width × 100svh) in every mode, so switching never resizes the canvas.
  * The page content sits above it in `.sg-page` (globals.css); `data-city-stage` exposes the mode.
+ *
+ * Theme (lane C5): <html data-theme> (lib/theme.ts useTheme) goes down as CityProps.theme.
  *
  * CityApi (lane T2): the stage owns <City>'s ref and publishes it through useCityApi() / getCityApi()
  * below. A module store rather than a React context: the stage is a sibling of the pages in the
@@ -116,6 +119,7 @@ export function CityStage({ layerGap, verticalScale, projects }: CityStageProps)
   const mode = modeFor(pathname)
   const ref = useRef<HTMLDivElement>(null)
   const [zoneFocus, setZoneFocus] = useState<SectionId | null>(null)
+  const theme = useTheme()
 
   // Load the scene on the first map route only; after that it stays mounted (hidden when "off").
   const [loaded, setLoaded] = useState(mode !== "off")
@@ -152,6 +156,7 @@ export function CityStage({ layerGap, verticalScale, projects }: CityStageProps)
             verticalScale={verticalScale}
             projects={projects}
             focus={zoneFocus}
+            theme={theme}
             paused={paused}
             showReset={mode === "home"}
             onSectionOpen={onSectionOpen}

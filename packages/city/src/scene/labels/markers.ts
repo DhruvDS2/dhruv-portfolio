@@ -4,7 +4,10 @@
 // Drawn on top (depthTest off), like the labels, so the street-level Times Square pulse is
 // visible behind the towers in front of it and a marker never hides from its own label.
 // Colours are sRGB components written straight to gl_FragColor (as the buildings do).
+// Theme (C5): the teal square deepens on the light land (MARKER_STYLE.colorDay, via uDay); the
+// red ring is the 1 2 3 route colour in both themes.
 import * as THREE from "three"
+import { themeUniforms } from "../../theme"
 import { MARKER_STYLE } from "./config"
 
 const vertex = /* glsl */ `
@@ -38,6 +41,8 @@ const vertex = /* glsl */ `
 
 const fragment = /* glsl */ `
   uniform vec3 uMarker;
+  uniform vec3 uMarkerDay;
+  uniform float uDay;
   uniform vec3 uRing;
   uniform float uRingPx;
   uniform float uRingW;
@@ -48,7 +53,7 @@ const fragment = /* glsl */ `
   void main() {
     if (vKind < 0.5) {
       if (vAlpha <= 0.003) discard;
-      gl_FragColor = vec4(uMarker, vAlpha);
+      gl_FragColor = vec4(mix(uMarker, uMarkerDay, uDay), vAlpha);
       return;
     }
     // Ring: crisp ±0.5 px edge (no blur, no glow).
@@ -100,6 +105,8 @@ export function createMarkerMesh(instances: MarkerInstance[]) {
       uRingW: { value: P.widthPx },
       uRingAlpha: { value: 0 },
       uMarker: { value: srgb(MARKER_STYLE.color) },
+      uMarkerDay: { value: srgb(MARKER_STYLE.colorDay) },
+      uDay: themeUniforms.uDay,
       uRing: { value: srgb(P.color) },
     },
   })

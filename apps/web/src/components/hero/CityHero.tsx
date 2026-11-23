@@ -1,12 +1,12 @@
 "use client"
 import dynamic from "next/dynamic"
 import { useEffect, useState, type Ref } from "react"
-import type { CityApi, CityProps, ProjectStation, SectionDef, SectionId } from "@dhruv/city"
+import type { CityApi, CityProps, ProjectStation, SectionDef, SectionId, ThemeName } from "@dhruv/city"
 import { ZONES } from "@dhruv/city/constants"
 
 const City = dynamic<CityProps>(
   () => import("@dhruv/city").then(m => ({ default: m.City })),
-  { ssr: false, loading: () => <div style={{ width: "100%", height: "100%", background: "#050607" }} /> }
+  { ssr: false, loading: () => <div style={{ width: "100%", height: "100%", background: "var(--sg-bg)" }} /> }
 )
 
 // Section anchors come from the zones v2 contract (ZONES in @dhruv/city/constants).
@@ -62,6 +62,8 @@ export interface CityHeroProps {
   projects: ProjectStation[]
   /** Zone highlighted by the keyboard layer (Lane E renders it once zones land). */
   focus: SectionId | null
+  /** Light/dark (lane C5): <html data-theme>, from <CityStage>. */
+  theme: ThemeName
   /** Owned by <CityStage>: true off-screen, scrolled past the band, or on a route without the map. */
   paused: boolean
   /** RESET VIEW chip: only on "/" (on section pages the band frames the station instead). */
@@ -74,7 +76,7 @@ export interface CityHeroProps {
 
 // The constants are imported by the (server) layout and passed down as props, so this client island
 // never imports "@dhruv/city" by value; the scene (three.js) stays in the lazy chunk above.
-export function CityHero({ layerGap, verticalScale, projects, focus, paused, showReset, onSectionOpen, onProjectOpen, cityRef }: CityHeroProps) {
+export function CityHero({ layerGap, verticalScale, projects, focus, theme, paused, showReset, onSectionOpen, onProjectOpen, cityRef }: CityHeroProps) {
   const rm = useReducedMotion()
   const zoomed = useViewZoomed()
   const gap = useGapOverride()
@@ -88,6 +90,7 @@ export function CityHero({ layerGap, verticalScale, projects, focus, paused, sho
         data={DATA}
         sections={SECTIONS}
         focus={focus}
+        theme={theme}
         onSectionOpen={onSectionOpen}
         projects={projects}
         onProjectOpen={onProjectOpen}

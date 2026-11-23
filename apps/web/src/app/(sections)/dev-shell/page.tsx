@@ -31,7 +31,7 @@ export default function DevShellPage() {
     <>
       <div
         aria-hidden="true"
-        className="pointer-events-none fixed inset-0 -z-10 bg-[linear-gradient(rgba(255,255,255,0.05)_1px,transparent_1px),linear-gradient(90deg,rgba(255,255,255,0.05)_1px,transparent_1px)] bg-[size:48px_48px]"
+        className="pointer-events-none fixed inset-0 -z-10 bg-[linear-gradient(rgb(var(--sg-line-rgb)/0.05)_1px,transparent_1px),linear-gradient(90deg,rgb(var(--sg-line-rgb)/0.05)_1px,transparent_1px)] bg-[size:48px_48px]"
       >
         <p className="absolute inset-x-0 top-[calc(var(--band-h-phone)/2)] m-0 -translate-y-1/2 text-center font-mono text-[11px] uppercase tracking-[0.08em] text-[var(--sg-ink-2)] md:top-[calc(var(--band-h)/2)]">
           canvas stand-in (dev) · the map shows here

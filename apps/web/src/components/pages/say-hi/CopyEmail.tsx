@@ -41,7 +41,7 @@ export function CopyEmail({ address, targetId, copyLabel, copiedLabel }: {
         type="button"
         hidden={!live}
         onClick={copy}
-        className="inline-flex min-h-11 cursor-pointer items-center gap-2 border border-[rgba(255,255,255,0.28)] bg-transparent px-4 font-mono text-[12px] uppercase tracking-[0.08em] text-[var(--sg-ink)] outline-offset-4 hover:border-[var(--sg-ink)] focus-visible:outline-2 focus-visible:outline-[var(--sg-ink)] [&[hidden]]:hidden"
+        className="inline-flex min-h-11 cursor-pointer items-center gap-2 border border-[rgb(var(--sg-line-rgb)/0.28)] bg-transparent px-4 font-mono text-[12px] uppercase tracking-[0.08em] text-[var(--sg-ink)] outline-offset-4 hover:border-[var(--sg-ink)] focus-visible:outline-2 focus-visible:outline-[var(--sg-ink)] [&[hidden]]:hidden"
       >
         <svg aria-hidden="true" width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" strokeWidth="1.5">
           {copied ? <path d="M2 7.5 5.5 11 12 3.5" /> : <><rect x="4.5" y="4.5" width="8" height="8" /><path d="M9.5 4.5v-3h-8v8h3" /></>}

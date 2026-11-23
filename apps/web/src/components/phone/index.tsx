@@ -9,6 +9,9 @@
 //              Drag down, tap the grabber or the dimmed map, or press Escape to collapse.
 //   pages      a "Back to map" pill (top left). The page shell adds swipe-down on its band with
 //              useSwipeBack, and the system back gesture is plain history.
+//   home       "/" is one screen (city final run, decision 2): no in-flow spacer there, the sheet
+//              lies over the bottom of the map and the document never scrolls.
+//   theme      the expanded sheet ends with the light/dark toggle row (lane C5, ThemeToggle).
 //   ride       the `hud` slot (lane T4, t3-to-i #2): while a ride runs on a phone, <TravelRoot> passes
 //              T3's <RideHud variant="phone"> and it sits here as the single "Next stop" strip above
 //              the sheet. Chips and the back pill go through the travel function (lib/travel.ts).
@@ -19,6 +22,7 @@ import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type Fo
 import { RouteBullet } from "@dhruv/ui"
 import { SECTIONS, type SectionId } from "@/lib/sections"
 import { TravelLink } from "@/components/travel/TravelLink"
+import { ThemeToggle } from "@/components/theme/ThemeToggle"
 import {
   NEXT_STOP_PX, SHEET_PX, announceDiveOrigin, useBackNavigation, useMapGestures, useTrackNavigation,
 } from "./navigation"
@@ -134,8 +138,8 @@ export function PhoneNav({ hud = null }: PhoneNavProps) {
 
   return (
     <div className="md:hidden">
-      {/* In-flow spacer: page content ends above the fixed sheet. */}
-      <div aria-hidden="true" style={{ height: `calc(${SHEET_PX}px + ${SAFE_BOTTOM})` }} />
+      {/* In-flow spacer: page content ends above the fixed sheet. Not on the map: "/" never scrolls. */}
+      {!onMap && <div aria-hidden="true" style={{ height: `calc(${SHEET_PX}px + ${SAFE_BOTTOM})` }} />}
 
       {!onMap && (
         // nav.toMap(): history back to the map when that's where we came from (popstate becomes the
@@ -164,7 +168,7 @@ export function PhoneNav({ hud = null }: PhoneNavProps) {
         <div
           aria-hidden="true"
           onClick={() => setOpen(false)}
-          className="fixed inset-0 z-40 bg-[rgba(5,6,7,0.6)] transition-opacity duration-300 starting:opacity-0"
+          className="fixed inset-0 z-40 bg-[var(--sg-scrim)] transition-opacity duration-300 starting:opacity-0"
         />
       )}
 
@@ -205,7 +209,7 @@ export function PhoneNav({ hud = null }: PhoneNavProps) {
                     source="chip"
                     aria-current={active === s.id ? "page" : undefined}
                     onClick={(e) => { announceDiveOrigin(s.id, e.currentTarget) }}
-                    className="group flex h-[50px] min-w-11 flex-col items-center justify-center gap-[5px] rounded-[20px] text-[var(--sg-ink)] no-underline [--bullet-size:26px] aria-[current=page]:bg-[#101216] aria-[current=page]:ring-1 aria-[current=page]:ring-inset aria-[current=page]:ring-[var(--sg-chip-line)] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[var(--sg-ink)]"
+                    className="group flex h-[50px] min-w-11 flex-col items-center justify-center gap-[5px] rounded-[20px] text-[var(--sg-ink)] no-underline [--bullet-size:26px] aria-[current=page]:bg-[var(--sg-raised)] aria-[current=page]:ring-1 aria-[current=page]:ring-inset aria-[current=page]:ring-[var(--sg-chip-line)] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[var(--sg-ink)]"
                   >
                     <RouteBullet letter={s.bullet} color={s.accent} />
                     <span className="whitespace-nowrap text-[clamp(10.5px,2.95vw,11.5px)] font-medium leading-none tracking-[0.01em] decoration-2 underline-offset-[3px] group-aria-[current=page]:underline">
@@ -242,7 +246,7 @@ function StationList({ active }: { active: SectionId | null }) {
               source="chip"
               aria-current={active === s.id ? "page" : undefined}
               onClick={(e) => { announceDiveOrigin(s.id, e.currentTarget) }}
-              className="group flex min-h-14 items-center gap-3.5 rounded-[20px] px-3 text-[var(--sg-ink)] no-underline [--bullet-size:28px] aria-[current=page]:bg-[#101216] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[var(--sg-ink)]"
+              className="group flex min-h-14 items-center gap-3.5 rounded-[20px] px-3 text-[var(--sg-ink)] no-underline [--bullet-size:28px] aria-[current=page]:bg-[var(--sg-raised)] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[var(--sg-ink)]"
             >
               <RouteBullet letter={s.bullet} color={s.accent} />
               <span className="flex min-w-0 flex-col gap-1">
@@ -255,6 +259,9 @@ function StationList({ active }: { active: SectionId | null }) {
           </li>
         ))}
       </ul>
+      <div className="mx-2 mt-1 border-t border-[rgb(var(--sg-line-rgb)/0.16)] px-3 pt-1">
+        <ThemeToggle variant="row" />
+      </div>
     </div>
   )
 }

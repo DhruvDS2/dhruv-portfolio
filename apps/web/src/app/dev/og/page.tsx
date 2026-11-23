@@ -40,7 +40,9 @@ export default function DevOgPage() {
   if (isProd) notFound()
   const [first, ...rest] = profile.name.split(" ")
   return (
-    <div id="og" style={frame}>
+    // data-theme="dark": the card is a night still, so it keeps the night tokens whatever the
+    // visitor's (or the capturing browser's) theme is (lane C5).
+    <div id="og" data-theme="dark" style={frame}>
       {/* Same fade as the hero copy (@dhruv/ui .sg-hero-fade: 40vw = 480px at this width). */}
       <div className="sg-hero-fade" aria-hidden="true" />
       <p style={name}>

@@ -19,6 +19,11 @@
 //           React state. Touch: no hover, a tap opens. Click → onOpen(id).
 //
 // Draw calls: 2 here + 1 for the labels = 3.
+//
+// Theme (C5, themeUniforms.uDay): by day the ground tint is ALPHA-blended (an additive teal washes
+// out on a light ground) at THEME_SCENE.light.zoneOpacity / zoneHoverOpacity, the edges are the deep
+// teal at zoneEdgeOpacity, and the slab's side band is a deeper teal. The slab face (COLORS.slab),
+// its route bullet and its light text stay the same in both themes: teal slabs are a meaning colour.
 import { useEffect, useMemo, useRef, useState } from "react"
 import { useFrame, useThree, type ThreeEvent } from "@react-three/fiber"
 import * as THREE from "three"
@@ -26,6 +31,9 @@ import type { SectionId } from "../types"
 import { COLORS, ZONES, ZONE_STYLE } from "../constants"
 import { edgeSegments, loadCoast, loadZones, tintTriangles, zoneAt, zoneIndex, type ZonePolygons } from "./data"
 import { ZONE_ORDER, slabAt, slabBoxesYUp, stepZones, zoneScene, type ZoneScene } from "./state"
+import { THEME_SCENE, themeUniforms } from "../theme"
+
+const DAY = THEME_SCENE.light
 
 export interface ZonesProps {
   url: string                       // /data/zones.json (ZoneRings[])
@@ -61,6 +69,9 @@ const tintVertex = /* glsl */ `
   uniform vec3 uAccent[${N}];
   uniform float uOpacity;
   uniform float uHoverOpacity;
+  uniform float uOpacityDay;
+  uniform float uHoverOpacityDay;
+  uniform float uDay;
   uniform float uIntro;
   uniform vec2 uViewport;    // CSS px
   uniform float uDpr;
@@ -76,7 +87,7 @@ const tintVertex = /* glsl */ `
     int zi = int(aZone + 0.5);
     vKind = aKind;
     if (aKind < 0.5) {
-      vAlpha = mix(uOpacity, uHoverOpacity, uLevel[zi]) * uIntro;
+      vAlpha = mix(mix(uOpacity, uHoverOpacity, uLevel[zi]), mix(uOpacityDay, uHoverOpacityDay, uLevel[zi]), uDay) * uIntro;
       gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
       return;
     }
@@ -94,8 +105,11 @@ const tintVertex = /* glsl */ `
 `
 const tintFragment = /* glsl */ `
   uniform vec3 uTint;
+  uniform vec3 uTintDay;
   uniform vec3 uFaceColor;
   uniform vec3 uBandColor;
+  uniform vec3 uBandColorDay;
+  uniform float uDay;
   uniform vec3 uStemColor;
   uniform float uDpr;
   varying float vKind;
@@ -109,7 +123,8 @@ const tintFragment = /* glsl */ `
   void main() {
     if (vKind < 0.5) {
       if (vAlpha <= 0.001) discard;
-      gl_FragColor = vec4(uTint * vAlpha, 0.0); // additive under the premultiplied blend
+      // Night: additive under the premultiplied blend (alpha 0). Day: a plain alpha blend.
+      gl_FragColor = vec4(mix(uTint, uTintDay, uDay) * vAlpha, vAlpha * uDay);
       return;
     }
     vec2 p = vPx;
@@ -120,7 +135,7 @@ const tintFragment = /* glsl */ `
       float d = length(p - vStem.zw) - vR;
       col = mix(uFaceColor, vAccent, clamp(0.5 - d * uDpr, 0.0, 1.0));
     } else if (inX && p.y >= vBand.x && p.y < vBand.y) {
-      col = uBandColor;
+      col = mix(uBandColor, uBandColorDay, uDay);
     } else if (p.x >= vBand.z && p.x < vBand.z + 1.0 / uDpr && p.y >= vStem.x && p.y < vStem.y) {
       col = uStemColor;
     } else {
@@ -140,12 +155,14 @@ const edgeVertex = /* glsl */ `
 `
 const edgeFragment = /* glsl */ `
   uniform vec3 uColor;
+  uniform vec3 uColorDay;
+  uniform float uDay;
   uniform float uOpacity;
   uniform float uZoom;
   varying float vDist;
   void main() {
     if (mod(vDist * uZoom, ${(DASH_PX + GAP_PX).toFixed(1)}) > ${DASH_PX.toFixed(1)}) discard;
-    gl_FragColor = vec4(uColor, uOpacity);
+    gl_FragColor = vec4(mix(uColor, uColorDay, uDay), uOpacity);
   }
 `
 
@@ -239,12 +256,17 @@ export function Zones({ url, reducedMotion, onOpen, focus = null }: ZonesProps) 
       uAccent: { value: ZONES.map(z => srgb(z.accent)) },
       uOpacity: { value: ZONE_STYLE.opacity },
       uHoverOpacity: { value: ZONE_STYLE.hoverOpacity },
+      uOpacityDay: { value: DAY.zoneOpacity },
+      uHoverOpacityDay: { value: DAY.zoneHoverOpacity },
+      uDay: themeUniforms.uDay,
       uIntro: { value: 0 },
       uViewport: { value: new THREE.Vector2(1, 1) },
       uDpr: { value: 1 },
       uTint: { value: srgb(ZONE_STYLE.tint) },
+      uTintDay: { value: srgb(DAY.zoneTint) },
       uFaceColor: { value: srgb(COLORS.slab) },
       uBandColor: { value: srgb(COLORS.sideA) },
+      uBandColorDay: { value: srgb(DAY.slabBand) },
       uStemColor: { value: srgb(COLORS.slabHover) },
     },
     transparent: true,
@@ -263,6 +285,8 @@ export function Zones({ url, reducedMotion, onOpen, focus = null }: ZonesProps) 
     fragmentShader: edgeFragment,
     uniforms: {
       uColor: { value: srgb(COLORS.marker) },
+      uColorDay: { value: srgb(DAY.marker) },
+      uDay: themeUniforms.uDay,
       uOpacity: { value: ZONE_STYLE.edge.opacity },
       uZoom: { value: 1 },
     },
@@ -272,7 +296,8 @@ export function Zones({ url, reducedMotion, onOpen, focus = null }: ZonesProps) 
   useEffect(() => () => { tintMat.dispose(); edgeMat.dispose() }, [tintMat, edgeMat])
   useEffect(() => {
     if (!debug) return
-    tintMat.uniforms.uOpacity.value = tintMat.uniforms.uHoverOpacity.value = 0.6
+    const u = tintMat.uniforms
+    u.uOpacity.value = u.uHoverOpacity.value = u.uOpacityDay.value = u.uHoverOpacityDay.value = 0.6
   }, [debug, tintMat])
 
   const meshRef = useRef<THREE.Mesh>(null)
@@ -360,7 +385,8 @@ export function Zones({ url, reducedMotion, onOpen, focus = null }: ZonesProps) 
     }
     const zoom = (state.camera as THREE.OrthographicCamera).zoom
     if (zoom) edgeMat.uniforms.uZoom.value = zoom
-    edgeMat.uniforms.uOpacity.value = (debug ? 1 : ZONE_STYLE.edge.opacity) * zs.intro
+    const edgeOpacity = themeUniforms.uDay.value > 0.5 ? DAY.zoneEdgeOpacity : ZONE_STYLE.edge.opacity
+    edgeMat.uniforms.uOpacity.value = (debug ? 1 : edgeOpacity) * zs.intro
     // Publish the slab boxes (CSS px, y up, like landmarkLabelBoxes) so other labels can keep off them.
     state.camera.userData.zoneLabelBoxes = slabBoxesYUp(zs, _boxes)
   })

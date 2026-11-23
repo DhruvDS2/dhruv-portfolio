@@ -41,7 +41,7 @@ export function CaseStudyBody({ cs }: { cs: CaseStudy }) {
           </div>
         </dl>
         {cs.context.length > 0 && (
-          <div className="max-w-[68ch] border-l border-white/[0.18] pl-4">
+          <div className="max-w-[68ch] border-l border-[rgb(var(--sg-line-rgb)/0.18)] pl-4">
             <p className="m-0 font-mono text-[11px] uppercase tracking-[0.1em] text-[var(--sg-ink-2)]">{h.context}</p>
             {cs.context.map((t, i) => <p key={i} className="m-0 mt-2 text-[16px] leading-[1.55] text-[var(--sg-ink)]">{t}</p>)}
           </div>
@@ -57,7 +57,7 @@ export function CaseStudyBody({ cs }: { cs: CaseStudy }) {
       <NumberedRow n={3} id="cs-results" title={h.results}>
         {/* 1px hairlines between cards come from the gap over a light background; an odd last
             card spans both columns so no empty grey cell shows. */}
-        <ul className="m-0 grid list-none grid-cols-1 gap-px border border-white/[0.16] bg-white/[0.16] p-0 sm:grid-cols-2">
+        <ul className="m-0 grid list-none grid-cols-1 gap-px border border-[rgb(var(--sg-line-rgb)/0.16)] bg-[rgb(var(--sg-line-rgb)/0.16)] p-0 sm:grid-cols-2">
           {cs.metrics.map((s, i) => (
             <li key={`${s.value}-${i}`} className="break-words bg-[var(--sg-bg)] p-5 sm:last:odd:col-span-2 md:p-6">
               <BigMetric stat={s} size="md" />
@@ -83,7 +83,7 @@ export function CaseStudyBody({ cs }: { cs: CaseStudy }) {
 
 function NumberedRow({ n, id, title, children }: { n: number; id: string; title: string; children: ReactNode }) {
   return (
-    <section data-row aria-labelledby={id} className="col-span-12 grid grid-cols-12 gap-x-5 gap-y-4 border-t border-white/[0.18] pt-5">
+    <section data-row aria-labelledby={id} className="col-span-12 grid grid-cols-12 gap-x-5 gap-y-4 border-t border-[rgb(var(--sg-line-rgb)/0.18)] pt-5">
       <div className="col-span-12 md:col-span-3">
         <p aria-hidden="true" className="m-0 font-mono text-[12px] text-[var(--sg-ink-2)]">{String(n).padStart(2, "0")}</p>
         <h2 id={id} className="m-0 mt-1 text-[22px] font-bold leading-tight tracking-[-0.015em]">{title}</h2>

@@ -3,6 +3,8 @@ import { useFrame } from "@react-three/fiber"
 import * as THREE from "three"
 import type { BoroughData } from "../types"
 import type { PlaneRect } from "./GridPlane"
+import { THEME } from "../constants"
+import { THEME_SCENE, themeUniforms } from "../theme"
 
 // Every borough ring merged into ONE dashed lineSegments per layer (was one
 // lineLoop per ring: 117 draw calls per layer). The dash pattern lives in the
@@ -11,6 +13,10 @@ import type { PlaneRect } from "./GridPlane"
 // out beyond the layer's plane rect instead of hanging in the void.
 //
 // Optional `fill` adds the land tint (COLORS.boroughFill) as one merged mesh.
+//
+// Theme (C5): both materials share themeUniforms.uDay. Light: the dashes turn ink-grey
+// (THEME_SCENE.light.coast) and the land fill becomes THEME.light.land, nearly opaque, so the land
+// reads lighter than the water around it.
 
 const DASH_PX = 3
 const GAP_PX = 3
@@ -37,6 +43,9 @@ const lineVertex = /* glsl */ `
 `
 const lineFragment = /* glsl */ `
   uniform vec3 uColor;
+  uniform vec3 uColorDay;
+  uniform float uDay;
+  uniform float uDayK;
   uniform float uOpacity;
   uniform float uZoom;
   uniform float uDash;
@@ -46,9 +55,9 @@ const lineFragment = /* glsl */ `
   ${fadeChunk}
   void main() {
     if (mod(vDist * uZoom, uDash + uGap) > uDash) discard;
-    float a = uOpacity * rectFade(vXZ);
+    float a = uOpacity * mix(1.0, uDayK, uDay) * rectFade(vXZ);
     if (a <= 0.001) discard;
-    gl_FragColor = vec4(uColor, a);
+    gl_FragColor = vec4(mix(uColor, uColorDay, uDay), a);
   }
 `
 const fillVertex = /* glsl */ `
@@ -61,10 +70,13 @@ const fillVertex = /* glsl */ `
 `
 const fillFragment = /* glsl */ `
   uniform vec3 uColor;
+  uniform vec3 uColorDay;
+  uniform float uDay;
   uniform float uOpacity;
+  uniform float uOpacityDay;
   varying vec2 vXZ;
   ${fadeChunk}
-  void main() { gl_FragColor = vec4(uColor, uOpacity * rectFade(vXZ)); }
+  void main() { gl_FragColor = vec4(mix(uColor, uColorDay, uDay), mix(uOpacity, uOpacityDay, uDay) * rectFade(vXZ)); }
 `
 
 // Drop a duplicated closing vertex so the loop doesn't get a zero-length segment.
@@ -120,6 +132,9 @@ function buildFill(data: BoroughData): THREE.BufferGeometry {
   return geo
 }
 
+// sRGB components: these shaders write gl_FragColor straight to the sRGB canvas (no colour-space chunk).
+const srgb = (hex: string) => new THREE.Color(hex).convertLinearToSRGB()
+
 const rectVec = (r: PlaneRect) => new THREE.Vector4(r.minX, r.minZ, r.maxX, r.maxZ)
 
 export function Boroughs({
@@ -147,6 +162,9 @@ export function Boroughs({
     fragmentShader: lineFragment,
     uniforms: {
       uColor: { value: new THREE.Color("#ffffff") },
+      uColorDay: { value: srgb(THEME_SCENE.light.coast) },
+      uDay: themeUniforms.uDay,
+      uDayK: { value: THEME_SCENE.light.coastK },
       uOpacity: { value: 0 },
       uZoom: { value: 1 },
       uDash: { value: DASH_PX },
@@ -162,7 +180,10 @@ export function Boroughs({
     fragmentShader: fillFragment,
     uniforms: {
       uColor: { value: new THREE.Color("#ffffff") },
+      uColorDay: { value: srgb(THEME.light.land) },
+      uDay: themeUniforms.uDay,
       uOpacity: { value: 0 },
+      uOpacityDay: { value: THEME_SCENE.light.landFillOpacity },
       uRect: { value: new THREE.Vector4() },
       uFade: { value: 1 },
     },

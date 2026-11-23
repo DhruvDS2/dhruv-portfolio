@@ -183,10 +183,11 @@ export const THEME = {
     top: "#3A3F47", topTall: "#4A505A", roof: "#454B54", sideA: "#22262B", sideB: "#1A1D21",
     windowsLit: 0.38, ink: "#EDEDED", ink2: "#7C828C", slabEdge: 0.18,
   },
-  light: { // tuning (C5)
-    bg: "#E7EAEE", land: "#D9DEE3", water: "#C3CDD6", haze: "#B8C4D0",
+  light: { // tuning (C5, Nov 22): bg = the app's --sg-bg (clear colour + hero fade + pages); land lighter
+    // than the water (decision 7: "light land"); ink 14.6:1 and ink2 5.9:1 on bg (WCAG AA).
+    bg: "#E4E8EC", land: "#F1F3F5", water: "#D3DAE1", haze: "#C9D2DB",
     top: "#F4F5F7", topTall: "#FFFFFF", roof: "#ECEEF1", sideA: "#D5DAE0", sideB: "#C3C9D0",
-    windowsLit: 0.05, ink: "#14171A", ink2: "#5B636D", slabEdge: 0.28,
+    windowsLit: 0.05, ink: "#14171A", ink2: "#4F5862", slabEdge: 0.28,
   },
 } as const
 

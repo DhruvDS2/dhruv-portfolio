@@ -2,7 +2,8 @@
 // skip link → nav → zone keys → Enter starts a trip → the page's h1 has focus → Esc / "Back to the
 // map" → focus is back on the map, on the zone you left. Plus browser back/forward, the phone sheet,
 // the /about globe strip (arrow keys) and the project filter. Every stop must be visible, ringed,
-// not covered by a fixed bar, and Tab must always be able to leave (no trap).
+// not covered by a fixed bar, and Tab must always be able to leave (no trap). The theme toggle
+// (lane C5) closes the desktop signage band; on phones it is the last row of the open sheet.
 import { expect, test, type Page } from "@playwright/test"
 import { focusInfo, hasRing, PHONE, SECTION_ROUTES, tabStops, tripEnded, waitForMap, type FocusInfo } from "./helpers"
 
@@ -30,7 +31,7 @@ async function tabUntilOut(page: Page, max: number) {
 }
 
 test.describe("keyboard path, desktop 1440×900", () => {
-  test("Tab order on the map: skip link, nav, zone keys, content; nothing traps focus", async ({ page }) => {
+  test("Tab order on the map: skip link, nav, theme toggle, zone keys; nothing traps focus", async ({ page }) => {
     await page.goto("/", { waitUntil: "load" })
     await waitForMap(page)
     await page.locator("body").focus()
@@ -40,14 +41,23 @@ test.describe("keyboard path, desktop 1440×900", () => {
     expect(names[0]).toBe("Skip to content")
     expect(names[1]).toBe("Dhruv Sharma")
     expect(names.slice(2, 8)).toEqual(LABELS) // the Sections nav
-    expect(names.slice(8, 14)).toEqual(LABELS) // the Map zones keys
-    expect(stops.slice(8, 14).every((s) => s?.href && SECTION_ROUTES.includes(s.href as never))).toBe(true)
+    expect(names[8]).toBe("Light mode") // the theme toggle, last in the signage band
+    expect(names.slice(9, 15)).toEqual(LABELS) // the Map zones keys
+    expect(stops.slice(9, 15).every((s) => s?.href && SECTION_ROUTES.includes(s.href as never))).toBe(true)
+    expect(names.length, "nothing below the hero on \"/\" (one screen)").toBe(15)
     const fails = stopFailures(stops)
     expect(fails, fails.join("\n")).toEqual([])
   })
 
   test("the skip link moves focus past the nav and the map", async ({ page }) => {
+    // "/" is one screen: the content is the hero copy (no links), so the skip link lands on it.
     await page.goto("/", { waitUntil: "load" })
+    await page.keyboard.press("Tab")
+    expect((await focusInfo(page))?.name).toBe("Skip to content")
+    await page.keyboard.press("Enter")
+    await expect.poll(() => page.evaluate(() => document.activeElement?.id)).toBe("content")
+    // On a section page the next Tab stop after the skip link is inside the page content.
+    await page.goto("/about", { waitUntil: "load" })
     await page.keyboard.press("Tab")
     expect((await focusInfo(page))?.name).toBe("Skip to content")
     await page.keyboard.press("Enter")

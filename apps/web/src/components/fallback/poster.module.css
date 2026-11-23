@@ -13,7 +13,7 @@
   z-index: 0;
   height: 100svh;
   pointer-events: none;
-  background-color: #050607;
+  background-color: var(--sg-bg);
   background-repeat: no-repeat;
   /* Desktop framing (FRAMING in @dhruv/city/constants): the island's centre sits at 66% of the
      width, so anchoring the image at 66% keeps it there when "cover" crops the sides. */
@@ -39,6 +39,14 @@
 }
 @media (prefers-reduced-motion: reduce) {
   .poster { transition: none; }
+}
+
+/* Light theme (lane C5): the stills are night renders. While the map loads (WebGL on), a dark still
+   would flash before the day map, so the loading state is the plain day background instead. With
+   no WebGL the night still stays the hero in both themes until a day still is captured
+   (scripts/poster.mjs, once the scene's light materials land; docs/handoffs/c5-to-i.md). */
+:global(html[data-theme="light"]:not([data-webgl="off"])) .poster {
+  background-image: none;
 }
 
 /* Phones (TRANSITION.phoneBreakpointPx = Tailwind md): the city fits the bottom of the screen

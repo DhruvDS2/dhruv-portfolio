@@ -22,7 +22,7 @@ export function AskAiLinks({ links, note }: { links: AskAiLink[]; note: string }
           <li key={l.id}>
             <a
               href={href}
-              className="inline-flex min-h-11 items-center gap-2 border border-[rgba(255,255,255,0.28)] px-4 font-mono text-[13px] uppercase tracking-[0.06em] text-[var(--sg-ink)] no-underline outline-offset-4 hover:border-[var(--sg-ink)] focus-visible:outline-2 focus-visible:outline-[var(--sg-ink)]"
+              className="inline-flex min-h-11 items-center gap-2 border border-[rgb(var(--sg-line-rgb)/0.28)] px-4 font-mono text-[13px] uppercase tracking-[0.06em] text-[var(--sg-ink)] no-underline outline-offset-4 hover:border-[var(--sg-ink)] focus-visible:outline-2 focus-visible:outline-[var(--sg-ink)]"
             >
               {l.label}
               <span className="sr-only">, {note}</span>

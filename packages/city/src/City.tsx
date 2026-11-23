@@ -1,6 +1,6 @@
 "use client"
 import { Canvas, useFrame, useThree } from "@react-three/fiber"
-import { Suspense, lazy, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState } from "react"
+import { Suspense, lazy, useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from "react"
 import type * as THREE from "three"
 import type { BoroughData, CityProps, CityBounds, ProjectStation, SectionDef, SubwayData } from "./types"
 import type { CityData } from "./loaders"
@@ -18,7 +18,7 @@ import { SectionSlabs } from "./scene/SectionSlabs"
 import { Zones } from "./zones"
 import { ProjectLine } from "./projectLine"
 import { LandmarkLabels } from "./scene/LandmarkLabels"
-import { CAMERA, COLORS, CORE_BOUNDS_LATLON, LAYERS, UNITS_PER_METRE, VERTICAL } from "./constants"
+import { CAMERA, COLORS, CORE_BOUNDS_LATLON, LAYERS, THEME, UNITS_PER_METRE, VERTICAL } from "./constants"
 import { useDevParams } from "./hooks/useDevParams"
 import { useCityData } from "./hooks/useCityData"
 import { whenIdle } from "./scene/landmarks/state"
@@ -29,6 +29,7 @@ import { loadTravel, type TravelIndex } from "./travel/data"
 import { LayerRenderer, LeadLight, RideDriver, createRideState } from "./travel/RideLayer"
 import { createCityApi } from "./travel/cityApi"
 import { DIVE_REGION_FPS, createDiveState, regionMode, type DiveState, type RegionMode } from "./travel/dive"
+import { palette, setTheme } from "./theme"
 
 // The Leva panel (and leva itself) is a separate chunk, only in development and only
 // rendered with ?tune. `process.env.NODE_ENV` is inlined at build time, so the
@@ -229,7 +230,9 @@ export function City({
   paused: pausedProp,
   onReady,
   onProgress,
+  theme = "dark", // C5: the app's <html data-theme> → theme.ts (themeUniforms.uDay, palette, onTheme)
 }: CityProps) {
+  useLayoutEffect(() => { setTheme(theme) }, [theme])
   const dev = useDevParams()
   const [tune, setTune] = useState<TuneValues | null>(null)
   const wrapRef = useRef<HTMLDivElement>(null)
@@ -276,10 +279,12 @@ export function City({
   }, [dev.cam, gap, vs])
   const pitchDeg = tune?.pitchDeg ?? CAMERA.pitchDeg
   const yawDeg = tune?.yawDeg ?? CAMERA.yawDeg
+  // Light theme (C5, provisional until C4 themes the slabs): the planes are the day water, the grid ink.
+  const day = theme === "light"
   const look = {
-    planeColor: tune?.planeColor ?? COLORS.planeFill,
-    planeOpacity: tune?.planeOpacity ?? COLORS.planeFillOpacity,
-    gridColor: tune?.gridColor ?? "#ffffff",
+    planeColor: tune?.planeColor ?? (day ? THEME.light.water : COLORS.planeFill),
+    planeOpacity: tune?.planeOpacity ?? (day ? 0.85 : COLORS.planeFillOpacity),
+    gridColor: tune?.gridColor ?? (day ? THEME.light.ink : "#ffffff"),
     gridL1: tune?.gridL1 ?? COLORS.gridL1,
     gridL2: tune?.gridL2 ?? COLORS.gridL2,
     boroughLineL1: tune?.boroughLineL1 ?? COLORS.boroughLineL1,
@@ -319,10 +324,10 @@ export function City({
         frameloop={paused || region === "hidden" ? "never" : region === "on" ? "demand" : "always"}
         dpr={[1, 2]}
         gl={{ antialias: true, alpha: false }}
-        style={{ background: COLORS.bg, width: "100%", height: "100%" }}
+        style={{ background: palette(theme).bg, width: "100%", height: "100%" }}
       >
-        {/* Clear to the page background (r3f's default clear is pure black). */}
-        <color attach="background" args={[COLORS.bg]} />
+        {/* Clear to the page background (r3f's default clear is pure black); follows the theme (C5). */}
+        <color attach="background" args={[palette(theme).bg]} />
         <Suspense fallback={null}>
           <ambientLight intensity={0.5} />
           <directionalLight position={[300, 500, 300]} intensity={0.9} />
