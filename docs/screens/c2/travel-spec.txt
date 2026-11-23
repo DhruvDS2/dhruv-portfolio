@@ -1,0 +1,10 @@
+
+Running 5 tests using 1 worker
+
+[1/5] tests/travel.spec.ts:87:3 › travelTo end to end (desktop 1440×900) › nav, the keyboard zone layer and a zone click: same path, duration and URL, on the real dive
+[2/5] tests/travel.spec.ts:137:3 › travelTo end to end (desktop 1440×900) › back (browser, Esc, footer), forward, page → page and an interrupt
+[3/5] tests/travel.spec.ts:202:3 › travelTo end to end (desktop 1440×900) › a project station rides the project line to /projects/<slug>; a deep link is the end state
+[4/5] tests/travel.spec.ts:220:3 › travelTo end to end (desktop 1440×900) › reduced motion: one 200 ms crossfade, no ride, no HUD, camera cut to the band
+[5/5] tests/travel.spec.ts:238:3 › travelTo end to end (phone 390×844) › chip → ride ×0.7 → dive → page → back pill
+  5 passed (1.2m)
+travel.spec exit 0

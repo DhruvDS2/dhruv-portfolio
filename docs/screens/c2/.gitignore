@@ -1,0 +1,4 @@
+# Lane C2: raw CPU profiles (big, attributable from longtasks.json), the reduced-motion frame pairs (rm.json holds the diff) and scratch checks stay local.
+*.cpuprofile
+rm-*.png
+final-check/

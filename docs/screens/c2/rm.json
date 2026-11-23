@@ -1,0 +1,39 @@
+{
+ "suite": "rm",
+ "base": "http://localhost:3152",
+ "gpu": "ANGLE (Apple, ANGLE Metal Renderer: Apple M2, Unspecified Version)",
+ "when": "2026-11-23T02:26:31.771Z",
+ "captures": {
+  "rm about-times-sq": {
+   "q": "cam=-73.9855,40.7580,5",
+   "pngs": [
+    "rm-about-times-sq-t5s.png",
+    "rm-about-times-sq-t7.5s.png"
+   ],
+   "diff": {
+    "diffPixels": 0,
+    "changedPixels": 0
+   },
+   "errors": [
+    "THREE.BufferGeometry.computeBoundingSphere(): Computed radius is NaN. The \"position\" attribute is likely to have NaN values. np"
+   ],
+   "pageErrors": []
+  },
+  "rm overview": {
+   "q": "",
+   "pngs": [
+    "rm-overview-t5s.png",
+    "rm-overview-t7.5s.png"
+   ],
+   "diff": {
+    "diffPixels": 0,
+    "changedPixels": 0
+   },
+   "errors": [
+    "THREE.BufferGeometry.computeBoundingSphere(): Computed radius is NaN. The \"position\" attribute is likely to have NaN values. np"
+   ],
+   "pageErrors": []
+  }
+ },
+ "seconds": 17.6
+}
