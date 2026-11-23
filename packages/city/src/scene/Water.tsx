@@ -56,7 +56,7 @@ const fragment = /* glsl */ `
   uniform float uTime;
   uniform float uDay;
   uniform vec3 uDeep; uniform vec3 uShore; uniform vec3 uSpill; uniform vec3 uPark0; uniform vec3 uPark1;
-  uniform float uSpillM; uniform float uReflect; uniform float uAlpha;
+  uniform float uSpillM; uniform float uReflect; uniform float uAlpha; uniform float uFade;
   varying vec2 vXZ;
   float h12(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
   float vnoise(vec2 p) {
@@ -70,7 +70,7 @@ const fragment = /* glsl */ `
     float aw = clamp(0.5 + dw / max(fwidth(dw), 1e-3), 0.0, 1.0);
     float ap = clamp(0.5 + dp / max(fwidth(dp), 1e-3), 0.0, 1.0);
     float edge = smoothstep(0.0, 0.05, min(min(uv.x, 1.0 - uv.x), min(uv.y, 1.0 - uv.y)));
-    float a = max(aw, ap) * edge * uAlpha * (1.0 - uDay);
+    float a = max(aw, ap) * edge * uAlpha * uFade * (1.0 - uDay);
     if (a <= 0.003) discard;
 
     // Park ground.
@@ -101,7 +101,9 @@ const fragment = /* glsl */ `
 
 const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _size = new THREE.Vector2()
 
-export function Water({ url = PARKS_URL, reducedMotion = false }: { url?: string; reducedMotion?: boolean }) {
+/** `fade`: the street layer's plane fade during a trip (C4's TripState.planeFade, shared object): the slab below
+ *  shows through the lifted layer, as it does through GridPlane. */
+export function Water({ url = PARKS_URL, reducedMotion = false, fade }: { url?: string; reducedMotion?: boolean; fade?: { value: number } }) {
   const data = useParks(url)
   const built = useMemo(() => {
     if (!data) return null
@@ -132,6 +134,7 @@ export function Water({ url = PARKS_URL, reducedMotion = false }: { url?: string
         uDeep: { value: srgb(WATER_LOOK.deep) }, uShore: { value: srgb(WATER_LOOK.shore) }, uSpill: { value: srgb(WATER_LOOK.spill) },
         uPark0: { value: srgb(WATER_LOOK.park[0]) }, uPark1: { value: srgb(WATER_LOOK.park[1]) },
         uSpillM: { value: WATER_LOOK.spillM }, uReflect: { value: WATER_LOOK.reflect }, uAlpha: { value: WATER_LOOK.alpha },
+        uFade: fade ?? { value: 1 },
       },
       transparent: true, depthWrite: false,
     })
@@ -143,7 +146,7 @@ export function Water({ url = PARKS_URL, reducedMotion = false }: { url?: string
     mesh.name = "night-water-parks"
     mesh.visible = false
     return { mesh, material, geo, tex }
-  }, [data])
+  }, [data, fade])
   useEffect(() => () => { built?.geo.dispose(); built?.material.dispose(); built?.tex.dispose() }, [built])
 
   const { gl, camera, scene } = useThree()
