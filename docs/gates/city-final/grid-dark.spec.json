@@ -1,0 +1,58 @@
+[
+ {
+  "label": "Overview",
+  "path": "/",
+  "vp": "desktop",
+  "wait": 7
+ },
+ {
+  "label": "Close-up: About, Times Sq",
+  "path": "/?cam=-73.9855,40.7580,5",
+  "vp": "desktop",
+  "wait": 7
+ },
+ {
+  "label": "Close-up: Experience, Wall St",
+  "path": "/?cam=-74.0091,40.7068,5",
+  "vp": "desktop",
+  "wait": 7
+ },
+ {
+  "label": "Split, mid-ride (side view)",
+  "path": "/",
+  "vp": "desktop",
+  "wait": 7,
+  "after": 1,
+  "eval": "const tr = window.__travel; for (let i = 0; i < 60 && !tr?.ready(); i++) await new Promise(r => setTimeout(r, 250)); const rec = await tr.start('/experience', { paused: true }); const s = rec.segments.find(x => x.name === 'ride'); tr.seek(s.start + (s.end - s.start) * 0.5)"
+ },
+ {
+  "label": "Swoop (mid-rejoin)",
+  "path": "/",
+  "vp": "desktop",
+  "wait": 7,
+  "after": 1,
+  "eval": "const tr = window.__travel; for (let i = 0; i < 60 && !tr?.ready(); i++) await new Promise(r => setTimeout(r, 250)); const rec = await tr.start('/experience', { paused: true }); const s = rec.segments.find(x => x.name === 'rejoin'); tr.seek(s.start + (s.end - s.start) * 0.5)"
+ },
+ {
+  "label": "Page reveal (mid-fold)",
+  "path": "/",
+  "vp": "desktop",
+  "wait": 7,
+  "after": 1,
+  "eval": "const tr = window.__travel; for (let i = 0; i < 60 && !tr?.ready(); i++) await new Promise(r => setTimeout(r, 250)); const rec = await tr.start('/experience', { paused: true }); const s = rec.segments.find(x => x.name === 'fold'); tr.seek(s.start + (s.end - s.start) * 0.5)"
+ },
+ {
+  "label": "Mobile overview",
+  "path": "/",
+  "vp": "mobile",
+  "wait": 7
+ },
+ {
+  "label": "Mobile, mid-ride",
+  "path": "/",
+  "vp": "mobile",
+  "wait": 7,
+  "after": 1,
+  "eval": "const tr = window.__travel; for (let i = 0; i < 60 && !tr?.ready(); i++) await new Promise(r => setTimeout(r, 250)); const rec = await tr.start('/experience', { paused: true }); const s = rec.segments.find(x => x.name === 'ride'); tr.seek(s.start + (s.end - s.start) * 0.5)"
+ }
+]

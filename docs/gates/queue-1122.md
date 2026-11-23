@@ -54,3 +54,4 @@ Saved verbatim from Dhruv's message, so a crash can't lose it (the Nov 21 queue 
 - 20:11 C4 merged (layer split; conflict = City.tsx imports only). Running: C2, C3, P3 (QA).
 - 20:45 C2 merged (+ streets.mjs in npm run data; labels fog:false). Running: C3, P3.
 - 21:00 P3 merged (verify all passed). Running: C3 only. Then the CITY-FINAL gate.
+- 21:04 C3 merged. All city lanes in. Running the CITY-FINAL gate captures.
