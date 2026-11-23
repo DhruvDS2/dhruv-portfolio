@@ -124,7 +124,7 @@ font-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-a
 - Our own module workers (`new Worker(new URL(...))`) are same-origin `/_next/static` files, so `'self'` covers them.
 - `connect-src 'self'`: every runtime fetch is same-origin (`/data/*`, `/fonts/*`, `/api/*`).
   - troika's unicode fallback CDN (`cdn.jsdelivr.net`) is only used for glyphs the font lacks. Label text is ASCII (decision 38), so it's never called. If it ever were, the report would show it.
-- The browser check (§8) found **no violations**. Two positive controls were run to show the harness would catch one.
+- The browser check (§8) found **no violations** on `/`, a ride, `/about`, a project page and the no-WebGL path. Positive controls show the harness does catch violations from the page and from a `blob:` worker.
 - **To enforce later:** watch the production console for a while, then rename the header key to `Content-Security-Policy`, and add `upgrade-insecure-requests` (it's ignored in Report-Only).
 - **Known Report-Only noise:**
   - Vercel's preview toolbar injects `https://vercel.live` scripts and frames on preview deployments. Allow `https://vercel.live` on previews, or turn the toolbar off.
@@ -133,7 +133,8 @@ font-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-a
 ## 6. Compression of the `.bin` files (known issue; the fix is lane P6's stretch task)
 
 - `.bin` is served as `application/octet-stream`, which is correct for raw bytes.
-- Neither `next start` (gzip via the `compressible` list) nor, per Vercel's published list of compressed MIME types, Vercel's CDN compresses `application/octet-stream`. P4 couldn't check Vercel live (localhost only), so check it on the first deploy (§9).
+- `next start` doesn't compress it: it was measured at 1,388,809 B received with `Accept-Encoding: br, gzip` (§8).
+- Vercel's CDN also leaves `application/octet-stream` out of its list of compressed MIME types. That's from Vercel's docs, not checked live (localhost only), so confirm on the first deploy (§9).
 - JSON is compressed normally.
 
 | File | Raw | gzip -6 | brotli -11 | Sent today |
@@ -143,7 +144,7 @@ font-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-a
 | `data/subway.json` | 434,370 B | 42,640 B | 31,285 B | compressed by the host |
 
 - **Today:** city.bin costs 1.39 MB on the wire instead of about 1.0–1.1 MB. It's still inside the "city.bin < ~3 MB gz" budget.
-- **Fix (lane P6 stretch, `packages/city`):** commit a pre-gzipped `city.bin.gz` and decode it in the loader with `new Response(res.body.pipeThrough(new DecompressionStream("gzip"))).arrayBuffer()`. That works on any host and saves about 270 KB. A pre-compressed brotli file would save about 390 KB, but browsers' `DecompressionStream` has no brotli everywhere yet.
+- **Fix (lane P6 stretch, `packages/city`):** commit a pre-gzipped `city.bin.gz` and decode it in the loader with `new Response(res.body.pipeThrough(new DecompressionStream("gzip"))).arrayBuffer()`. That works on any host and saves about 270 KB. Brotli would save about 390 KB, but `DecompressionStream` only supports gzip/deflate in every browser, so gzip is the portable choice.
 - **Don't** fake a compressible Content-Type, and don't set `Content-Encoding` on a static file: both break caches and proxies.
 
 ## 7. Vercel Analytics (later, not added)
@@ -157,7 +158,40 @@ It's cookieless and same-origin (`/_vercel/insights/*`), so the CSP needs no cha
 
 ## 8. Verified locally (lane P4)
 
-_Filled in below after the `next start` run._
+Run on Nov 22, 2026: `next` @31299f8 merged into `lane/p4-deploy-prep`, then `npm run check` (pass), and `next start -p 3144` under the shared dev-server lock.
+
+**`curl -I`** (the security headers and the Report-Only CSP were on every response below):
+
+| Path | Cache-Control | Content-Type | Notes |
+| --- | --- | --- | --- |
+| `/`, `/about` | `s-maxage=31536000` (Next's default for prerendered HTML) | `text/html; charset=utf-8` | |
+| `/data/city.bin` | `public, max-age=3600, stale-while-revalidate=86400` | `application/octet-stream` | no `Vary: Accept-Encoding`; a GET with `Accept-Encoding: br, gzip` received **1,388,809 B, uncompressed** |
+| `/data/globe.bin` | same | `application/octet-stream` | 32,240 B, uncompressed |
+| `/data/subway.json` | same | `application/json; charset=UTF-8` | `Content-Encoding: gzip`, 42,640 B |
+| `/_next/static/chunks/*.js` | `public, max-age=31536000, immutable` (Next's own, untouched) | `application/javascript` | |
+| `/poster/desktop.webp`, `/og.png` | `public, max-age=604800, stale-while-revalidate=86400` | `image/webp`, `image/png` | |
+| `/fonts/JetBrainsMono-Medium.ttf` | `public, max-age=31536000, immutable` | `font/ttf` | `Content-Encoding: gzip`, 55,490 B |
+
+**CSP in the browser** (Playwright Chromium with the GPU, as in `playwright.config.ts`). P4's ad-hoc scripts listened on three channels: the page's `securitypolicyviolation` events, the page console, and every worker's console.
+
+| Flow | Result |
+| --- | --- |
+| `/` until `data-city="drawn"` plus 5 s for labels | 0 reports |
+| a ride: Sections nav → Experience (descend, ride, dive, fold) | 0 reports |
+| `/about` (globe, globe.bin, landmask, troika labels) | 0 reports |
+| `/projects/faxtract` | 0 reports |
+| `/` and `/about` with `--disable-3d-apis` (`data-webgl="off"`, the poster) | 0 reports |
+
+- No other console errors either.
+- Workers seen: Turbopack's module worker (`/_next/static/chunks/turbopack-worker-*.js`) and four troika `blob:` workers.
+- **Positive controls** prove the harness can see a report: a cross-origin image (`127.0.0.1` ≠ `localhost`), a cross-origin `fetch` from the page and one from a `blob:` worker were all reported (6 reports). `eval` inside Playwright's injected code isn't reported, because DevTools-injected code is exempt, so it's not a usable control.
+
+**vercel.json** can't be exercised locally (no `vercel` CLI, by rule). It was checked by:
+- parsing it as JSON;
+- matching every key (`$schema`, `framework`, `installCommand`, `buildCommand`) against Vercel's documented vercel.json properties;
+- running the equivalent commands: this worktree was installed with `npm ci` at the root, and `NEXT_TELEMETRY_DISABLED=1 npm run check` passed (typecheck plus the same `next build` of `@dhruv/web`).
+
+The first real check is the first deploy's build log (§9).
 
 ## 9. After a deploy: smoke list
 
