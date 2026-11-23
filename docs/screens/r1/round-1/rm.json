@@ -1,0 +1,19 @@
+{
+  "suite": "rm",
+  "base": "http://localhost:3471",
+  "gpu": "ANGLE (Apple, ANGLE Metal Renderer: Apple M2, Unspecified Version)",
+  "extra": "",
+  "when": "2026-11-23T06:25:38.910Z",
+  "captures": {
+    "rm desktop": {
+      "diffPixels": 0,
+      "errors": [],
+      "pageErrors": []
+    },
+    "rm mobile": {
+      "diffPixels": 0,
+      "errors": [],
+      "pageErrors": []
+    }
+  }
+}

@@ -34,7 +34,14 @@ The JUDGE's round-1 list (round-0.md, "R1 (night, dark)"): every capture in **`d
 
 Draw calls stay < 50 everywhere measured (max 43 at the Midtown zoom-6 close-ups with bloom). The bloom adds 7, `?labels=0` removes 7.
 
-TRAVEL_SECTION
+**Trip + reduced motion + Lighthouse** (`travel.json`, `rm.json`, `lh/lh-home.json` in the same folder):
+- About → Experience (C4's trip, the real `__travel.openZone`): desktop median 36 / max **48** draw calls (< 50), 59.6 fps; 390×844 @2 median 38 / max 48, 58.4 fps. At rest after it: 31 calls, 60 fps.
+- Reduced motion (Times Sq close-up, two frames 2.5 s apart): pixel-identical on desktop and phone (water ripples, flicker and billboards all frozen).
+- **Lighthouse mobile `/`: 75** (one run at 00:26 with the other lanes building and serving on the same machine; FCP/LCP 0.9 s, TBT 1,240 ms, a 917 ms task in the main scene chunk). Below the ≥ 85 goal. Decision 62 notes ±15 between runs on a busy machine, so re-measure on an idle machine. If it holds, the suspects in R1's code: the first night frame's synchronous program links (the bloom's 5 small programs; the big ones use compileAsync), and parks.bin's row decode (1.2 M cells). Not optimised in this pass.
+- Phone fps at the overview: 48–60 at 390×844 @3 (DPR 3), ≥ 45.
+
+**After the captures:** the street ambers moved from hue ~31° to ~36° (#FFC46B for avenues, inside the JUDGE's #FFB347–#FFC46B), warm windows from 33.5° to 36°, and two accent blues to 235–241°. That keeps them out of QA's "subway hidden at rest" colour bands (tests/home.spec.ts). `docs/screens/r1/round-1/final-hues/` re-captures the overview and the gate views with the final colours; the difference is a slightly yellower amber.
+
 
 ## 2. Requests
 ### 2.1 Zone slabs avoid the lit crowns (Lane E's `zones/state.ts`, one line)
