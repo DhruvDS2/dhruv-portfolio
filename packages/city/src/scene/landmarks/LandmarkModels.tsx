@@ -13,7 +13,7 @@ import { useFrame, useThree } from "@react-three/fiber"
 import * as THREE from "three"
 import type { CityData } from "../../loaders"
 import { COLORS, INTRO, LANDMARK_GLOW, THEME, UNITS_PER_METRE, VERTICAL, WINDOWS } from "../../constants"
-import { setTheme, themeUniforms } from "../../theme"
+import { themeUniforms } from "../../theme"
 import { cityLight, manhattanP90 } from "../Buildings"
 import { createWindowUniforms, updateWindowUniforms } from "../shaders/windows"
 import { landmarkFragmentShader, landmarkVertexShader } from "./modelShader"
@@ -139,13 +139,6 @@ function Models({ city, reducedMotion = false, verticalScale = VERTICAL.scaleDef
     }
   }, [glow])
 
-  // Dev only: ?theme=light|dark sets the scene theme for captures (the same param C5's app reads;
-  // Lane I: drop this once C5's theme wiring is merged, it then comes from CityProps.theme).
-  useEffect(() => {
-    if (process.env.NODE_ENV === "production") return
-    const t = new URLSearchParams(window.location.search).get("theme")
-    if (t === "light" || t === "dark") setTheme(t)
-  }, [])
 
   useEffect(() => {
     material.uniforms.uP90.value = p90
