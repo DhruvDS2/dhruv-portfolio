@@ -136,7 +136,7 @@ async function takeLock() {
         said = true
       }
       if (Date.now() > until) return false
-      await new Promise((r) => setTimeout(r, 2_000))
+      await new Promise((r) => setTimeout(r, 500))
     }
   }
 }
