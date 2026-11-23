@@ -2,16 +2,24 @@
 // Iconic landmark models (Lane B, B5): every hand-built model in ONE merged, non-indexed
 // geometry and ONE ShaderMaterial, so all of them cost a single draw call. The instanced boxes
 // they replace are collapsed by CityBuildings (aHidden, from the same cached landmarkScene()).
+//
+// C3 (city final run, decision 6): the crowns are lit inside that same draw (lights.ts,
+// modelShader.ts), the body colours follow the theme (themeUniforms.uDay), and, unless
+// ?landmarkGlow=0, a second small mesh of the lit crown triangles (layer GLOW_LAYER only, never
+// drawn by the city's own passes) feeds CrownGlow's bloom on the four LANDMARK_GLOW crowns.
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
 import { useFrame, useThree } from "@react-three/fiber"
 import * as THREE from "three"
 import type { CityData } from "../../loaders"
-import { COLORS, INTRO, UNITS_PER_METRE, VERTICAL, WINDOWS } from "../../constants"
+import { COLORS, INTRO, LANDMARK_GLOW, THEME, UNITS_PER_METRE, VERTICAL, WINDOWS } from "../../constants"
+import { setTheme, themeUniforms } from "../../theme"
 import { cityLight, manhattanP90 } from "../Buildings"
 import { createWindowUniforms, updateWindowUniforms } from "../shaders/windows"
 import { landmarkFragmentShader, landmarkVertexShader } from "./modelShader"
-import { landmarkScene } from "./sites"
+import { landmarkScene, type LandmarkScene } from "./sites"
 import { sceneState, whenIdle } from "./state"
+import { PART_STRIDE } from "./mesh"
+import { CrownGlow, GLOW_LAYER, readGlowFlag } from "./CrownGlow"
 
 const srgb = (hex: string) => new THREE.Color(hex).convertLinearToSRGB()
 
@@ -30,8 +38,40 @@ export function LandmarkModels(props: LandmarkModelsProps) {
   return go ? <Models {...props} /> : null
 }
 
+/**
+ * The glow source: the lit triangles of the LANDMARK_GLOW models whose light has glow > 0, copied
+ * verbatim (same vertices, same order, so the EQUAL depth test against the main draw holds).
+ */
+function glowGeometry(scene: LandmarkScene): THREE.BufferGeometry | null {
+  const glowIds: readonly string[] = LANDMARK_GLOW.ids
+  const keep: number[] = []
+  const tris = scene.style.length / 6
+  for (let t = 0; t < tris; t++) {
+    const model = scene.models[Math.round(scene.style[t * 6])]
+    const slot = Math.floor((Math.round(scene.style[t * 6 + 1]) / PART_STRIDE))
+    const light = slot > 0 ? model?.spec.lights?.[slot - 1] : undefined
+    if (model && light && light.glow > 0 && glowIds.includes(model.id)) keep.push(t)
+  }
+  if (keep.length === 0) return null
+  const pick = (src: Float32Array, size: number) => {
+    const out = new Float32Array(keep.length * 3 * size)
+    keep.forEach((t, i) => out.set(src.subarray(t * 3 * size, (t + 1) * 3 * size), i * 3 * size))
+    return new THREE.BufferAttribute(out, size)
+  }
+  const geo = new THREE.BufferGeometry()
+  geo.setAttribute("position", pick(scene.position, 3))
+  geo.setAttribute("normal", pick(scene.normal, 3))
+  geo.setAttribute("aFace", pick(scene.face, 3))
+  geo.setAttribute("aSite", pick(scene.site, 4))
+  geo.setAttribute("aStyle", pick(scene.style, 2))
+  return geo
+}
+
 function Models({ city, reducedMotion = false, verticalScale = VERTICAL.scaleDefault }: LandmarkModelsProps) {
   const meshRef = useRef<THREE.Mesh>(null)
+  const glowRef = useRef<THREE.Mesh>(null)
+  // ?landmarkGlow=0: crowns stay lit, no bloom (read once on mount).
+  const [glowOn] = useState(() => readGlowFlag(LANDMARK_GLOW.param, LANDMARK_GLOW.defaultOn))
   const riseStart = useRef<number | null>(null)
   const time = useRef(0)
   const win = useMemo(() => createWindowUniforms(), [])
@@ -68,9 +108,46 @@ function Models({ city, reducedMotion = false, verticalScale = VERTICAL.scaleDef
       uSideA: { value: srgb(COLORS.sideA) },
       uSideB: { value: srgb(COLORS.sideB) },
       uWarm: { value: srgb(WINDOWS.warm) },
+      // Theme (C3 + C5's theme.ts): day colours, mixed by the shared uDay uniform (no re-render).
+      uTopDay: { value: srgb(THEME.light.top) },
+      uTopTallDay: { value: srgb(THEME.light.topTall) },
+      uSideADay: { value: srgb(THEME.light.sideA) },
+      uSideBDay: { value: srgb(THEME.light.sideB) },
+      uDay: themeUniforms.uDay,
       ...win,
     },
   }), [scene]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Glow source: same vertex shader and the SAME uniform objects as the main material, depth
+  // EQUAL (CrownGlow.tsx). Never in the city's own passes: its only layer is GLOW_LAYER.
+  const glow = useMemo(() => {
+    if (!glowOn) return null
+    const geo = glowGeometry(scene)
+    if (!geo) return null
+    const mat = new THREE.ShaderMaterial({
+      vertexShader: landmarkVertexShader(),
+      fragmentShader: landmarkFragmentShader(scene.models.map(m => m.spec), { glow: true }),
+      uniforms: material.uniforms,
+      depthFunc: THREE.EqualDepth,
+      depthWrite: false,
+    })
+    return { geo, mat }
+  }, [glowOn, scene, material])
+  useEffect(() => () => { glow?.geo.dispose(); glow?.mat.dispose() }, [glow])
+  useLayoutEffect(() => {
+    const g = glowRef.current
+    if (!g) return
+    g.layers.set(GLOW_LAYER)
+    g.raycast = () => {}
+  }, [glow])
+
+  // Dev only: ?theme=light|dark sets the scene theme for captures (the same param C5's app reads;
+  // Lane I: drop this once C5's theme wiring is merged, it then comes from CityProps.theme).
+  useEffect(() => {
+    if (process.env.NODE_ENV === "production") return
+    const t = new URLSearchParams(window.location.search).get("theme")
+    if (t === "light" || t === "dark") setTheme(t)
+  }, [])
 
   useEffect(() => {
     material.uniforms.uP90.value = p90
@@ -121,5 +198,12 @@ function Models({ city, reducedMotion = false, verticalScale = VERTICAL.scaleDef
   })
 
   if (scene.models.length === 0) return null
-  return <mesh ref={meshRef} geometry={geometry} material={material} frustumCulled={false} visible={false} />
+  return (
+    <>
+      <mesh ref={meshRef} geometry={geometry} material={material} frustumCulled={false} visible={false}>
+        {glow && <mesh ref={glowRef} geometry={glow.geo} material={glow.mat} frustumCulled={false} />}
+      </mesh>
+      {glow && <CrownGlow source={glowRef} />}
+    </>
+  )
 }

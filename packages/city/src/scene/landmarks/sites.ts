@@ -17,7 +17,7 @@
 import type { CityData, LandmarkSceneData } from "../../loaders"
 import { LANDMARKS } from "../../data/landmarks"
 import { project } from "../../projection"
-import { ModelMesh, centroid, type P2 } from "./mesh"
+import { ModelMesh, PART_STRIDE, centroid, type P2 } from "./mesh"
 import { MODELS, type ModelSpec } from "./models"
 
 const F_CX = 0, F_CZ = 1, F_W = 2, F_D = 3, F_ANGLE = 4, F_H = 5, F_DELAY = 6
@@ -47,7 +47,7 @@ export interface LandmarkScene {
   normal: Float32Array
   face: Float32Array       // window face: world x, z of a point on the face's centre line, half width
   site: Float32Array       // model origin x, z, roof metres, rise delay
-  style: Float32Array      // model index, part
+  style: Float32Array      // model index, part + PART_STRIDE × crown light slot (mesh.ts)
 }
 
 /** Street-grid rotation of the footprints (area-weighted axial mean mod 90°), in (−45°, 45°]. */
@@ -179,7 +179,7 @@ function build(city: CityData): LandmarkScene {
       const [fx, fz] = toWorld(mesh.face[v * 3], mesh.face[v * 3 + 1])
       face.push(fx, fz, mesh.face[v * 3 + 2])
       site.push(ox, oz, spec.roofM, delay)
-      style.push(index, mesh.part[v])
+      style.push(index, mesh.part[v] + PART_STRIDE * mesh.light[v]) // part + crown light slot (mesh.ts)
     }
     models.push({ id: lm.id, index, spec, record: m0.record, match: m0.match, centre: toWorld(0, 0), theta, delay, footprint: fp, hidden: gone, triangles: mesh.triangles })
   }
