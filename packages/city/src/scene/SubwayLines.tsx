@@ -3,6 +3,7 @@ import { useFrame, useThree } from "@react-three/fiber"
 import * as THREE from "three"
 import type { SubwayRoute } from "../types"
 import { COLORS } from "../constants"
+import { themeUniforms } from "../theme"
 import { project } from "../projection"
 import { SUBWAY_BRIGHTNESS, SUBWAY_FADE_GLSL, srgbOf } from "./subwayStyle"
 
@@ -35,9 +36,10 @@ import { SUBWAY_BRIGHTNESS, SUBWAY_FADE_GLSL, srgbOf } from "./subwayStyle"
 // the exact centre lines + lane offsets the ribbon is drawn from (cached with the
 // bundling pass, so it runs once), and ribbonWidth() is the width rule above.
 //
-// Ride dimming (lane T2, RIDE.otherLines): `dim` holds one level per route rank (1 = full).
-// The fade toward the L1 background is multiplied by it, the same opaque mix as the distance
-// fade, so a dimmed bundle never darkens where lanes overlap. All 1 outside a ride.
+// Lines only during a trip (city final run, decisions 3 + 4a; C4): `opacity` (a shared uniform the
+// trip driver writes, travel/TripLayer.tsx) is 0 at rest, TRAVEL.networkOpacity while split. The
+// colours AND the dark lane gap mix toward the slab behind them by it, the same opaque mix as the
+// distance fade, so bundles never darken where lanes overlap. At 0 the mesh is not drawn at all.
 
 // ── bundling: scene/subwayBundle.ts (pure, shared with the subway loader worker, part 6) ──
 export * from "./subwayBundle"
@@ -83,7 +85,7 @@ const vertexShader = /* glsl */ `
   uniform float uGap;        // px
   uniform float uLift;       // dev x-ray: extra NDC depth lift (0 in normal use)
   uniform vec3 uColors[${MAX_ROUTES}];   // sRGB, already × SUBWAY_BRIGHTNESS
-  uniform float uDim[${MAX_ROUTES}];     // ride dimming per rank (1 = full strength)
+  uniform float uOpacity;    // the network's opacity (0 at rest, TRAVEL.networkOpacity during a trip)
   varying vec3 vColor;
   varying float vDist;
   varying float vFade;
@@ -122,13 +124,14 @@ const vertexShader = /* glsl */ `
 
     vColor = uColors[int(aRoute + 0.5)];
     vDist = aEdge.x + length(aEdge.yz);
-    vFade = subwayFade((modelMatrix * vec4(position, 1.0)).xz) * uDim[int(aRoute + 0.5)];
+    vFade = subwayFade((modelMatrix * vec4(position, 1.0)).xz) * uOpacity;
   }
 `
 // sRGB in, sRGB out (no <colorspace_fragment>): the fade imitates the framebuffer's
 // sRGB alpha blend, so it has to be computed in the same space.
 const fragmentShader = /* glsl */ `
   uniform vec3 uGapColor;    // sRGB
+  uniform float uOpacity;
   uniform float uCoreFrac;   // core half-width / total half-width
   varying vec3 vColor;
   varying float vDist;
@@ -138,7 +141,8 @@ const fragmentShader = /* glsl */ `
     float d = abs(vDist);
     float aa = fwidth(d);
     float t = smoothstep(uCoreFrac - aa * 0.5, uCoreFrac + aa * 0.5, d);
-    gl_FragColor = vec4(mix(subwayFadeMix(vColor, vFade), uGapColor, t), 1.0);
+    vec3 gap = mix(subwayFadeTarget(), mix(uGapColor, subwayFadeTarget(), uDay), uOpacity);
+    gl_FragColor = vec4(mix(subwayFadeMix(vColor, vFade), gap, t), 1.0);
   }
 `
 
@@ -207,7 +211,7 @@ function useDevZoomProbe() {
   })
 }
 
-export function SubwayLines({ routes, dim }: { routes: SubwayRoute[]; dim?: Float32Array }) {
+export function SubwayLines({ routes, opacity }: { routes: SubwayRoute[]; opacity?: { value: number } }) {
   const ribbons = useMemo(() => buildRibbons(routes), [routes])
   const geometry = useMemo(() => {
     const g = new THREE.BufferGeometry()
@@ -235,22 +239,28 @@ export function SubwayLines({ routes, dim }: { routes: SubwayRoute[]; dim?: Floa
         uLift: { value: devXray() ? 0.5 : 0 },
         uCoreFrac: { value: (CORE_PX / 2) / (CORE_PX / 2 + GAP_PX) },
         uColors: { value: colors },
-        uDim: { value: dim ?? new Float32Array(MAX_ROUTES).fill(1) },
+        uOpacity: opacity ?? { value: 1 },
+        uDay: themeUniforms.uDay,
         uGapColor: { value: new THREE.Vector3(...srgbOf(COLORS.lineGap)) },
       },
     })
-  }, [ribbons, dim])
+  }, [ribbons, opacity])
   useEffect(() => () => { geometry.dispose(); material.dispose() }, [geometry, material])
 
   const defaultZoom = useDefaultZoom()
   useDevZoomProbe()
   const width = useMemo(() => ribbonWidth(1, REF_WIDTH_PX), [])
   const drawn = useRef(false)
+  const mesh = useRef<THREE.Mesh>(null)
   useFrame(({ camera, size }) => {
     // Build order (PERF-RUN item 3): the ribbons draw in the first data frame, with the land, so
     // the page's loading poster gives way here and the buildings then rise into the live map
     // (Buildings.tsx sets the same attribute if the subway never loads).
     if (!drawn.current) { drawn.current = true; document.documentElement.setAttribute("data-city", "drawn") }
+    const m = mesh.current
+    const shown = material.uniforms.uOpacity.value > 0.002
+    if (m) m.visible = shown
+    if (!shown) return
     const zoom = (camera as THREE.OrthographicCamera).zoom || 1
     const u = material.uniforms
     const w = ribbonWidth(zoom / defaultZoom(camera), size.width, width)
@@ -260,5 +270,5 @@ export function SubwayLines({ routes, dim }: { routes: SubwayRoute[]; dim?: Floa
     u.uCoreFrac.value = (w.core / 2) / (w.core / 2 + w.gap)
   })
 
-  return <mesh geometry={geometry} material={material} frustumCulled={false} />
+  return <mesh ref={mesh} geometry={geometry} material={material} frustumCulled={false} visible={false} />
 }

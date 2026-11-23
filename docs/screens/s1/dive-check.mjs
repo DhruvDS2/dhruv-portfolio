@@ -53,8 +53,10 @@ const VIEWS = {
   phone: { width: 390, height: 844, rectWidth: 390, phone: true, left: 0, top: 0, vw: 390, vh: 844 },
 }
 const newState = () => D.createDiveState({ subway: { current: subway }, travel: { current: travel }, projects: { current: null } })
-const idleRide = P.rideFrame()
-const arrivedRide = (cam) => ({ ...P.rideFrame(), active: true, descend: 1, ride: 1, cam: { ...cam }, l2: RIDE.l2Opacity })
+// The trip frame (city final run, lane C4: TripFrame replaced T2's RideFrame; the dive reads active,
+// arrived and cam). The street layer no longer fades during the dive, so the L2 checks are gone.
+const idleRide = P.tripFrame()
+const arrivedRide = (cam) => ({ ...P.tripFrame(), active: true, separate: 1, ride: 1, rejoin: 1, arrived: true, cam: { ...cam } })
 
 // ── 1. projection = three's Vector3.project with CameraRig's camera ────────
 {
@@ -92,7 +94,7 @@ for (const [name, v] of Object.entries(VIEWS)) {
     const out = P.camParams()
     const got = D.stepDive(s, base, idleRide, v, out)
     check(got === base && sameParams(got, base), `${name}: pose 0/0 returns the base untouched`)
-    check(!s.frame.active && s.frame.l2 === 1, `${name}: pose 0/0 leaves L2 alone`)
+    check(!s.frame.active, `${name}: pose 0/0 is idle`)
     check(s.latch === null, `${name}: pose 0/0 holds no latch`)
   }
 }
@@ -113,7 +115,6 @@ for (const [name, v] of Object.entries(VIEWS)) {
     check(near(a.pitch, TRANSITION.divePitch * DEG, 1e-12), `${name} ${id}: dive pitch = TRANSITION.divePitch`)
     check(near(a.zoom, D.diveZoomFor(v), 1e-12), `${name} ${id}: dive zoom = diveZoom × ride zoom`)
     check(near(a.yaw, base0.yaw, 1e-12), `${name} ${id}: the dive keeps the yaw it started with`)
-    check(near(s.frame.l2, RIDE.l2Opacity, 1e-12), `${name} ${id}: dive 1 → L2 at RIDE.l2Opacity`)
     // band 0: the station at the viewport centre; band 1: at the band's centre.
     const c = D.projectPoint(a, v.width, v.height, st.x, 0, st.z, { x: 0, y: 0 })
     check(near(c.x, v.vw / 2, 1e-6) && near(c.y, v.vh / 2, 1e-6), `${name} ${id}: band 0 → station at the viewport centre`)
@@ -173,7 +174,6 @@ for (const [name, v] of Object.entries(VIEWS)) {
   const mapCam = randomParams()
   const b = { ...D.stepDive(s, mapCam, idleRide, v, P.camParams()) } // T4 reset the ride (0/0)
   check(sameParams(a, b), `${name}: resetting the ride while dived moves nothing`)
-  check(near(s.frame.l2, RIDE.l2Opacity, 1e-12), `${name}: L2 stays at RIDE.l2Opacity after the reset`)
   // Undive now returns to the map.
   D.setDivePose(s, "experience", { dive: 0, band: 0 })
   check(D.stepDive(s, mapCam, idleRide, v, P.camParams()) === mapCam, `${name}: undive after the reset ends on the map`)
@@ -188,13 +188,13 @@ for (const [name, v] of Object.entries(VIEWS)) {
   const dived = { ...D.stepDive(s, map, idleRide, v, P.camParams()) }
   // The new ride's first frame: active, descend ε.
   const rideCam = { fx: -168, fy: 0, fz: 301, ax: 100, ay: 60, zoom: 0.35, pitch: RIDE.ridePitch * DEG, yaw: 3 }
-  const f = { ...P.rideFrame(), active: true, descend: 0.01, ride: 0, cam: rideCam, l2: 0.98, gap: 550 }
-  const c1 = { ...D.stepDive(s, P.blendRideCamera(map, f, P.camParams()), f, v, P.camParams()) }
+  const f = { ...P.tripFrame(), active: true, separate: 0.01, ride: 0, cam: rideCam }
+  const c1 = { ...D.stepDive(s, D.blendDive(map, rideCam, 0.01, P.camParams()), f, v, P.camParams()) }
   check(sameParams(c1, dived, 1e-9), "page → page: the trigger frame shows the dived pose (no jump)")
   check(s.park && s.dive === 0 && s.latch === null, "page → page: the dive is parked")
-  const c2 = D.stepDive(s, P.blendRideCamera(s.park, f, P.camParams()), f, v, P.camParams())
-  check(Math.abs(Math.log(c2.zoom / dived.zoom)) < 0.02 && Math.hypot(c2.fx - dived.fx, c2.fz - dived.fz) < 20, "page → page: the descend starts from the park")
-  check(s.frame.active && near(s.frame.l2, RIDE.l2Opacity, 1e-12), "page → page: L2 stays down while parked")
+  const c2 = D.stepDive(s, D.blendDive(s.park, rideCam, 0.01, P.camParams()), f, v, P.camParams())
+  check(Math.abs(Math.log(c2.zoom / dived.zoom)) < 0.02 && Math.hypot(c2.fx - dived.fx, c2.fz - dived.fz) < 20, "page → page: the separate starts from the park")
+  check(s.frame.active, "page → page: the dive frame stays active while parked")
   D.stepDive(s, map, idleRide, v, P.camParams())
   check(s.park === null, "the park clears once the ride is reset")
 }

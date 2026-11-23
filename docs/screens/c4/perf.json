@@ -1,0 +1,768 @@
+{
+  "when": "2026-11-23T02:08:13.454Z",
+  "base": "http://localhost:3164",
+  "mode": "chromium new-headless (ANGLE/Metal GPU)",
+  "note": "window.__cityPerf: draw calls of the DOM canvas (previous frame), fps over 500 ms windows; trip = samples while <html data-station-phase=ride> (separate, ride, rejoin)",
+  "runs": [
+    {
+      "viewport": "desktop",
+      "id": "about-experience",
+      "rest": {
+        "calls": [
+          17,
+          17
+        ],
+        "fps": [
+          60,
+          60
+        ]
+      },
+      "trip": {
+        "calls": [
+          17,
+          22
+        ],
+        "fps": [
+          60,
+          60
+        ]
+      },
+      "all": {
+        "calls": [
+          17,
+          22
+        ],
+        "fps": [
+          30,
+          60
+        ]
+      },
+      "samples": {
+        "rest": [
+          {
+            "t": 103,
+            "phase": "rest",
+            "calls": 17,
+            "fps": 60
+          },
+          {
+            "t": 406,
+            "phase": "rest",
+            "calls": 17,
+            "fps": 60
+          },
+          {
+            "t": 913,
+            "phase": "rest",
+            "calls": 17,
+            "fps": 60
+          },
+          {
+            "t": 1423,
+            "phase": "rest",
+            "calls": 17,
+            "fps": 60
+          },
+          {
+            "t": 1930,
+            "phase": "rest",
+            "calls": 17,
+            "fps": 60
+          },
+          {
+            "t": 2440,
+            "phase": "rest",
+            "calls": 17,
+            "fps": 60
+          },
+          {
+            "t": 2948,
+            "phase": "rest",
+            "calls": 17,
+            "fps": 60
+          }
+        ],
+        "during": [
+          {
+            "t": 101,
+            "phase": "ride",
+            "calls": 17,
+            "fps": 60
+          },
+          {
+            "t": 405,
+            "phase": "ride",
+            "calls": 17,
+            "fps": 60
+          },
+          {
+            "t": 916,
+            "phase": "ride",
+            "calls": 22,
+            "fps": 60
+          },
+          {
+            "t": 1422,
+            "phase": "ride",
+            "calls": 22,
+            "fps": 60
+          },
+          {
+            "t": 1932,
+            "phase": "ride",
+            "calls": 22,
+            "fps": 60
+          },
+          {
+            "t": 2440,
+            "phase": "ride",
+            "calls": 22,
+            "fps": 60
+          },
+          {
+            "t": 2951,
+            "phase": "ride",
+            "calls": 22,
+            "fps": 60
+          },
+          {
+            "t": 3458,
+            "phase": "ride",
+            "calls": 22,
+            "fps": 60
+          },
+          {
+            "t": 3967,
+            "phase": "ride",
+            "calls": 17,
+            "fps": 60
+          },
+          {
+            "t": 4473,
+            "phase": "dive",
+            "calls": 17,
+            "fps": 60
+          },
+          {
+            "t": 4979,
+            "phase": "dive",
+            "calls": 17,
+            "fps": 60
+          },
+          {
+            "t": 5488,
+            "phase": "fold",
+            "calls": 17,
+            "fps": 60
+          },
+          {
+            "t": 5999,
+            "phase": "fold",
+            "calls": 17,
+            "fps": 60
+          },
+          {
+            "t": 6511,
+            "phase": "fold",
+            "calls": 17,
+            "fps": 47
+          },
+          {
+            "t": 6921,
+            "phase": "rest",
+            "calls": 17,
+            "fps": 30
+          },
+          {
+            "t": 7429,
+            "phase": "rest",
+            "calls": 17,
+            "fps": 30
+          },
+          {
+            "t": 8035,
+            "phase": "rest",
+            "calls": 17,
+            "fps": 30
+          },
+          {
+            "t": 8540,
+            "phase": "rest",
+            "calls": 17,
+            "fps": 30
+          },
+          {
+            "t": 9052,
+            "phase": "rest",
+            "calls": 17,
+            "fps": 30
+          }
+        ]
+      }
+    },
+    {
+      "viewport": "desktop",
+      "id": "interests-life",
+      "rest": {
+        "calls": [
+          17,
+          17
+        ],
+        "fps": [
+          30,
+          30
+        ]
+      },
+      "trip": {
+        "calls": [
+          17,
+          22
+        ],
+        "fps": [
+          58,
+          60
+        ]
+      },
+      "all": {
+        "calls": [
+          17,
+          22
+        ],
+        "fps": [
+          30,
+          60
+        ]
+      },
+      "samples": {
+        "rest": [
+          {
+            "t": 101,
+            "phase": "rest",
+            "calls": 17,
+            "fps": 30
+          },
+          {
+            "t": 615,
+            "phase": "rest",
+            "calls": 17,
+            "fps": 30
+          },
+          {
+            "t": 1017,
+            "phase": "rest",
+            "calls": 17,
+            "fps": 30
+          },
+          {
+            "t": 1624,
+            "phase": "rest",
+            "calls": 17,
+            "fps": 30
+          },
+          {
+            "t": 2133,
+            "phase": "rest",
+            "calls": 17,
+            "fps": 30
+          },
+          {
+            "t": 2642,
+            "phase": "rest",
+            "calls": 17,
+            "fps": 30
+          }
+        ],
+        "during": [
+          {
+            "t": 102,
+            "phase": "unfold",
+            "calls": 17,
+            "fps": 31
+          },
+          {
+            "t": 609,
+            "phase": "unfold",
+            "calls": 17,
+            "fps": 60
+          },
+          {
+            "t": 1114,
+            "phase": "ride",
+            "calls": 17,
+            "fps": 60
+          },
+          {
+            "t": 1627,
+            "phase": "ride",
+            "calls": 22,
+            "fps": 58
+          },
+          {
+            "t": 2135,
+            "phase": "ride",
+            "calls": 22,
+            "fps": 60
+          },
+          {
+            "t": 2646,
+            "phase": "ride",
+            "calls": 22,
+            "fps": 60
+          },
+          {
+            "t": 3160,
+            "phase": "ride",
+            "calls": 22,
+            "fps": 60
+          },
+          {
+            "t": 3664,
+            "phase": "ride",
+            "calls": 22,
+            "fps": 60
+          },
+          {
+            "t": 4175,
+            "phase": "ride",
+            "calls": 22,
+            "fps": 60
+          },
+          {
+            "t": 4680,
+            "phase": "ride",
+            "calls": 22,
+            "fps": 60
+          },
+          {
+            "t": 5188,
+            "phase": "ride",
+            "calls": 17,
+            "fps": 60
+          },
+          {
+            "t": 5694,
+            "phase": "dive",
+            "calls": 17,
+            "fps": 60
+          },
+          {
+            "t": 6200,
+            "phase": "dive",
+            "calls": 17,
+            "fps": 60
+          },
+          {
+            "t": 6710,
+            "phase": "fold",
+            "calls": 17,
+            "fps": 60
+          },
+          {
+            "t": 7218,
+            "phase": "fold",
+            "calls": 17,
+            "fps": 54
+          },
+          {
+            "t": 7731,
+            "phase": "rest",
+            "calls": 17,
+            "fps": 30
+          },
+          {
+            "t": 8241,
+            "phase": "rest",
+            "calls": 17,
+            "fps": 30
+          },
+          {
+            "t": 8748,
+            "phase": "rest",
+            "calls": 17,
+            "fps": 30
+          }
+        ]
+      }
+    },
+    {
+      "viewport": "phone",
+      "id": "about-experience",
+      "rest": {
+        "calls": [
+          17,
+          17
+        ],
+        "fps": [
+          60,
+          60
+        ]
+      },
+      "trip": {
+        "calls": [
+          17,
+          22
+        ],
+        "fps": [
+          60,
+          60
+        ]
+      },
+      "all": {
+        "calls": [
+          17,
+          22
+        ],
+        "fps": [
+          30,
+          60
+        ]
+      },
+      "samples": {
+        "rest": [
+          {
+            "t": 101,
+            "phase": "rest",
+            "calls": 17,
+            "fps": 60
+          },
+          {
+            "t": 408,
+            "phase": "rest",
+            "calls": 17,
+            "fps": 60
+          },
+          {
+            "t": 917,
+            "phase": "rest",
+            "calls": 17,
+            "fps": 60
+          },
+          {
+            "t": 1427,
+            "phase": "rest",
+            "calls": 17,
+            "fps": 60
+          },
+          {
+            "t": 1934,
+            "phase": "rest",
+            "calls": 17,
+            "fps": 60
+          },
+          {
+            "t": 2447,
+            "phase": "rest",
+            "calls": 17,
+            "fps": 60
+          },
+          {
+            "t": 2952,
+            "phase": "rest",
+            "calls": 17,
+            "fps": 60
+          }
+        ],
+        "during": [
+          {
+            "t": 103,
+            "phase": "ride",
+            "calls": 17,
+            "fps": 60
+          },
+          {
+            "t": 409,
+            "phase": "ride",
+            "calls": 17,
+            "fps": 60
+          },
+          {
+            "t": 920,
+            "phase": "ride",
+            "calls": 22,
+            "fps": 60
+          },
+          {
+            "t": 1425,
+            "phase": "ride",
+            "calls": 22,
+            "fps": 60
+          },
+          {
+            "t": 1935,
+            "phase": "ride",
+            "calls": 22,
+            "fps": 60
+          },
+          {
+            "t": 2442,
+            "phase": "ride",
+            "calls": 22,
+            "fps": 60
+          },
+          {
+            "t": 2951,
+            "phase": "ride",
+            "calls": 22,
+            "fps": 60
+          },
+          {
+            "t": 3457,
+            "phase": "ride",
+            "calls": 17,
+            "fps": 60
+          },
+          {
+            "t": 3964,
+            "phase": "dive",
+            "calls": 17,
+            "fps": 60
+          },
+          {
+            "t": 4472,
+            "phase": "dive",
+            "calls": 17,
+            "fps": 60
+          },
+          {
+            "t": 4978,
+            "phase": "fold",
+            "calls": 17,
+            "fps": 60
+          },
+          {
+            "t": 5488,
+            "phase": "fold",
+            "calls": 17,
+            "fps": 60
+          },
+          {
+            "t": 5995,
+            "phase": "fold",
+            "calls": 17,
+            "fps": 39
+          },
+          {
+            "t": 6503,
+            "phase": "rest",
+            "calls": 17,
+            "fps": 30
+          },
+          {
+            "t": 7011,
+            "phase": "rest",
+            "calls": 17,
+            "fps": 30
+          },
+          {
+            "t": 7521,
+            "phase": "rest",
+            "calls": 17,
+            "fps": 30
+          },
+          {
+            "t": 8024,
+            "phase": "rest",
+            "calls": 17,
+            "fps": 30
+          },
+          {
+            "t": 8532,
+            "phase": "rest",
+            "calls": 17,
+            "fps": 30
+          },
+          {
+            "t": 9040,
+            "phase": "rest",
+            "calls": 17,
+            "fps": 30
+          }
+        ]
+      }
+    },
+    {
+      "viewport": "phone",
+      "id": "interests-life",
+      "rest": {
+        "calls": [
+          17,
+          17
+        ],
+        "fps": [
+          30,
+          30
+        ]
+      },
+      "trip": {
+        "calls": [
+          17,
+          22
+        ],
+        "fps": [
+          58,
+          60
+        ]
+      },
+      "all": {
+        "calls": [
+          17,
+          22
+        ],
+        "fps": [
+          30,
+          62
+        ]
+      },
+      "samples": {
+        "rest": [
+          {
+            "t": 102,
+            "phase": "rest",
+            "calls": 17,
+            "fps": 30
+          },
+          {
+            "t": 508,
+            "phase": "rest",
+            "calls": 17,
+            "fps": 30
+          },
+          {
+            "t": 1009,
+            "phase": "rest",
+            "calls": 17,
+            "fps": 30
+          },
+          {
+            "t": 1513,
+            "phase": "rest",
+            "calls": 17,
+            "fps": 30
+          },
+          {
+            "t": 2020,
+            "phase": "rest",
+            "calls": 17,
+            "fps": 30
+          },
+          {
+            "t": 2525,
+            "phase": "rest",
+            "calls": 17,
+            "fps": 30
+          }
+        ],
+        "during": [
+          {
+            "t": 103,
+            "phase": "unfold",
+            "calls": 17,
+            "fps": 30
+          },
+          {
+            "t": 608,
+            "phase": "unfold",
+            "calls": 17,
+            "fps": 60
+          },
+          {
+            "t": 1116,
+            "phase": "ride",
+            "calls": 17,
+            "fps": 60
+          },
+          {
+            "t": 1525,
+            "phase": "ride",
+            "calls": 22,
+            "fps": 58
+          },
+          {
+            "t": 2131,
+            "phase": "ride",
+            "calls": 22,
+            "fps": 60
+          },
+          {
+            "t": 2643,
+            "phase": "ride",
+            "calls": 22,
+            "fps": 60
+          },
+          {
+            "t": 3151,
+            "phase": "ride",
+            "calls": 22,
+            "fps": 60
+          },
+          {
+            "t": 3658,
+            "phase": "ride",
+            "calls": 22,
+            "fps": 60
+          },
+          {
+            "t": 4168,
+            "phase": "ride",
+            "calls": 17,
+            "fps": 60
+          },
+          {
+            "t": 4675,
+            "phase": "dive",
+            "calls": 17,
+            "fps": 60
+          },
+          {
+            "t": 5186,
+            "phase": "dive",
+            "calls": 17,
+            "fps": 60
+          },
+          {
+            "t": 5622,
+            "phase": "fold",
+            "calls": 17,
+            "fps": 58
+          },
+          {
+            "t": 6154,
+            "phase": "fold",
+            "calls": 17,
+            "fps": 62
+          },
+          {
+            "t": 6660,
+            "phase": "fold",
+            "calls": 17,
+            "fps": 47
+          },
+          {
+            "t": 7169,
+            "phase": "rest",
+            "calls": 17,
+            "fps": 30
+          },
+          {
+            "t": 7674,
+            "phase": "rest",
+            "calls": 17,
+            "fps": 30
+          },
+          {
+            "t": 8286,
+            "phase": "rest",
+            "calls": 17,
+            "fps": 30
+          },
+          {
+            "t": 8693,
+            "phase": "rest",
+            "calls": 17,
+            "fps": 30
+          }
+        ]
+      }
+    }
+  ]
+}
