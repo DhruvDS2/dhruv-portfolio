@@ -43,7 +43,10 @@ is saved. `viewport.themeColor` is per-scheme; `colorScheme: "dark light"`. The 
 size, ink colour) at the right end of the signage band, after the Sections nav (outside the landmark),
 32px target, `aria-label` + `title`. Phone: the last row of the expanded sheet (disc + "Light mode",
 48px). The disc turns over from `html[data-theme]` in CSS, so it's right before hydration. No JS: an
-inert button. details.so reference: Maria Vasilyeva (mariavasilyeva.com, Navigation): take = a quiet
+inert button. The band's gaps tighten below 1024px (labels `nowrap`) so the six routes + toggle stay
+on one line at 768px (measured: band inner 768/768, toggle right edge 744). The global `:focus-visible`
+ring now uses `--sg-ink` (the legacy `--ink` followed the old paper theme, which without JS no longer
+matches the signage palette). details.so reference: Maria Vasilyeva (mariavasilyeva.com, Navigation): take = a quiet
 control at the edge that states its state; leave = the handwritten circling. **For INSPIRATION.md.**
 
 **Tokens (packages/ui styles.css).** Dark unchanged. Light: `--sg-bg #E4E8EC`, `--sg-ink #14171A`
@@ -91,6 +94,11 @@ props, not the file): without it the day water was a mid-grey slab. C4 can repla
   needs `colorScheme` or `?theme=light`, not this lane's file).
 - **The OG card** (`/dev/og`) is pinned to night (`data-theme="dark"`).
 
+- **Legacy /now and /uses** still use the v0.2 paper tokens (`--muted`, `--line`); with JS they follow
+  `data-theme`, but with no JS on a dark OS they get the light paper values (`:root`). Niche; noted.
+- **Pre-existing, not C5:** /about overflows horizontally at 768px (a `dd` in the About body reaches
+  805px; Lane PA's page). "/" has no overflow at 768.
+
 ## 5. Requests for Lane I
 1. **Harness defaults (important):** Playwright's default `colorScheme` is **light**, so after this merge
    `scripts/shots.mjs`, `poster.mjs`, `og.mjs`, `verify.mjs` and the Playwright suite render the LIGHT
@@ -114,4 +122,12 @@ rewrites theme-color + survives navigation + beats the OS, OS changes followed l
 `?theme=` not saved, storage that throws, phone sheet row (≥ 44px), reduced motion instant, no-JS
 (tokens follow the OS, toggle inert, still one screen).
 Updated: `tests/keyboard.spec.ts` (toggle is Tab stop 9, zone keys 10–15, nothing after; skip link
-checked on "/" and /about), `tests/nojs.spec.ts` (nav links replace the home index).
+checked on "/" and /about), `tests/nojs.spec.ts` (nav links replace the home index),
+`tests/a11y.spec.ts` + `tests/smoke.spec.ts`: the `networkidle` waits are capped at 5 s. A `blob:`
+request (a worker) never finishes, so uncapped they each hung until the test timeout (4–10 min).
+
+**Results** (against `next start` of this branch, port 3150, GPU Chromium; Playwright's default
+colour scheme = light): home.spec 14/14 + nojs.spec 3/3 (26 s); keyboard.spec 9/9 (2.0 min);
+a11y.spec 5/5 (4.6 min; includes the contrast audit of every route, desktop + phone, in LIGHT).
+Dark scheme (`colorScheme: "dark"` config override): a11y every-route + axe and smoke (both tests) 4/4 (5.8 min).
+Not run here: travel.spec (C4's), reduced-motion.spec, nowebgl.spec. `npm run check` passes.
