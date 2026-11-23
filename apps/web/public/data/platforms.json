@@ -1,0 +1,305 @@
+{
+ "meta": {
+  "generator": "scripts/data/platforms.mjs (lane R3)",
+  "gtfsFeedVersion": "20261028-fall-2026-pick-with-long-term-supplements",
+  "sources": {
+   "station": "MTA NYCT GTFS static (gtfs_subway.zip): stops.txt, trips.txt, stop_times.txt, shapes.txt; station choice from travel.json (T1)",
+   "entrance": "APPROXIMATE (decision 72): the GTFS station point snapped to the nearest street corner of NYC Street Centerline inkn-q76z (data-raw/streets.geojson). Real entrances: MTA i9wp-a4ja on data.ny.gov, not yet approved."
+  },
+  "conventions": {
+   "heading": "three.js rotation.y; direction(h) = (cos h, 0, -sin h) in scene x/z. platform: local +X along the track, local +Z from the track to the back wall; entrance.heading = the descent direction",
+   "units": "scene metres (1 unit = 1 m); street level y = 0; platform.y = the floor; track.y = the rail top"
+  },
+  "crossSection": {
+   "edgeToTrackM": 1.55,
+   "stairInsetM": 3,
+   "railTopBelowFloorM": 1.05,
+   "stairRunM": 18.79
+  }
+ },
+ "platforms": [
+  {
+   "id": "about",
+   "stopId": "127",
+   "name": "Times Sq-42 St",
+   "routes": [
+    "1",
+    "2",
+    "3"
+   ],
+   "entrance": {
+    "x": -158.04,
+    "z": 303.49,
+    "heading": -2.0666,
+    "source": "approx",
+    "corner": [
+     "7 AVE",
+     "W 41 ST"
+    ]
+   },
+   "stairs": {
+    "top": [
+     -158.04,
+     0,
+     303.49
+    ],
+    "bottom": [
+     -166.97,
+     -11,
+     320.01
+    ],
+    "widthM": 2.2
+   },
+   "platform": {
+    "x": -162.16,
+    "y": -11,
+    "z": 305,
+    "heading": 1.069,
+    "lengthM": 150,
+    "widthM": 9
+   },
+   "track": {
+    "x": -167.46,
+    "y": -12.05,
+    "z": 302.09,
+    "offsetM": 0.86
+   },
+   "shapeId": "1..N15R"
+  },
+  {
+   "id": "interests",
+   "stopId": "122",
+   "name": "79 St",
+   "routes": [
+    "1"
+   ],
+   "entrance": {
+    "x": 472.51,
+    "z": -2887.6,
+    "heading": 1.053,
+    "source": "approx",
+    "corner": [
+     "BROADWAY",
+     "W 79 ST"
+    ]
+   },
+   "stairs": {
+    "top": [
+     472.51,
+     0,
+     -2887.6
+    ],
+    "bottom": [
+     481.8,
+     -11,
+     -2903.92
+    ],
+    "widthM": 2.2
+   },
+   "platform": {
+    "x": 469.32,
+    "y": -11,
+    "z": -2887.79,
+    "heading": 1.0599,
+    "lengthM": 150,
+    "widthM": 9
+   },
+   "track": {
+    "x": 464.04,
+    "y": -12.05,
+    "z": -2890.74,
+    "offsetM": -7.71
+   },
+   "shapeId": "1..N15R"
+  },
+  {
+   "id": "life",
+   "stopId": "627",
+   "name": "77 St",
+   "routes": [
+    "6",
+    "6X"
+   ],
+   "entrance": {
+    "x": 2166.94,
+    "z": -1730.99,
+    "heading": -2.075,
+    "source": "approx",
+    "corner": [
+     "LEXINGTON AVE",
+     "E 77 ST"
+    ]
+   },
+   "stairs": {
+    "top": [
+     2166.94,
+     0,
+     -1730.99
+    ],
+    "bottom": [
+     2157.87,
+     -11,
+     -1714.55
+    ],
+    "widthM": 2.2
+   },
+   "platform": {
+    "x": 2166.21,
+    "y": -11,
+    "z": -1735.85,
+    "heading": 1.066,
+    "lengthM": 150,
+    "widthM": 9
+   },
+   "track": {
+    "x": 2160.91,
+    "y": -12.05,
+    "z": -1738.77,
+    "offsetM": 0.09
+   },
+   "shapeId": "6..N03R"
+  },
+  {
+   "id": "projects",
+   "stopId": "635",
+   "name": "14 St-Union Sq",
+   "routes": [
+    "4",
+    "5",
+    "6",
+    "6X"
+   ],
+   "entrance": {
+    "x": -379.56,
+    "z": 2611.47,
+    "heading": 1.633,
+    "source": "approx",
+    "corner": [
+     "UNION SQ E",
+     "E 14 ST"
+    ]
+   },
+   "stairs": {
+    "top": [
+     -379.56,
+     0,
+     2611.47
+    ],
+    "bottom": [
+     -380.72,
+     -11,
+     2592.72
+    ],
+    "widthM": 2.2
+   },
+   "platform": {
+    "x": -377.36,
+    "y": -11,
+    "z": 2596.93,
+    "heading": -1.4864,
+    "lengthM": 150,
+    "widthM": 9
+   },
+   "track": {
+    "x": -371.33,
+    "y": -12.05,
+    "z": 2596.42,
+    "offsetM": -4
+   },
+   "shapeId": "5..N46R"
+  },
+  {
+   "id": "experience",
+   "stopId": "230",
+   "name": "Wall St",
+   "routes": [
+    "2",
+    "3"
+   ],
+   "entrance": {
+    "x": -1980.37,
+    "z": 5690.2,
+    "heading": -2.1632,
+    "source": "approx",
+    "corner": [
+     "WILLIAM ST",
+     "PINE ST"
+    ]
+   },
+   "stairs": {
+    "top": [
+     -1980.37,
+     0,
+     5690.2
+    ],
+    "bottom": [
+     -1990.86,
+     -11,
+     5705.78
+    ],
+    "widthM": 2.2
+   },
+   "platform": {
+    "x": -1989.13,
+    "y": -11,
+    "z": 5697.83,
+    "heading": 0.9789,
+    "lengthM": 150,
+    "widthM": 9
+   },
+   "track": {
+    "x": -1994.15,
+    "y": -12.05,
+    "z": 5694.46,
+    "offsetM": -5
+   },
+   "shapeId": "3..N01R"
+  },
+  {
+   "id": "say-hi",
+   "stopId": "142",
+   "name": "South Ferry",
+   "routes": [
+    "1"
+   ],
+   "entrance": {
+    "x": -2401.82,
+    "z": 6187.51,
+    "heading": 2.2745,
+    "source": "approx",
+    "corner": [
+     "STATE ST",
+     "PETER MINUIT PL"
+    ]
+   },
+   "stairs": {
+    "top": [
+     -2401.82,
+     0,
+     6187.51
+    ],
+    "bottom": [
+     -2413.97,
+     -11,
+     6173.19
+    ],
+    "widthM": 2.2
+   },
+   "platform": {
+    "x": -2383.21,
+    "y": -11,
+    "z": 6218.88,
+    "heading": 2.2178,
+    "lengthM": 150,
+    "widthM": 9
+   },
+   "track": {
+    "x": -2388.04,
+    "y": -12.05,
+    "z": 6222.53,
+    "offsetM": -8.23
+   },
+   "shapeId": "1..N15R"
+  }
+ ]
+}
