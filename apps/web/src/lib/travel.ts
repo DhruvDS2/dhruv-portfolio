@@ -63,11 +63,11 @@ import type { useRouter } from "next/navigation"
 import type { CityApi, ScreenRect, SectionId, TransitionPhase, TravelPath, TravelTarget } from "@dhruv/city"
 import { NAV, TRANSITION } from "@dhruv/city/constants"
 import {
-  deepLinkDive, defaultBandRect, getTravelPath, hasPlatformExtras, isSectionId, loadTravel, parseTarget, poseAt, rideCursor,
+  PLATFORM_EASE_BEZIER, deepLinkDive, defaultBandRect, getTravelPath, hasPlatformExtras, isSectionId, loadTravel, parseTarget, poseAt, rideCursor,
   tripSchedule, type PlatformStatus, type TripSchedule, type TravelIndex,
 } from "@dhruv/city/travel"
 import {
-  BACK, ENTER, applyOverlayState, applyStationState, buildStationTimeline, centreRect, easeInOut, easeOut, growInset, growRect,
+  BACK, ENTER, applyOverlayState, applyStationState, buildStationTimeline, centreRect, cubicBezier, easeInOut, easeOut, growInset, growRect,
   type Gsap, type StationCamera, type StationLayerElements, type StationOverlayElements,
 } from "@dhruv/ui/transition"
 import { legRanges, tripLengthM, type LegRange, type RideHudHandle } from "@dhruv/ui/travel"
@@ -692,6 +692,10 @@ function platformTimes(phone: boolean): PlatformTimes {
   }
 }
 
+/** The map ↔ platform moves' ONE ease (PLATFORM_VIEW.ease, a sine-like in-out; the scene maps its progress
+ *  through the move's perceived arc length, so this is the speed you see). */
+const PLATFORM_EASE = cubicBezier(...PLATFORM_EASE_BEZIER)
+
 /** Camera segments: an interrupt retargets from where the camera is instead of jumping to the segment end. */
 const CAMERA_SEGS: ReadonlySet<SegName> = new Set(["dive", "stairs", "exit-stairs", "pullout"])
 
@@ -738,7 +742,7 @@ function buildPlatform(from: Rest, dest: Destination, o: { phone: boolean }): Bu
     const full = s0 <= 0
     const dur = full ? T.dive + T.stairs : Math.max(0.3, (T.dive + T.stairs) * (1 - s0))
     drive(tl, at, dur, (x) => {
-      setCameraS(target, s0 + (1 - s0) * easeInOut(x))
+      setCameraS(target, s0 + (1 - s0) * PLATFORM_EASE(x))
       setContent(fadeHome && committed === "/" ? 1 - smooth01(x / HOME_FADE_SHARE) : 0)
     })
     tl.call(() => { if (!finishing) updateUrl(target) }, [], at + (full ? T.dive : 0))
@@ -754,7 +758,7 @@ function buildPlatform(from: Rest, dest: Destination, o: { phone: boolean }): Bu
     const full = s0 >= 1
     const dur = full ? T.exitStairs + T.pullOut : Math.max(0.3, (T.exitStairs + T.pullOut) * s0)
     drive(tl, at, dur, (x) => {
-      setCameraS(target, s0 * (1 - easeInOut(x)))
+      setCameraS(target, s0 * (1 - PLATFORM_EASE(x)))
       setContent(committed === "/" ? smooth01((x - 0.5) / 0.5) : 0)
       if (x >= 1) live = null
     })
@@ -764,10 +768,11 @@ function buildPlatform(from: Rest, dest: Destination, o: { phone: boolean }): Bu
       seg("pullout", "pullout", T.pullOut, { kind: "map", station: id })
     } else seg("pullout", "pullout", dur, { kind: "map", station: id })
   }
-  /** The page appears on the platform: URL (if not yet) + hold for the route, fade in, focus signal. */
-  const addReveal = (target: TravelTarget) => {
+  /** The page appears on the platform: the URL (`push`: not pushed earlier in this trip) + a hold for the
+   *  route, the fade in, the focus signal. */
+  const addReveal = (target: TravelTarget, push: boolean) => {
     const url = urlFor(target)
-    tl.call(() => { if (!finishing) { updateUrl(target); holdFor(url) } }, [], now())
+    tl.call(() => { if (!finishing) { if (push) updateUrl(target); holdFor(url) } }, [], now())
     drive(tl, now(), T.reveal, (x) => {
       cityApi()?.setPlatformPose(sectionOf(target), { dive: 1, stairs: 1 })
       setContent(committed === url ? easeOut(x) : 0)
@@ -846,28 +851,28 @@ function buildPlatform(from: Rest, dest: Destination, o: { phone: boolean }): Bu
     case "close":
       if (dest === "map") break
       addDescend(dest, 0, true)
-      addReveal(dest)
+      addReveal(dest, false)
       break
     case "page":
     case "dived":
       if (dest === cur.target && cur.kind === "page") break
       if (dest === "map") { addConceal(cur.target); addExit(cur.target, 1); break }
-      if (sectionOf(dest) === sectionOf(cur.target)) { addConceal(cur.target); addReveal(dest); break }
+      if (sectionOf(dest) === sectionOf(cur.target)) { addConceal(cur.target); addReveal(dest, true); break }
       addTrain(cur.target, dest, "arrive")
       break
     case "descent": {
       const here = cur.target
       if (dest === "map") { addExit(here, cur.s); break }
-      if (sectionOf(dest) === sectionOf(here)) { addDescend(dest, cur.s, false); addReveal(dest); break }
+      if (sectionOf(dest) === sectionOf(here)) { addDescend(dest, cur.s, false); addReveal(dest, false); break }
       if (cur.s >= 1) { addTrain(here, dest, "arrive"); break } // on the platform already: take the train
       addExit(here, cur.s)
       addDescend(dest, 0, true)
-      addReveal(dest)
+      addReveal(dest, false)
       break
     }
     case "train": {
       if (dest === "map") { cutTrain(cur.from); addExit(cur.from, 1); break }
-      if (sectionOf(dest) === sectionOf(cur.from)) { cutTrain(cur.from); addReveal(dest); break }
+      if (sectionOf(dest) === sectionOf(cur.from)) { cutTrain(cur.from); addReveal(dest, dest !== cur.from); break }
       addTrain(cur.from, dest, cur.open ? "clip" : "doors")
       break
     }

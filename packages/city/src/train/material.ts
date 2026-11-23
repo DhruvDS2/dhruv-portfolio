@@ -11,7 +11,7 @@ interface KindLook { color: string; emit?: [string, number]; metal: number; roug
 
 /** Tuning (R4): sRGB colours, emissive colour × intensity (linear), metalness, roughness. */
 export const CAR_LOOK: Readonly<Record<keyof typeof KIND, KindLook>> = {
-  steel: { color: "#C4C3BC", metal: 0.5, rough: 0.36 },        // brushed stainless (weathered in the shader)
+  steel: { color: "#D6D4CC", metal: 0.35, rough: 0.34 },       // brushed stainless (weathered in the shader)
   glass: { color: "#1B2026", emit: ["#FFF0D0", 1.15], metal: 0.1, rough: 0.12 }, // the lit interior through the windows
   wall: { color: "#D8DBDE", emit: ["#FFF4DE", 0.5], metal: 0, rough: 0.6 },
   ceiling: { color: "#FFFFFF", emit: ["#FFF6E6", 1.45], metal: 0, rough: 0.5 }, // the light strips
@@ -23,7 +23,7 @@ export const CAR_LOOK: Readonly<Record<keyof typeof KIND, KindLook>> = {
   headlight: { color: "#FFFFFF", emit: ["#FFF8EC", 2.4], metal: 0, rough: 0.3 },
   marker: { color: "#FFB347", emit: ["#FFB347", 1.3], metal: 0, rough: 0.3 },
   innerGlass: { color: "#0E1216", emit: ["#1A2128", 0.2], metal: 0.1, rough: 0.15 },
-  leaf: { color: "#BDBCB5", metal: 0.5, rough: 0.38 },
+  leaf: { color: "#CFCDC5", metal: 0.35, rough: 0.36 },
   leafGlass: { color: "#1B2026", emit: ["#FFF0D0", 0.9], metal: 0.1, rough: 0.12 },
   roof: { color: "#8E9399", metal: 0.4, rough: 0.55 },
   gasket: { color: "#7D6A48", metal: 0.1, rough: 0.6 },          // the gold-brown window rubber

@@ -11,6 +11,7 @@ import { FRAMING, INTRO, ZONES } from "../constants"
 import { PLACEMENTS, SLAB_MODES, ZONE_LABEL, isPhoneWidth, placeSlab, slabLayout, type SlabBoxes, type SlabLayout, type SlabMode } from "./labelAnchor"
 import { project } from "../projection"
 import { assignBuildingZones, type ZonePolygons } from "./data"
+import { mapOverlay } from "../travel/overlay"
 
 const N = ZONES.length
 const KEY = "cityZones"
@@ -148,7 +149,7 @@ export function stepZones(s: ZoneScene, f: StepInput) {
 
   // Intro: slabs and tint fade in after the rise (DESIGN.md §5), like the landmark labels.
   if (s.start < 0) s.start = f.time
-  s.intro = rm ? 1 : Math.min(1, Math.max(0, ((f.time - s.start) * 1000 - INTRO.riseMs) / INTRO.labelsMs))
+  s.intro = (rm ? 1 : Math.min(1, Math.max(0, ((f.time - s.start) * 1000 - INTRO.riseMs) / INTRO.labelsMs))) * mapOverlay.value // R4: out in the dive
 
   // Hover / focus levels.
   const k = rm ? 1 : 1 - Math.pow(1 - HOVER_EASE, Math.min(4, f.delta * 60))

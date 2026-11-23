@@ -8,7 +8,7 @@ import { camParams } from "../travel/pose"
 import { diveNeedsView, diveView, publishCamera, stepDive, type DiveState } from "../travel/dive"
 import { tripCamera, tripView } from "../travel/camera"
 import type { TripState } from "../travel/TripLayer"
-import { stepPlatform, type PlatformState, type PlatformView } from "../travel/platform"
+import { readMapCamParam, readReviewParam, stepPlatform, type PlatformState, type PlatformView } from "../travel/platform"
 import { HULL_XZ, inHull } from "./hull"
 
 const DEG = Math.PI / 180
@@ -305,6 +305,10 @@ export function CameraRig({
   }, [dive, invalidate, gl])
   useEffect(() => {
     if (!platform) return
+    // Dev review flags (travel/platform.ts): ?review=persp,… (a free perspective camera), ?mapcam=persp[,fov].
+    platform.review = readReviewParam(window.location.search)
+    const mapFov = readMapCamParam(window.location.search)
+    if (mapFov !== null) platform.mapFovDeg = mapFov
     platform.invalidate = invalidate
     platform.canvas = gl.domElement
     return () => { platform.invalidate = null; platform.canvas = null; gl.domElement.style.pointerEvents = "" }

@@ -37,6 +37,7 @@ import { createKeepOutProbe } from "./labels/keepout"
 import { preloadLabelGlyphs } from "./labels/preload"
 import { whenIdle } from "./landmarks/state"
 import { useThemeName } from "../theme"
+import { mapOverlay } from "../travel/overlay"
 
 // troika reads a member's colour as sRGB hex bytes, unpacks them as LINEAR values and the
 // material then encodes to sRGB, so pass the linear components to land the token on screen.
@@ -175,8 +176,8 @@ export function LandmarkLabels({
       : [-Infinity, -Infinity, FRAMING.desktopCopyPx, Infinity]
     const t = state.clock.elapsedTime
     if (s.start < 0) s.start = t
-    const intro = reducedMotion ? 1
-      : Math.min(1, Math.max(0, ((t - s.start) * 1000 - L.introDelayMs) / L.introMs))
+    const intro = (reducedMotion ? 1
+      : Math.min(1, Math.max(0, ((t - s.start) * 1000 - L.introDelayMs) / L.introMs))) * mapOverlay.value // R4: out in the dive
     const step = reducedMotion ? 1 : Math.min(1, delta / L.fadeS)
     _right.set(1, 0, 0).applyQuaternion(cam.quaternion)
     _up.set(0, 1, 0).applyQuaternion(cam.quaternion)

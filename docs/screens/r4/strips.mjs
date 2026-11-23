@@ -1,27 +1,33 @@
 #!/usr/bin/env node
 /**
- * strips.mjs (lane R4, REALISM RUN decision 68): frame strips of the platform navigation through travelTo
+ * strips.mjs (lane R4, REALISM RUN decision 68): captures of the platform navigation through travelTo
  * (apps/web/src/lib/travel.ts), one journey per theme and viewport:
  *
  *   home → About's platform (DIVE → STAIRS → REVEAL)
  *        → the train to Projects (ARRIVE → DOORS → DOORCLIP)
  *        → Exit (CONCEAL → EXIT-STAIRS → PULLOUT)
  *
- * night (?theme=dark) and day (?theme=light), desktop 1440×900 and phone 390×844 (DPR 2). Each leg is built
- * paused (window.__travel.start(path, { paused: true, mode: "platform" })) and scrubbed (seek), then played.
- * Then the same journey in REAL TIME with a requestAnimationFrame recorder: fps per phase, the longest frames
- * (stutter), and draw calls (?perf: window.__cityPerf). Plus the train's own draw calls (train shown − hidden,
- * same camera) and the doorway's (two passes).
+ *   --what strips  deterministic seek strips: 12 equal steps per segment (window.__travel.seek on a paused
+ *                  trip), strip-<night|day>-<viewport>-<leg>.png; + the three stills (desktop): the train at 50%
+ *                  of its braking speed, the doors fully open, the doorway at 50%.
+ *   --what video   a 60 fps MP4 of the journey per theme (desktop), rendered by seeking the paused timeline in
+ *                  1/60 s steps (exact motion, independent of the machine's frame rate): journey-<theme>.mp4.
+ *   --what log     the journey in REAL TIME: every rAF (dt, phase) + the camera the scene drew (look point,
+ *                  visible height, angles, fov, u/s: probe().platform.cam) + the train, long tasks, draw calls
+ *                  (?perf): log-<theme>-<viewport>.csv and perf.json (p50/p95/p99 frame time, longest frame,
+ *                  long tasks, the perceived camera speed and its dips per segment). Plus the train's own draw
+ *                  calls (shown − hidden, same frame) and the doorway's (two passes).
  *
- *   node docs/screens/r4/strips.mjs --url http://localhost:<port> [--out docs/screens/r4] [--themes dark,light]
- *        [--viewports desktop,phone] [--no-perf] [--no-strips]
+ *   node docs/screens/r4/strips.mjs --url http://localhost:<port> [--what strips,video,log] [--themes dark,light]
+ *        [--viewports desktop,phone] [--out docs/screens/r4]
  *
- * Needs a running server (it never starts one: take the shared dev-server lock first). Writes
- * strip-<theme>-<viewport>.png, journey.json (the trip records + frame captions) and perf.json; raw frames go to
- * frames/ (git-ignored).
+ * Needs a running server (never starts one: take the shared dev-server lock first). Raw frames → frames/
+ * (git-ignored). The perceived speed = the look point's move in view heights + |Δ ln(view height)| + |Δ pitch|
+ * + |Δ yaw| + ½|Δ fov| per second (travel/platform.ts perceivedStep without the walking weight).
  */
 import { chromium } from "playwright"
-import { mkdir, readFile, writeFile } from "node:fs/promises"
+import { execFileSync } from "node:child_process"
+import { mkdir, readFile, rm, writeFile } from "node:fs/promises"
 import path from "node:path"
 
 const argv = process.argv.slice(2)
@@ -32,19 +38,19 @@ const opt = (name, def) => {
 const BASE = opt("url")
 if (!BASE) { console.error("usage: node docs/screens/r4/strips.mjs --url http://localhost:<port>"); process.exit(1) }
 const OUT = path.resolve(opt("out", path.dirname(new URL(import.meta.url).pathname)))
-const PERF = !argv.includes("--no-perf")
-const STRIPS = !argv.includes("--no-strips")
+const WHAT = opt("what", "strips,video,log").split(",")
 const THEMES = opt("themes", "dark,light").split(",")
 const VIEWPORTS = [
-  { name: "desktop", width: 1440, height: 900, dsf: 1, cellH: 250 },
-  { name: "phone", width: 390, height: 844, dsf: 2, cellH: 380 },
+  { name: "desktop", width: 1440, height: 900, dsf: 1, cellH: 190 },
+  { name: "phone", width: 390, height: 844, dsf: 2, cellH: 330 },
 ].filter((v) => opt("viewports", "desktop,phone").split(",").includes(v.name))
 const LEGS = [
   { id: "home-about", to: "/about", title: "home → About's platform (Times Sq-42 St)" },
   { id: "about-projects", to: "/projects", title: "the train: About → Projects (14 St-Union Sq)" },
   { id: "projects-exit", to: "/", title: "Exit: up the stairs, out to the map" },
 ]
-const log = (...a) => console.log("[r4 strips]", ...a)
+const TN = (t) => (t === "dark" ? "night" : "day")
+const log = (...a) => console.log("[r4]", ...a)
 
 async function launch() {
   try {
@@ -54,17 +60,7 @@ async function launch() {
     return { browser: await chromium.launch(), mode: "headless shell (SwiftShader)" }
   }
 }
-
-const frames = (page, n = 6) => page.evaluate(async (k) => {
-  for (let i = 0; i < k; i++) await new Promise((r) => requestAnimationFrame(r))
-}, n)
-
-/** Capture times per segment (fractions of it). */
-const AT = {
-  dive: [0.25, 0.5, 0.75, 1], stairs: [0.35, 0.7, 1], reveal: [1],
-  arrive: [0.15, 0.4, 0.7, 1], doors: [0.5, 1], doorclip: [0.3, 0.6, 1],
-  conceal: [1], "exit-stairs": [0.5, 1], pullout: [0.35, 0.7, 1],
-}
+const raf = (page, n = 3) => page.evaluate(async (k) => { for (let i = 0; i < k; i++) await new Promise((r) => requestAnimationFrame(r)) }, n)
 
 async function openHome(page, theme) {
   await page.goto(`${BASE}/?theme=${theme}&perf=1`, { waitUntil: "commit", timeout: 180000 })
@@ -72,101 +68,181 @@ async function openHome(page, theme) {
   await page.waitForFunction(() => document.documentElement.getAttribute("data-city") === "drawn", null, { timeout: 180000, polling: 250 })
   await page.waitForTimeout(3500) // the intro (rise) has finished
 }
+const URL_SEGS = ["stairs", "doorclip", "pullout", "reveal"]
 
-async function captureLeg(page, vp, theme, leg, k0) {
+/** Seeks a paused trip to t; past its URL moment, waits for the route and seeks again (no hold while scrubbing). */
+async function seekTo(page, rec, to, t) {
+  await page.evaluate((x) => window.__travel.seek(x), t)
+  const urlAt = rec.segments.find((s) => URL_SEGS.includes(s.name))?.start ?? Infinity
+  if (t > urlAt + 0.005) {
+    const ok = await page.evaluate((u) => location.pathname === u, to)
+    if (!ok) {
+      await page.waitForFunction((u) => location.pathname === u, to, { timeout: 60000 })
+      await page.waitForTimeout(120)
+      await page.evaluate((x) => window.__travel.seek(x), t)
+    }
+  }
+  await raf(page, 3)
+}
+const caption = (page) => page.evaluate(() => {
+  const p = window.__travel.probe("about").platform
+  return {
+    phase: document.documentElement.getAttribute("data-station-phase") ?? "—",
+    url: location.pathname,
+    cam: p ? `${p.id ?? "map"} u ${p.cam.u.toFixed(2)} s ${p.cam.s.toFixed(2)}${p.underground ? " ↓" : ""}${p.inset ? ` +${p.inset}` : ""}` : "",
+    train: p?.train.id ? `train ${p.train.arrive.toFixed(2)}/${p.train.doors.toFixed(2)} ${p.train.routeId} ${p.train.destination}` : "",
+  }
+})
+
+// ── strips ─────────────────────────────────────────────────────────────────
+async function stripLeg(browser, page, vp, theme, leg) {
   const rec = await page.evaluate((to) => window.__travel.start(to, { paused: true, source: "strip", mode: "platform" }), leg.to)
   if (!rec) throw new Error(`no trip ${leg.id}`)
-  const shots = []
   const plan = [{ t: 0, label: "start" }]
-  for (const s of rec.segments) for (const f of AT[s.name] ?? [0.5, 1]) plan.push({ t: s.start + f * (s.end - s.start), label: `${s.name} ${f === 1 ? "end" : `${Math.round(f * 100)}%`}` })
-  const urlAt = rec.segments.find((s) => ["stairs", "doorclip", "pullout"].includes(s.name))?.start ?? Infinity
-  let k = k0
-  for (const f of plan) {
-    await page.evaluate((t) => window.__travel.seek(t), f.t)
-    if (f.t > urlAt + 0.005) {
-      await page.waitForFunction((u) => location.pathname === u, leg.to, { timeout: 60000 })
-      await page.waitForTimeout(150)
-      await page.evaluate((t) => window.__travel.seek(t), f.t)
+  for (const s of rec.segments) {
+    const steps = ["reveal", "conceal"].includes(s.name) ? 2 : 12
+    for (let k = 1; k <= steps; k++) plan.push({ t: s.start + (k / steps) * (s.end - s.start), label: `${s.name} ${k}/${steps}` })
+  }
+  const shots = []
+  for (const [k, f] of plan.entries()) {
+    await seekTo(page, rec, leg.to, f.t)
+    const file = path.join(OUT, "frames", `strip-${TN(theme)}-${vp.name}-${leg.id}-${String(k).padStart(3, "0")}.jpg`)
+    await page.screenshot({ path: file, type: "jpeg", quality: 80 })
+    shots.push({ ...f, file, ...(await caption(page)) })
+  }
+  // The stills (desktop): the train at half its braking speed, the doors open, the doorway at 50%.
+  if (vp.name === "desktop" && leg.id === "about-projects") {
+    const arrive = rec.segments.find((s) => s.name === "arrive"), doors = rec.segments.find((s) => s.name === "doors"), clip = rec.segments.find((s) => s.name === "doorclip")
+    // consist.ts: speed ∝ (1 − arrive)^(BRAKE_EXP − 1) = 1.2 → half speed at arrive = 1 − 0.5^(1/1.2).
+    const half = 1 - Math.pow(0.5, 1 / 1.2)
+    for (const [name, t] of [["train-decel50", arrive.start + half * (arrive.end - arrive.start)], ["doors-open", doors.end - 0.001], ["doorclip50", clip.start + 0.5 * (clip.end - clip.start)]]) {
+      await seekTo(page, rec, leg.to, t)
+      await page.screenshot({ path: path.join(OUT, `still-${TN(theme)}-${name}.png`) })
     }
-    await frames(page)
-    const file = path.join(OUT, "frames", `${theme}-${vp.name}-${String(k++).padStart(2, "0")}.jpg`)
-    await page.screenshot({ path: file, type: "jpeg", quality: 82 })
-    const meta = await page.evaluate(() => {
-      const p = window.__travel.probe("about").platform
-      return {
-        phase: document.documentElement.getAttribute("data-station-phase") ?? "—",
-        url: location.pathname,
-        cam: p ? `${p.id ?? "map"} ${p.dive.toFixed(2)}/${p.stairs.toFixed(2)}${p.underground ? " ↓" : ""}${p.inset ? ` +${p.inset}` : ""}` : "",
-        train: p?.train.id ? `train ${p.train.arrive.toFixed(2)}/${p.train.doors.toFixed(2)} ${p.train.routeId} ${p.train.destination}` : "",
-        calls: window.__cityPerf?.calls ?? null,
-      }
-    })
-    shots.push({ ...f, file, ...meta })
   }
   await page.evaluate(() => window.__travel.play())
   await page.waitForFunction(() => !window.__travel.busy(), null, { timeout: 30000 })
-  await frames(page, 4)
-  return { leg: leg.id, title: leg.title, record: await page.evaluate(() => window.__travel.last()), shots }
-}
-
-async function strip(browser, vp, theme, legs, file) {
+  await raf(page, 4)
+  const record = await page.evaluate(() => window.__travel.last())
   const esc = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;")
-  const rows = []
-  for (const l of legs) {
-    const r = l.record
-    const cells = await Promise.all(l.shots.map(async (f) => {
-      const uri = `data:image/jpeg;base64,${(await readFile(f.file)).toString("base64")}`
-      return `<figure><img src="${uri}" style="height:${vp.cellH}px"/><figcaption><b>${esc(f.label)}</b> · ${f.t.toFixed(2)} s<br/>${esc(f.cam)}${f.train ? `<br/>${esc(f.train)}` : ""}<br/>${esc(f.url)}</figcaption></figure>`
-    }))
-    const segs = r.segments.map((s) => `${s.name} ${s.start.toFixed(2)}–${s.end.toFixed(2)}`).join(" · ")
-    rows.push(`<h2>${esc(l.title)} · ${esc(r.from)} → ${esc(r.to)} · ${r.duration.toFixed(2)} s planned${r.diveFrom ? ` · doorway from ${esc(r.diveFrom)}` : ""}${r.path ? ` · ${esc(r.path.legs[0])}` : ""}<br/>${esc(segs)}</h2><div class="row">${cells.join("")}</div>`)
-  }
-  const html = `<html><body style="margin:0;background:#111;color:#ddd;font:11px ui-monospace,Menlo,monospace">
-    <style>figure{margin:0 6px 8px 0;display:inline-block;vertical-align:top;max-width:${Math.round(vp.cellH * vp.width / vp.height)}px}
-    figcaption{padding:4px 0;white-space:normal;line-height:1.35}h1{font-size:14px;margin:0;padding:10px 8px 2px}h2{font-size:12px;margin:0;padding:8px}.row{padding:0 8px;white-space:normal}</style>
-    <h1>R4 platform navigation · ${theme === "dark" ? "night" : "day"} · ${vp.name} ${vp.width}×${vp.height}${vp.name === "phone" ? " (× NAV.phoneScale 0.8)" : ""}</h1>${rows.join("")}</body></html>`
-  const ctx = await browser.newContext({ viewport: { width: vp.name === "phone" ? 1500 : 1620, height: 600 } })
-  const page = await ctx.newPage()
-  await page.setContent(html, { waitUntil: "load" })
-  await page.screenshot({ path: file, fullPage: true })
+  const cells = await Promise.all(shots.map(async (f) => {
+    const uri = `data:image/jpeg;base64,${(await readFile(f.file)).toString("base64")}`
+    return `<figure><img src="${uri}" style="height:${vp.cellH}px"/><figcaption><b>${esc(f.label)}</b> · ${f.t.toFixed(3)} s<br/>${esc(f.cam)}${f.train ? `<br/>${esc(f.train)}` : ""}</figcaption></figure>`
+  }))
+  const segs = record.segments.map((s) => `${s.name} ${s.start.toFixed(2)}–${s.end.toFixed(2)}`).join(" · ")
+  const html = `<html><body style="margin:0;background:#111;color:#ddd;font:10px ui-monospace,Menlo,monospace">
+    <style>figure{margin:0 4px 6px 0;display:inline-block;vertical-align:top;max-width:${Math.round(vp.cellH * vp.width / vp.height)}px}
+    figcaption{padding:3px 0;white-space:normal;line-height:1.3}h1{font-size:13px;margin:0;padding:8px}.row{padding:0 8px}</style>
+    <h1>R4 · ${esc(leg.title)} · ${TN(theme)} · ${vp.name} ${vp.width}×${vp.height}${vp.name === "phone" ? " (× NAV.phoneScale 0.8)" : ""} · ${record.duration.toFixed(2)} s planned${record.diveFrom ? ` · doorway from ${esc(record.diveFrom)}` : ""}${record.path ? ` · ${esc(record.path.legs[0])}` : ""}<br/>${esc(segs)} · 12 equal steps per segment (seek)</h1>
+    <div class="row">${cells.join("")}</div></body></html>`
+  const ctx = await browser.newContext({ viewport: { width: vp.name === "phone" ? 1700 : 1720, height: 600 } })
+  const sp = await ctx.newPage()
+  await sp.setContent(html, { waitUntil: "load" })
+  const file = path.join(OUT, `strip-${TN(theme)}-${vp.name}-${leg.id}.png`)
+  await sp.screenshot({ path: file, fullPage: true })
   await ctx.close()
+  log(`strip → ${path.relative(process.cwd(), file)} (${shots.length} frames)`)
+  return { leg: leg.id, record, frames: shots.map(({ file: _f, ...s }) => s) }
 }
 
-/** The journey in real time: per-frame dt and phase (rAF), draw calls (__cityPerf, 500 ms windows). */
+// ── video (seek-rendered, 60 fps) ──────────────────────────────────────────
+async function video(page, theme, vp) {
+  const dir = path.join(OUT, "frames", `video-${TN(theme)}-${vp.name}`)
+  await rm(dir, { recursive: true, force: true })
+  await mkdir(dir, { recursive: true })
+  let n = 0
+  const hold = async (k) => { for (let i = 0; i < k; i++) await page.screenshot({ path: path.join(dir, `${String(n++).padStart(5, "0")}.jpg`), type: "jpeg", quality: 88 }) }
+  await hold(20)
+  for (const leg of LEGS) {
+    const rec = await page.evaluate((to) => window.__travel.start(to, { paused: true, source: "video", mode: "platform" }), leg.to)
+    const frames = Math.round(rec.duration * 60)
+    for (let f = 0; f <= frames; f++) {
+      await seekTo(page, rec, leg.to, (f / 60))
+      await page.screenshot({ path: path.join(dir, `${String(n++).padStart(5, "0")}.jpg`), type: "jpeg", quality: 88 })
+    }
+    await page.evaluate(() => window.__travel.play())
+    await page.waitForFunction(() => !window.__travel.busy(), null, { timeout: 30000 })
+    await raf(page, 4)
+    await hold(30) // half a second on the platform / the map
+  }
+  const file = path.join(OUT, `journey-${TN(theme)}-${vp.name}.mp4`)
+  execFileSync("ffmpeg", ["-y", "-loglevel", "error", "-framerate", "60", "-i", path.join(dir, "%05d.jpg"), "-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "22", "-preset", "slow", "-vf", "scale=trunc(iw/2)*2:trunc(ih/2)*2", file])
+  log(`video → ${path.relative(process.cwd(), file)} (${n} frames @ 60 fps)`)
+  return { file: path.basename(file), frames: n }
+}
+
+// ── real-time log ──────────────────────────────────────────────────────────
 async function realtime(page) {
   await page.evaluate(() => {
-    const rec = (window.__r4rec = { frames: [], calls: [] })
+    const rec = (window.__r4rec = { rows: [], calls: [], long: [] })
+    try {
+      new PerformanceObserver((l) => { for (const e of l.getEntries()) rec.long.push({ at: Math.round(e.startTime), ms: Math.round(e.duration) }) }).observe({ type: "longtask", buffered: false })
+    } catch { /* no longtask support */ }
     let last = performance.now()
     const tick = (now) => {
-      rec.frames.push({ dt: now - last, phase: document.documentElement.getAttribute("data-station-phase") ?? "rest" })
+      const p = window.__travel.probe("about").platform
+      const c = p?.cam
+      rec.rows.push([Math.round(now * 10) / 10, Math.round((now - last) * 100) / 100, document.documentElement.getAttribute("data-station-phase") ?? "rest",
+        c ? c.u : 0, c ? c.s : 0, c ? c.lx : 0, c ? c.ly : 0, c ? c.lz : 0, c ? c.h : 0, c ? c.pitch : 0, c ? c.yaw : 0, c ? c.fov : 0,
+        p?.train.id ? p.train.arrive : 0, p?.train.id ? p.train.doors : 0, window.__cityPerf?.calls ?? 0])
       last = now
-      const p = window.__cityPerf
-      if (p && p !== rec.lastPerf) { rec.lastPerf = p; rec.calls.push({ phase: document.documentElement.getAttribute("data-station-phase") ?? "rest", calls: p.calls, fps: p.fps }) }
       if (!rec.stop) requestAnimationFrame(tick)
     }
     requestAnimationFrame(tick)
   })
   for (const leg of LEGS) {
-    await page.evaluate((to) => window.__travel.start(to, { source: "perf", mode: "platform" }), leg.to)
+    await page.evaluate((to) => window.__travel.start(to, { source: "log", mode: "platform" }), leg.to)
     await page.waitForFunction(() => !window.__travel.busy(), null, { timeout: 30000 })
-    await page.waitForTimeout(600)
+    await page.waitForTimeout(700)
   }
-  const raw = await page.evaluate(() => { window.__r4rec.stop = true; return { frames: window.__r4rec.frames, calls: window.__r4rec.calls } })
-  const by = {}
-  for (const f of raw.frames.slice(2)) (by[f.phase] ??= []).push(f.dt)
+  return page.evaluate(() => { window.__r4rec.stop = true; return { rows: window.__r4rec.rows, long: window.__r4rec.long } })
+}
+
+function summarise(rows) {
+  const COLS = ["t", "dt", "phase", "u", "s", "lx", "ly", "lz", "h", "pitch", "yaw", "fov", "arrive", "doors", "calls"]
+  // Perceived camera speed per frame (per second).
+  const speed = rows.map((r, i) => {
+    if (i === 0) return 0
+    const a = rows[i - 1]
+    const pan = Math.hypot(r[5] - a[5], r[6] - a[6], r[7] - a[7]) / Math.max(1e-6, (r[8] + a[8]) / 2)
+    const v = pan + Math.abs(Math.log(Math.max(1e-6, r[8]) / Math.max(1e-6, a[8]))) + Math.abs(r[9] - a[9]) + Math.abs(r[10] - a[10]) + 0.5 * Math.abs(r[11] - a[11])
+    return r[1] > 0 ? v / (r[1] / 1000) : 0
+  })
+  const csv = [COLS.concat("speed").join(",")].concat(rows.map((r, i) => r.concat(Math.round(speed[i] * 1000) / 1000).join(","))).join("\n") + "\n"
+  const pct = (xs, p) => { const s = [...xs].sort((a, b) => a - b); return s.length ? s[Math.min(s.length - 1, Math.floor(p * s.length))] : 0 }
   const phases = {}
-  for (const [ph, dts] of Object.entries(by)) {
-    const sum = dts.reduce((a, b) => a + b, 0)
-    const sorted = [...dts].sort((a, b) => a - b)
-    phases[ph] = {
-      frames: dts.length, fps: Math.round((dts.length * 1000) / sum * 10) / 10,
-      p95ms: Math.round(sorted[Math.floor(sorted.length * 0.95)] * 10) / 10, maxMs: Math.round(sorted[sorted.length - 1] * 10) / 10,
-      over25ms: dts.filter((d) => d > 25).length,
-    }
+  const dts = rows.slice(3).map((r) => r[1])
+  for (const [i, r] of rows.entries()) { if (i < 3) continue; (phases[r[2]] ??= []).push(i) }
+  const per = {}
+  for (const [ph, idx] of Object.entries(phases)) {
+    const d = idx.map((i) => rows[i][1])
+    const sum = d.reduce((a, b) => a + b, 0)
+    per[ph] = { frames: d.length, fps: Math.round((d.length * 1000) / sum * 10) / 10, p50: pct(d, 0.5), p95: pct(d, 0.95), p99: pct(d, 0.99), max: Math.max(...d), over25ms: d.filter((x) => x > 25).length,
+      calls: [Math.min(...idx.map((i) => rows[i][14])), Math.max(...idx.map((i) => rows[i][14]))] }
   }
-  const calls = {}
-  for (const c of raw.calls) { const a = (calls[c.phase] ??= { min: Infinity, max: 0 }); a.min = Math.min(a.min, c.calls); a.max = Math.max(a.max, c.calls) }
-  return { phases, calls }
+  // Speed dips inside each camera move (dive+stairs, exit-stairs+pullout): a frame below 35% of its ±0.2 s
+  // neighbourhood, excluding the first and last 0.2 s of the move (the ease in and out).
+  const moves = []
+  let cur = null
+  for (const [i, r] of rows.entries()) {
+    const inMove = ["dive", "stairs", "exit", "pullout"].includes(r[2])
+    if (inMove && !cur) cur = { from: i, kind: r[2] === "dive" ? "map → platform" : "platform → map" }
+    if (!inMove && cur) { cur.to = i - 1; moves.push(cur); cur = null }
+  }
+  const dips = moves.map((m) => {
+    const t0 = rows[m.from][0], t1 = rows[m.to][0]
+    let worst = Infinity, at = null
+    for (let i = m.from; i <= m.to; i++) {
+      const t = rows[i][0]
+      if (t - t0 < 200 || t1 - t < 200) continue
+      let sum = 0, n = 0
+      for (let j = m.from; j <= m.to; j++) if (Math.abs(rows[j][0] - t) <= 200) { sum += speed[j]; n++ }
+      const r = speed[i] / (sum / n)
+      if (r < worst) { worst = r; at = Math.round(t - t0) }
+    }
+    return { move: m.kind, ms: Math.round(t1 - t0), minRatio: Math.round(worst * 100) / 100, atMs: at, pass: worst >= 0.35 }
+  })
+  return { csv, frameTime: { p50: pct(dts, 0.5), p95: pct(dts, 0.95), p99: pct(dts, 0.99), max: Math.max(...dts), over25ms: dts.filter((x) => x > 25).length, frames: dts.length }, phases: per, speedDips: dips }
 }
 
 /** The train's own draw calls: the same paused frame with the train shown (doors open) and hidden (arrive 0). */
@@ -174,8 +250,7 @@ async function trainCalls(page) {
   await page.evaluate(() => window.__travel.start("/about", { source: "perf", mode: "platform" }))
   await page.waitForFunction(() => !window.__travel.busy(), null, { timeout: 30000 })
   const rec = await page.evaluate(() => window.__travel.start("/projects", { paused: true, source: "perf", mode: "platform" }))
-  const doors = rec.segments.find((s) => s.name === "doors")
-  const clip = rec.segments.find((s) => s.name === "doorclip")
+  const doors = rec.segments.find((s) => s.name === "doors"), clip = rec.segments.find((s) => s.name === "doorclip")
   const read = async (t) => {
     await page.evaluate((x) => window.__travel.seek(x), t)
     await page.waitForTimeout(1300)
@@ -186,15 +261,21 @@ async function trainCalls(page) {
   const inset = await read(clip.start + 0.5 * (clip.end - clip.start))
   await page.evaluate(() => window.__travel.play())
   await page.waitForFunction(() => !window.__travel.busy(), null, { timeout: 30000 })
-  return { platformNoTrain: hidden, platformWithTrain: shown, train: shown != null && hidden != null ? shown - hidden : null, doorway: inset }
+  const map = await page.evaluate(async () => { window.__travel.start("/", { source: "perf", mode: "platform" }); return true })
+  void map
+  await page.waitForFunction(() => !window.__travel.busy(), null, { timeout: 30000 })
+  await page.waitForTimeout(1300)
+  const atMap = await page.evaluate(() => window.__cityPerf?.calls ?? null)
+  return { map: atMap, platformNoTrain: hidden, platformWithTrain: shown, train: shown != null && hidden != null ? shown - hidden : null, doorway: inset }
 }
 
 await mkdir(path.join(OUT, "frames"), { recursive: true })
 await writeFile(path.join(OUT, ".gitignore"), "frames/\n")
 const { browser, mode } = await launch()
 log(mode)
-const journey = { when: new Date().toISOString(), base: BASE, mode, runs: [] }
-const perf = { when: journey.when, base: BASE, mode, note: "real time: rAF frame intervals per <html data-station-phase>; calls = window.__cityPerf (DOM canvas, the previous frame, 500 ms windows)", runs: [] }
+const journey = { when: new Date().toISOString(), base: BASE, mode, runs: [], videos: [] }
+let perf = { when: journey.when, base: BASE, mode, note: "real time: rAF intervals per <html data-station-phase>; calls = window.__cityPerf (DOM canvas, previous frame, 500 ms windows); speed = perceived camera speed (see strips.mjs header)", runs: [] }
+try { perf = JSON.parse(await readFile(path.join(OUT, "perf.json"), "utf8")); perf.runs = perf.runs.filter(() => !WHAT.includes("log")) } catch { /* fresh */ }
 try {
   for (const theme of THEMES) for (const vp of VIEWPORTS) {
     const ctx = await browser.newContext({ viewport: { width: vp.width, height: vp.height }, deviceScaleFactor: vp.dsf, hasTouch: vp.name === "phone", colorScheme: theme === "light" ? "light" : "dark" })
@@ -202,23 +283,26 @@ try {
     const errors = []
     page.on("pageerror", (e) => errors.push(String(e.message || e)))
     page.on("console", (m) => { if (m.type() === "error") errors.push(m.text()) })
-    if (STRIPS) {
+    if (WHAT.includes("strips")) {
       await openHome(page, theme)
       const legs = []
-      let k = 0
-      for (const leg of LEGS) { const r = await captureLeg(page, vp, theme, leg, k); k += r.shots.length; legs.push(r) }
-      const file = path.join(OUT, `strip-${theme === "dark" ? "night" : "day"}-${vp.name}.png`)
-      await strip(browser, vp, theme, legs, file)
-      log(`strip → ${path.relative(process.cwd(), file)} (${legs.map((l) => `${l.record.duration}s`).join(" + ")})`)
-      journey.runs.push({ theme, viewport: vp.name, legs: legs.map((l) => ({ leg: l.leg, record: l.record, frames: l.shots.map(({ file, ...s }) => s) })), errors: [...errors] })
+      for (const leg of LEGS) legs.push(await stripLeg(browser, page, vp, theme, leg))
+      journey.runs.push({ theme, viewport: vp.name, legs, errors: [...errors] })
     }
-    if (PERF) {
+    if (WHAT.includes("video") && vp.name === "desktop") {
       await openHome(page, theme)
-      const rt = await realtime(page)
+      journey.videos.push({ theme, ...(await video(page, theme, vp)) })
+    }
+    if (WHAT.includes("log")) {
+      await openHome(page, theme)
+      const raw = await realtime(page)
+      const sum = summarise(raw.rows)
+      await writeFile(path.join(OUT, `log-${TN(theme)}-${vp.name}.csv`), sum.csv)
       const tc = await trainCalls(page)
-      perf.runs.push({ theme, viewport: vp.name, ...rt, trainCalls: tc })
-      log(`perf ${theme} ${vp.name}: ${Object.entries(rt.phases).map(([p, v]) => `${p} ${v.fps}fps (max ${v.maxMs}ms, >25ms ×${v.over25ms})`).join(" · ")}`)
-      log(`calls ${theme} ${vp.name}: ${JSON.stringify(rt.calls)} · train ${JSON.stringify(tc)}`)
+      perf.runs.push({ theme, viewport: vp.name, frameTime: sum.frameTime, phases: sum.phases, speedDips: sum.speedDips, longTasks: raw.long, drawCalls: tc })
+      log(`log ${TN(theme)} ${vp.name}: frame p50 ${sum.frameTime.p50} p95 ${sum.frameTime.p95} p99 ${sum.frameTime.p99} max ${sum.frameTime.max} ms · >25ms ×${sum.frameTime.over25ms} · long tasks ${raw.long.length}`)
+      log(`  ${Object.entries(sum.phases).map(([p, v]) => `${p} ${v.fps}fps`).join(" · ")}`)
+      log(`  dips ${JSON.stringify(sum.speedDips)} · calls ${JSON.stringify(tc)}`)
     }
     if (errors.length) log(`console errors (${theme} ${vp.name}):`, errors.slice(0, 5))
     await ctx.close()
@@ -226,6 +310,6 @@ try {
 } finally {
   await browser.close()
 }
-if (STRIPS) await writeFile(path.join(OUT, "journey.json"), JSON.stringify(journey, null, 2) + "\n")
-if (PERF) await writeFile(path.join(OUT, "perf.json"), JSON.stringify(perf, null, 2) + "\n")
+if (WHAT.includes("strips") || WHAT.includes("video")) await writeFile(path.join(OUT, "journey.json"), JSON.stringify(journey, null, 2) + "\n")
+if (WHAT.includes("log")) await writeFile(path.join(OUT, "perf.json"), JSON.stringify(perf, null, 2) + "\n")
 log("done")

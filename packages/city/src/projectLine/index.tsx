@@ -32,6 +32,7 @@ import { createLineMesh, LINE_STYLE } from "./line"
 import { createStationMesh, stationPx, STATION_STYLE } from "./stations"
 import { circleBoxDist, hit, segNearBox, SPOT_COUNT, spotAt, type Box } from "./place"
 import { useThemeName } from "../theme"
+import { mapOverlay } from "../travel/overlay"
 
 export interface ProjectLineProps {
   projects: ProjectStation[]        // from content/projects.ts via <CityHero>; sorted by the line, not the caller
@@ -399,7 +400,7 @@ function Line({ path, stations, reducedMotion, onOpen, mountAt }: {
       mem.quaternion.copy(cam.quaternion)
       mem.scale.setScalar(ks / zoom)
       const base0 = L.opacity + (LABEL.hoverOpacity - L.opacity) * marks.hover[k]
-      mem.fillOpacity = base0 * st.label[k]
+      mem.fillOpacity = base0 * st.label[k] * mapOverlay.value // R4: out in the dive
     }
   })
 

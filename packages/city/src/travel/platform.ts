@@ -17,9 +17,15 @@
 //   K4  s = 1          the platform viewpoint: on the platform, facing the track and the far (poster) wall,
 //                      turned 15° towards the end the train comes from (−3°)
 //
-//   s = dive × s1 + stairs × (1 − s1), s1 = NAV.toPlatform.dive / (dive + stairs). The app eases s with ONE
-//   easeInOut over both phases and splits it at s1 (lib/travel.ts), so the camera speed is continuous.
-//   Pose 0/0 = the map view EXACTLY (the orthographic camera, untouched); Exit = the same path backwards.
+//   u = dive × s1 + stairs × (1 − s1), s1 = NAV.toPlatform.dive / (dive + stairs): the app eases u with ONE
+//   easeInOut over both phases and splits it at s1 (lib/travel.ts). u is the share of the move's PERCEIVED
+//   length (an arc-length table: screen-height pans + ln zoom + turns + fov change, 256 samples), so the
+//   speed you see follows that one ease: no dips at the knots, no rush through the entrance (the JUDGE's
+//   round 0: continuous velocity across the master timeline). Pose 0/0 = the map view EXACTLY (the
+//   orthographic camera, untouched); Exit = the same path backwards.
+//   Review (dev): ?review=persp,<lon>,<lat>,<altM>,<headingDeg>,<pitchDeg>[,<fovDeg>] draws the whole frame
+//   through a free perspective camera (the JUDGE's obliques); ?mapcam=persp[,<fovDeg>] draws the MAP through a
+//   perspective camera of that fov with the same framing at the focus (Dhruv's ortho-or-perspective choice).
 //
 // Data: public/data/platforms.json (lane R3, PlatformsData; R3's conventions: heading = three.js rotation.y,
 // direction(h) = (cos h, 0, −sin h); platform local +X along the track, +Z from the track to the back wall;
@@ -29,7 +35,9 @@ import * as THREE from "three"
 import type { PlatformDef, PlatformPose, PlatformsData, ScreenRect, SectionId, TravelData } from "../types"
 import { PLATFORM } from "../constants"
 import type { CamParams } from "./pose"
-import { SPLIT, pathS } from "./platformPose"
+import { mapOverlay } from "./overlay"
+import { project } from "../projection"
+import { PLATFORM_EASE_BEZIER, SPLIT, pathS } from "./platformPose"
 export { SPLIT, pathS, poseAt, hasPlatformExtras, type CityPlatformExtras } from "./platformPose"
 
 export const PLATFORMS_URL = "/data/platforms.json"
@@ -49,6 +57,8 @@ export const PLATFORM_VIEW = {
   fovDeg: 58, fovPhoneDeg: 78,                      // vertical fov on the stairs / platform (phones: portrait)
   knots: [0.18, 0.72] as const,                     // K2, K3 as fractions of the stairs phase
   undergroundY: -0.3,                               // eye below this → the street layers are not drawn
+  walkWeight: 1.2,                                  // timing: a metre walked (eye ≤ 6 m from its look point) counts ×1.2
+  ease: PLATFORM_EASE_BEZIER,                       // the master's ease for these moves (platformPose.ts)
 } as const
 
 const DEG = Math.PI / 180
@@ -205,6 +215,37 @@ export interface PlatformState {
   /** Bumped whenever the set of visible platforms changes (R3's scene can subscribe). */
   onVisible: Set<(ids: readonly SectionId[]) => void>
   visible: SectionId[]
+  /** Dev review camera (?review=persp,…): a free perspective view instead of the map; null = off. */
+  review: ReviewCam | null
+  /** ?mapcam=persp[,fov]: the map's own fov (degrees); PLATFORM_VIEW.mapFovDeg (≈ orthographic) by default. */
+  mapFovDeg: number
+  /** QA: the camera this frame was drawn with, in the orbit form (look point, visible height, angles, fov 0 =
+   *  orthographic), and the move's progress u / path parameter s. */
+  applied: { lx: number; ly: number; lz: number; h: number; pitch: number; yaw: number; fov: number; u: number; s: number }
+}
+
+/** A free perspective camera for reviews: eye in scene metres, compass heading (0 = north), pitch (− = down). */
+export interface ReviewCam { x: number; y: number; z: number; headingDeg: number; pitchDeg: number; fovDeg: number }
+
+/** ?review=persp,<lon>,<lat>,<altM>,<headingDeg>,<pitchDeg>[,<fovDeg>] (altitude in scene metres: building
+ *  heights are × the vertical scale). null when absent or malformed. */
+export function readReviewParam(search: string): ReviewCam | null {
+  const raw = new URLSearchParams(search).get("review")
+  if (!raw) return null
+  const [kind, ...rest] = raw.split(",")
+  const n = rest.map(Number)
+  if (kind !== "persp" || n.length < 5 || !n.slice(0, 5).every(Number.isFinite)) return null
+  const [x, z] = project(n[0]!, n[1]!)
+  return { x, y: n[2]!, z, headingDeg: n[3]!, pitchDeg: n[4]!, fovDeg: Number.isFinite(n[5]) ? n[5]! : 45 }
+}
+/** ?mapcam=persp[,<fovDeg>] → the map's fov (default 30°); null when absent (orthographic map). */
+export function readMapCamParam(search: string): number | null {
+  const raw = new URLSearchParams(search).get("mapcam")
+  if (!raw) return null
+  const [kind, f] = raw.split(",")
+  if (kind !== "persp") return null
+  const fov = Number(f)
+  return Number.isFinite(fov) && fov > 0.01 && fov < 120 ? fov : 30
 }
 
 export function createPlatformState(): PlatformState {
@@ -213,6 +254,8 @@ export function createPlatformState(): PlatformState {
     geo: new Map(), source: null, id: null, dive: 0, stairs: 0, inset: null,
     camera: cam(), insetCamera: cam(), active: false, underground: false, insetUnderground: false, fogOffset: 0,
     width: 1, height: 1, canvas: null, invalidate: null, onVisible: new Set(), visible: [],
+    review: null, mapFovDeg: PLATFORM_VIEW.mapFovDeg,
+    applied: { lx: 0, ly: 0, lz: 0, h: 1, pitch: 0, yaw: 0, fov: 0, u: 0, s: 0 },
   }
 }
 
@@ -324,7 +367,7 @@ function fwdOf(pitch: number, yaw: number, out: Vec3): Vec3 {
 const _f: Vec3 = [0, 0, 0]
 
 /** Fills the keyframe channels K0…K4 for platform g from the live map params. */
-function keyframes(g: PlatformGeo, map: Readonly<CamParams>, v: Readonly<PlatformView>) {
+function keyframes(g: PlatformGeo, map: Readonly<CamParams>, v: Readonly<PlatformView>, mapFovDeg: number = PLATFORM_VIEW.mapFovDeg) {
   const PV = PLATFORM_VIEW
   const [k2, k3] = PV.knots
   S[0] = 0; S[1] = SPLIT; S[2] = SPLIT + (1 - SPLIT) * k2; S[3] = SPLIT + (1 - SPLIT) * k3; S[4] = 1
@@ -333,7 +376,7 @@ function keyframes(g: PlatformGeo, map: Readonly<CamParams>, v: Readonly<Platfor
 
   // K0: the map (orthographic: visible height = canvas height / zoom).
   const h0 = v.height / Math.max(1e-9, map.zoom)
-  const t0 = Math.tan((PV.mapFovDeg * DEG) / 2)
+  const t0 = Math.tan((mapFovDeg * DEG) / 2)
   CH.pitch[0] = map.pitch; CH.yaw[0] = map.yaw
   CH.lnT[0] = Math.log(t0); CH.lnD[0] = Math.log(h0 / (2 * t0))
 
@@ -363,8 +406,9 @@ function keyframes(g: PlatformGeo, map: Readonly<CamParams>, v: Readonly<Platfor
  * The camera at path parameter s (0 = map … 1 = platform) for platform g. `map` is this frame's map view
  * (CameraRig's params); K0 follows it live, so the Exit ends exactly on the map. Allocation-free.
  */
-export function evalPlatformCam(g: PlatformGeo, s: number, map: Readonly<CamParams>, v: Readonly<PlatformView>, out: PlatformCam): PlatformCam {
-  keyframes(g, map, v)
+export function evalPlatformCam(g: PlatformGeo, s: number, map: Readonly<CamParams>, v: Readonly<PlatformView>, out: PlatformCam,
+  mapFovDeg: number = PLATFORM_VIEW.mapFovDeg): PlatformCam {
+  keyframes(g, map, v, mapFovDeg)
   s = Math.min(1, Math.max(0, s))
   out.pitch = interp(CH.pitch, s)
   out.yaw = interp(CH.yaw, s)
@@ -465,6 +509,63 @@ export function orthoOf(c: Readonly<PlatformCam>, height: number, out: CamParams
 }
 
 const _cam = platformCam(), _inset = platformCam()
+
+// ── Timing: the perceived arc length ───────────────────────────────────────
+const WARP_N = 256
+interface Warp { key: string; s: Float64Array; len: Float64Array }
+const _warp: Warp = { key: "", s: new Float64Array(WARP_N + 1), len: new Float64Array(WARP_N + 1) }
+const _a = platformCam(), _b = platformCam()
+/** Perceived distance between two cameras: the look point's move in view heights + |Δ ln height| + turns +
+ *  half the fov change (radians). The dolly-zoom start (fov 0.05° → 50°) counts through height and fov. */
+export function perceivedStep(a: Readonly<PlatformCam>, b: Readonly<PlatformCam>): number {
+  const ha = 2 * a.d * Math.tan(a.fov / 2), hb = 2 * b.d * Math.tan(b.fov / 2)
+  let pan = Math.hypot(b.lx - a.lx, b.ly - a.ly, b.lz - a.lz) / Math.max(1e-6, (ha + hb) / 2)
+  if (a.d < 6 && b.d < 6) pan *= PLATFORM_VIEW.walkWeight
+  return pan + Math.abs(Math.log(hb / ha)) + Math.abs(b.pitch - a.pitch) + Math.abs(b.yaw - a.yaw) + 0.5 * Math.abs(b.fov - a.fov)
+}
+/** The table u (share of the perceived length) → s (spline parameter) for platform g from this map view. */
+export function warpFor(g: PlatformGeo, map: Readonly<CamParams>, v: Readonly<PlatformView>, mapFovDeg: number = PLATFORM_VIEW.mapFovDeg): Warp {
+  const key = `${g.def.id}|${v.width}x${v.height}|${v.phone}|${mapFovDeg}|${map.zoom.toPrecision(5)}|${Math.round(map.fx)},${Math.round(map.fy)},${Math.round(map.fz)}|${Math.round(map.ax)},${Math.round(map.ay)}`
+  if (_warp.key === key) return _warp
+  let prev = evalPlatformCam(g, 0, map, v, _a, mapFovDeg)
+  _warp.s[0] = 0; _warp.len[0] = 0
+  for (let i = 1; i <= WARP_N; i++) {
+    const cur = evalPlatformCam(g, i / WARP_N, map, v, prev === _a ? _b : _a, mapFovDeg)
+    _warp.s[i] = i / WARP_N
+    _warp.len[i] = _warp.len[i - 1]! + perceivedStep(prev, cur)
+    prev = cur
+  }
+  const total = _warp.len[WARP_N]! || 1
+  for (let i = 1; i <= WARP_N; i++) _warp.len[i] = _warp.len[i]! / total
+  _warp.key = key
+  return _warp
+}
+/** u → s through the table (binary search, linear between samples). */
+export function warpS(w: Warp, u: number): number {
+  if (u <= 0) return 0
+  if (u >= 1) return 1
+  let lo = 0, hi = WARP_N
+  while (hi - lo > 1) { const m = (lo + hi) >> 1; if (w.len[m]! <= u) lo = m; else hi = m }
+  const a = w.len[lo]!, b = w.len[hi]!
+  return (w.s[lo]! + (w.s[hi]! - w.s[lo]!) * (b > a ? (u - a) / (b - a) : 0))
+}
+
+function publish(s: PlatformState, c: Readonly<PlatformCam> | null, base: Readonly<CamParams>, height: number, u: number, sp: number) {
+  const a = s.applied
+  if (c) {
+    a.lx = c.lx; a.ly = c.ly; a.lz = c.lz; a.h = 2 * c.d * Math.tan(c.fov / 2); a.pitch = c.pitch; a.yaw = c.yaw; a.fov = c.fov
+  } else {
+    // The orthographic map: its look point (focus minus the anchor offset) and visible height.
+    const z = Math.max(1e-9, base.zoom)
+    a.lx = base.fx - (base.ax / z) * Math.cos(base.yaw) + (base.ay / z) * Math.sin(base.yaw) * Math.sin(base.pitch)
+    a.ly = base.fy + (base.ay / z) * Math.cos(base.pitch)
+    a.lz = base.fz + (base.ax / z) * Math.sin(base.yaw) + (base.ay / z) * Math.cos(base.yaw) * Math.sin(base.pitch)
+    a.h = height / z; a.pitch = base.pitch; a.yaw = base.yaw; a.fov = 0
+  }
+  a.u = u; a.s = sp
+}
+
+const DEFAULT_REVIEW_D = 120
 /**
  * CameraRig, every frame, after the trip and the dive: pose → the perspective camera (state.camera) and the
  * orthographic params to apply (written into `out`; `base` itself when the pose is 0/0: the map exactly).
@@ -472,7 +573,7 @@ const _cam = platformCam(), _inset = platformCam()
 export function stepPlatform(s: PlatformState, base: Readonly<CamParams>, v: Readonly<PlatformView>, out: CamParams): Readonly<CamParams> {
   s.width = v.width; s.height = v.height
   const g = s.id ? s.geo.get(s.id) : undefined
-  const sp = pathS(s.dive, s.stairs)
+  const u = pathS(s.dive, s.stairs)
   const aspect = v.width / Math.max(1, v.height)
   if (s.inset) {
     const gi = s.geo.get(s.inset.id)
@@ -482,15 +583,52 @@ export function stepPlatform(s: PlatformState, base: Readonly<CamParams>, v: Rea
       s.insetUnderground = _inset.ey < gi.def.stairs.top[1] + PLATFORM_VIEW.undergroundY
     }
   }
-  if (!g || sp <= 0) {
-    s.active = false; s.underground = false; s.fogOffset = 0
+  // Dev review: a free perspective camera over everything (no overlays, no pose).
+  const r = s.review
+  if (r) {
+    const pitch = r.pitchDeg * DEG, yaw = yawOfDir(Math.sin(r.headingDeg * DEG), -Math.cos(r.headingDeg * DEG))
+    fwdOf(pitch, yaw, _f)
+    const d = DEFAULT_REVIEW_D
+    _cam.pitch = pitch; _cam.yaw = yaw; _cam.d = d; _cam.fov = r.fovDeg * DEG
+    _cam.ex = r.x; _cam.ey = r.y; _cam.ez = r.z
+    _cam.lx = r.x + _f[0] * d; _cam.ly = r.y + _f[1] * d; _cam.lz = r.z + _f[2] * d
+    applyPerspective(_cam, aspect, s.camera)
+    s.active = true; s.underground = r.y < PLATFORM_VIEW.undergroundY; s.fogOffset = d - ORTHO_DIST
+    mapOverlay.value = 0
+    publish(s, _cam, base, v.height, 0, 0)
+    return orthoOf(_cam, v.height, out)
+  }
+  const perspMap = s.mapFovDeg > PLATFORM_VIEW.mapFovDeg + 1e-6
+  if (!g || u <= 0) {
+    s.underground = false
+    mapOverlay.value = 1
+    if (perspMap) {
+      // ?mapcam=persp: the map through a perspective camera with the same framing at the focus.
+      const h0 = v.height / Math.max(1e-9, base.zoom)
+      _cam.fov = s.mapFovDeg * DEG; _cam.d = h0 / (2 * Math.tan(_cam.fov / 2)); _cam.pitch = base.pitch; _cam.yaw = base.yaw
+      publish(s, null, base, v.height, 0, 0)
+      _cam.lx = s.applied.lx; _cam.ly = s.applied.ly; _cam.lz = s.applied.lz
+      fwdOf(_cam.pitch, _cam.yaw, _f)
+      _cam.ex = _cam.lx - _f[0] * _cam.d; _cam.ey = _cam.ly - _f[1] * _cam.d; _cam.ez = _cam.lz - _f[2] * _cam.d
+      applyPerspective(_cam, aspect, s.camera)
+      s.active = true; s.fogOffset = _cam.d - ORTHO_DIST
+      publish(s, _cam, base, v.height, 0, 0)
+      return base
+    }
+    s.active = false; s.fogOffset = 0
+    publish(s, null, base, v.height, 0, 0)
     return base
   }
-  evalPlatformCam(g, sp, base, v, _cam)
+  const sp = warpS(warpFor(g, base, v, s.mapFovDeg), u)
+  evalPlatformCam(g, sp, base, v, _cam, s.mapFovDeg)
   applyPerspective(_cam, aspect, s.camera)
   s.active = true
   s.underground = _cam.ey < g.def.stairs.top[1] + PLATFORM_VIEW.undergroundY
   s.fogOffset = _cam.d - ORTHO_DIST
+  // The map's overlays (zone slabs, labels) leave over the first part of the dive and come back last on the
+  // way out (the JUDGE's round 0).
+  mapOverlay.value = 1 - smooth(0.01, 0.14, u)
+  publish(s, _cam, base, v.height, u, sp)
   return orthoOf(_cam, v.height, out)
 }
 

@@ -52,6 +52,13 @@ else { data = P.stubPlatforms(JSON.parse(readFileSync(path.join(DATA, "travel.js
 console.log(`platforms: ${source} (${data.platforms.length})`)
 
 const DEG = Math.PI / 180
+// The master timeline's ease for these moves: PLATFORM_VIEW.ease (lib/travel.ts PLATFORM_EASE; as @dhruv/ui ease.ts).
+function bezier(x1, y1, x2, y2) {
+  const cx = 3 * x1, bx = 3 * (x2 - x1) - cx, ax = 1 - cx - bx, cy = 3 * y1, by = 3 * (y2 - y1) - cy, ay = 1 - cy - by
+  const X = (t) => ((ax * t + bx) * t + cx) * t, Y = (t) => ((ay * t + by) * t + cy) * t
+  return (p) => { if (p <= 0) return 0; if (p >= 1) return 1; let lo = 0, hi = 1, t = p; for (let i = 0; i < 60; i++) { const v = X(t); if (v < p) lo = t; else hi = t; t = (lo + hi) / 2 } return Y(t) }
+}
+const ease = bezier(...P.PLATFORM_VIEW.ease)
 const views = [{ name: "desktop", width: 1440, height: 900, phone: false }, { name: "phone", width: 390, height: 844, phone: true }]
 
 // The orthographic map as CameraRig builds it: focus drawn at the anchor, camera at look + back × 3000.
@@ -146,6 +153,34 @@ for (const v of views) {
       const a = (ln[i] - ln[i - 2]) / 2, b = (ln[i + 2] - ln[i]) / 2
       const scale = Math.max(Math.abs(a), Math.abs(b), 1e-4)
       ok(Math.abs(a - b) / scale < 0.35 || Math.abs(a - b) < 2e-4, `${tag}: ln D C1 at s=${k.toFixed(3)} (${a.toExponential(2)} vs ${b.toExponential(2)})`)
+    }
+
+    // Perceived speed through the master's ONE ease (u = easeInOut(t / T), s = warp(u)), 60 fps: no mid-move
+    // frame below 35% of its ±0.2 s neighbourhood (the JUDGE's round-0 criterion), both ways (Exit = reverse).
+    for (const [dir, T] of [["in", 2.3 * (v.phone ? 0.8 : 1)], ["out", 2.0 * (v.phone ? 0.8 : 1)]]) {
+      const w = P.warpFor(g, map, v)
+      const frames = Math.round(T * 60)
+      const sp = []
+      let prevC = null
+      for (let f = 0; f <= frames; f++) {
+        const x = f / frames
+        const u = dir === "in" ? ease(x) : 1 - ease(x)
+        const c = P.evalPlatformCam(g, P.warpS(w, u), map, v, P.platformCam())
+        if (prevC) sp.push(P.perceivedStep(prevC, c))
+        prevC = c
+      }
+      const win = 12 // ±0.2 s at 60 fps
+      let worst = Infinity, at = -1
+      for (let i = win; i < sp.length - win; i++) {
+        let sum = 0
+        for (let j = i - win; j <= i + win; j++) sum += sp[j]
+        const r = sp[i] / (sum / (2 * win + 1))
+        if (r < worst) { worst = r; at = i }
+      }
+      ok(worst >= 0.35, `${tag} ${dir}: perceived speed ≥ 35% of its ±0.2 s neighbourhood (min ${(worst * 100).toFixed(0)}% at ${(at / 60).toFixed(2)} s)`)
+      const peak = Math.max(...sp), mid = sp[Math.floor(sp.length / 2)]
+      ok(peak < 6 * (sp.reduce((a, b) => a + b, 0) / sp.length), `${tag} ${dir}: no speed spike (peak ${peak.toFixed(3)} vs mean)`)
+      void mid
     }
 
     // The end: on the platform, facing the track.

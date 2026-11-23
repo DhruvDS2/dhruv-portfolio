@@ -65,7 +65,7 @@ export function createCityApi({ trip, dive, travel, subway, projects, platform, 
       const c = platform.active ? platform.camera.position : null
       return {
         id: platform.id, dive: platform.dive, stairs: platform.stairs, active: platform.active, underground: platform.underground,
-        eye: c ? [c.x, c.y, c.z] : null, inset: platform.inset?.id ?? null,
+        eye: c ? [c.x, c.y, c.z] : null, inset: platform.inset?.id ?? null, cam: { ...platform.applied },
         train: { id: train.id, arrive: train.arrive, doors: train.doors, routeId: train.sign?.routeId ?? null, destination: train.sign?.destination ?? null },
       }
     },

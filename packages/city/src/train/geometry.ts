@@ -17,12 +17,12 @@ export const KINDS = 20
 /** Window frame (the rubber gasket ring), m. */
 const FRAME = 0.06
 /**
- * The side destination sign (the R160's amber LED panel): the top of the first window past the first door,
- * as in the platform reference. Car-local x of its centre, half-width, and its band (above the rail).
+ * The side destination sign (the R160's amber LED panel): the top of the window just past the door that stops
+ * at the viewpoint, as in the platform reference. Car-local x of its centre, half-width, band (above the rail).
  */
 export function sideSign(spec: CarSpec) {
   const hd = DOOR.widthM / 2
-  return { x: spec.doors[0]! + hd + 0.35 + FRAME + 0.5, half: 0.5, y0: 2.47, y1: 2.73 }
+  return { x: spec.doors[spec.stopDoor]! + hd + 0.35 + FRAME + 0.5, half: 0.5, y0: 2.47, y1: 2.73 }
 }
 /** The cab's front sign panel: half-width across the car (m). */
 export const FRONT_SIGN_HALF = 0.68
@@ -117,7 +117,9 @@ export function buildCarBody(spec: CarSpec): THREE.BufferGeometry {
         return row % 2 === 0 ? KIND.flagRed : KIND.flagWhite
       }
       if (cy > sign.y0 && cy < sign.y1 && Math.abs(cx - sign.x) < sign.half) return KIND.sign
-      if (cy > Y.windowLow && cy < Y.windowHigh && inWin(cx)) return inFrame(cx, cy) ? KIND.gasket : KIND.glass
+      // Windows are open to the lit interior behind them (no glass pane: one draw call, and the seats, poles
+      // and far windows show through, as in the reference); only the rubber gasket ring is drawn.
+      if (cy > Y.windowLow && cy < Y.windowHigh && inWin(cx)) return inFrame(cx, cy) ? KIND.gasket : null
       return KIND.steel
     })
     // Door jambs: the skin's thickness around each opening (dark), seen when the doors are open.
@@ -214,7 +216,7 @@ export function buildDoorLeaf(): THREE.BufferGeometry {
     grid(B, "z", sz * t, [0, 0, sz], xs, ys, (cx, cy) => {
       if (Math.abs(cx) > hw - 0.035) return KIND.dark
       if (cx > -hw + 0.08 && cx < hw - 0.08 && cy > w0 && cy < w1) {
-        return cx < -hw + 0.12 || cx > hw - 0.12 || cy < w0 + 0.04 || cy > w1 - 0.04 ? KIND.gasket : KIND.leafGlass
+        return cx < -hw + 0.12 || cx > hw - 0.12 || cy < w0 + 0.04 || cy > w1 - 0.04 ? KIND.gasket : null
       }
       return KIND.leaf
     })
