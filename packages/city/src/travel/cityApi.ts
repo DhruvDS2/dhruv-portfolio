@@ -44,6 +44,7 @@ export function createCityApi({ ride, dive, travel, subway, projects }: CityApiD
       return getTravelPath(travel.current, from, to, { subway: subway.current, projects: projects.current })
     },
     setRidePose(path, pose) { setRidePose(ride, path, pose) },
+    setTripPose() {},                                 // STUB(C4): city final run trip choreography
     travelTo() { return Promise.resolve() },         // STUB(T4): the one master timeline
   }
 }

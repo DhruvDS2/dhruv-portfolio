@@ -41,18 +41,18 @@ The full spec for the hero city is [docs/HERO-NYC.md](docs/HERO-NYC.md). This fi
 ### MTA route colors (GTFS)
 The map, the train lights and the ride HUD all draw the GTFS colours, so a bullet always matches its line (Dhruv, Nov 22: decision 29 in docs/gates/decisions.md). Source: `route_color` / `route_text_color` in MTA's `gtfs_subway.zip` `routes.txt`, checked Nov 22, 2026; `scripts/data/build-subway.mjs` copies them into `public/data/subway.json`. MTA's brand-guide hexes (e.g. `#EE352E` for the 1 2 3) are not used for lines.
 
-| Lines | Hex | Letter |
+| Lines | Hex | Letter (contrast) |
 |---|---|---|
-| 1 2 3 | `#D82233` | white |
-| 4 5 6 | `#009952` | white |
-| 7 | `#9A38A1` | white |
-| A C E | `#0062CF` | white |
-| B D F M | `#EB6800` | white |
-| G | `#799534` | white |
-| J Z | `#8E5C33` | white |
-| L, and the S shuttles (GS FS H) | `#7C858C` | white |
-| N Q R W | `#F6BC26` | black |
-| SIR (Staten Island Railway) | `#08179C` | white |
+| 1 2 3 | `#D82233` | white (5.0:1) |
+| 4 5 6 | `#009952` | black (#0B0B0B) (5.3:1) |
+| 7 | `#9A38A1` | white (6.1:1) |
+| A C E | `#0062CF` | white (5.8:1) |
+| B D F M | `#EB6800` | black (#0B0B0B) (6.1:1) |
+| G | `#799534` | black (#0B0B0B) (5.8:1) |
+| J Z | `#8E5C33` | white (5.6:1) |
+| L, and the S shuttles (GS FS H) | `#7C858C` | black (#0B0B0B) (5.2:1) |
+| N Q R W | `#F6BC26` | black (#0B0B0B) (11.4:1) |
+| SIR (Staten Island Railway) | `#08179C` | white (13.0:1) |
 
 ### Section accents
 Each section's accent and nav bullet letter live in `ZONES` (`packages/city/src/constants.ts`); this table mirrors it. Accents use the same GTFS hexes as the map, so a section's bullet matches its line (Dhruv, Nov 22: decision 29). GTFS gives the L and the S shuttle one grey, so Life and Say hi share `#7C858C` and are told apart by their letter.
@@ -65,6 +65,8 @@ Each section's accent and nav bullet letter live in `ZONES` (`packages/city/src/
 | Interests | `#D82233` (1 2 3) | I |
 | Life | `#7C858C` (L) | L |
 | Say hi | `#7C858C` (S) | S |
+
+Bullet letters follow the route-bullet rule (§4): black on About, Projects, Life and Say hi; white on Experience and Interests.
 
 Travel has no section of its own in zones v2: it lives in About as the globe of the 10 cities.
 
@@ -82,7 +84,7 @@ A day palette exists in the Metro3D mock (paper `#F4F1EA`, water `#B9D4EA`), but
 - Self-host both fonts with `next/font` (Inter Tight from Google; Helvetica Neue is a system font and falls back to Inter Tight).
 
 ## 4. Signage elements (Vignelli / MTA)
-- **Route bullets:** filled circles with one white bold letter (black on yellow).
+- **Route bullets:** filled circles with one bold letter, white or near-black `#0B0B0B`, whichever contrasts more with the fill (`packages/ui/src/ink.ts`, lane P3, Nov 22): every GTFS colour reads at ≥ 5:1. MTA prints white on most; we favour legibility (WCAG AA).
 - **Signage band:** a black bar with a thin white rule near the top. Used on the nav.
 - **UNDER CONSTRUCTION badge:** a yellow `#FCCC0A` block, a black warning triangle and black text tracked at +0.08em. It's the hero's only yellow block.
 - **The countdown loading screen:** a big segmented percentage counter, like a station countdown clock. See the Ford M-Sport Raptor reference in docs/INSPIRATION.md.

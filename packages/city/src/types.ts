@@ -64,8 +64,20 @@ export interface TravelPath { from: SectionId; to: SectionId; legs: TravelLeg[];
 export interface RideStation { id: SectionId; stopId: string; name: string; x: number; z: number }
 /** public/data/travel.json (T1, scripts/travel.mjs): 6 stations + all 30 ordered pairs. */
 export interface TravelData { stations: RideStation[]; paths: TravelPath[] }
-/** Ride progress, 0..1 each, already eased by the master timeline. No tween of its own. */
+/** Ride progress, 0..1 each, already eased by the master timeline. No tween of its own.
+ *  @deprecated City final run (docs/CITY-FINAL-RUN.md): replaced by TripPose (C4). */
 export interface RidePose { descend: number; ride: number }
+
+// City final run (docs/CITY-FINAL-RUN.md). FROZEN contract (Phase 0, Nov 22, 2026).
+/** One trip's progress, 0..1 each, already eased by the master timeline (decision 4: SEPARATE → RIDE → REJOIN/SWOOP). */
+export interface TripPose { separate: number; ride: number; rejoin: number }
+export type ThemeName = "dark" | "light"
+/** public/data/bounds.json (C1): the rendered scope, Manhattan from the Battery to 110th St, in scene units. */
+export interface ScopeBounds {
+  clip: [number, number][]           // the clip polygon (Manhattan ∩ south of the 110th St centerline), scene [x, z], open ring
+  north: [[number, number], [number, number]] // the 110th St line's two ends, scene [x, z]
+  bbox: { minX: number; maxX: number; minZ: number; maxZ: number }
+}
 
 // Exposed by <City> via ref; used by the page and interaction lanes.
 export interface CityApi {
@@ -90,7 +102,10 @@ export interface CityApi {
   /** The trip from the current station to `to` (travel.json, extended along the project line for "project:<slug>"). */
   getTravelPath(from: SectionId, to: TravelTarget): TravelPath | null
   /** Called every frame by the master timeline: descend → ride along `path`, lead train light, line dimming. */
+  /** @deprecated City final run: replaced by setTripPose (C4). */
   setRidePose(path: TravelPath, pose: Readonly<RidePose>): void
+  /** City final run (C4): every frame of a trip, from the master timeline: layer split, ride, rejoin + swoop. No tween of its own. */
+  setTripPose(path: TravelPath, pose: Readonly<TripPose>): void
   /** THE navigation entry point (nav, zone clicks, project stations, links, keyboard). T4 builds the one
    *  master timeline here: [unfold if a page is open] → descend → ride → dive → fold. Retargets mid-ride. */
   travelTo(target: TravelTarget, opts?: { instant?: boolean }): Promise<void>
@@ -110,6 +125,7 @@ export interface CityProps {
   layerGap?: number                    // default LAYERS.gapDefault
   verticalScale?: number               // default VERTICAL.scaleDefault
   reducedMotion?: boolean
+  theme?: ThemeName                    // city final run (C5): "dark" (default) | "light"
   paused?: boolean                     // true → frameloop "never" (page uses IntersectionObserver)
   onReady?: () => void                 // after the first frame with data
   onProgress?: (p: number) => void     // 0..1 data-loading progress

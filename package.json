@@ -21,7 +21,8 @@
     "poster:check": "node scripts/poster.mjs --check",
     "og": "node scripts/og.mjs",
     "test": "playwright test",
-    "test:travel": "playwright test tests/travel.spec.ts"
+    "test:travel": "playwright test tests/travel.spec.ts",
+    "verify": "node scripts/verify.mjs"
   },
   "engines": {
     "node": ">=20.9"

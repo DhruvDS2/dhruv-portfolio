@@ -153,3 +153,43 @@ export const RIDE_STATIONS = {
   "say-hi":   { name: "South Ferry",    stopIds: ["142"] },                      // 1
 } as const
 
+// ── City final run (docs/CITY-FINAL-RUN.md). FROZEN names (Phase 0, Nov 22, 2026). Values marked
+// "tuning" belong to the named lane, which records any change in its handoff. ──
+/** Decision 1: render Manhattan (borough 1) only, from the Battery to 110th St (the top of Central Park).
+ *  The 110th St line comes from NYC Street Centerline inkn-q76z (data-raw/zones-streets.geojson, the
+ *  same source as the zones' 110th St edge); C1 writes the exact clip to public/data/bounds.json. */
+export const SCOPE = {
+  borough: 1, south: "The Battery", northStreet: "110 St (Cathedral Pkwy / Central Park North)",
+  boundsUrl: "/data/bounds.json",
+  haze: { points: 6000, maxOpacity: 0.35 }, // tuning (C1): the out-of-focus "more city" beyond the edge; never interactive
+} as const
+
+/** Decision 4: TRAVEL = LAYER SPLIT. Seconds / degrees. Replaces RIDE's descend/ride camera (T2). */
+export const TRAVEL = {
+  separate: 1.1, rideMin: 1.3, rideMax: 2.6, rejoin: 1.4,
+  liftFrac: 0.5,          // lift = liftFrac × LAYERS.gapDefault ("about half the earlier gap"); tuning (C4)
+  networkOpacity: 0.45,   // lines on the lower slab during a trip; 0 at rest (decision 3)
+  slabEdgePx: 1,
+  sideCam: { yawOffsetDeg: 70, pitchDeg: -10, zoomFactor: 1.4 },  // tuning (C4): side-oblique, see between the layers
+  closeCam: { pitchDeg: -30, zoomFactor: 5 },                      // tuning (C4): close oblique street view at the destination
+  phoneScale: 0.7,        // as RIDE.mobileScale
+} as const
+
+/** Decision 7: LIGHT / DARK. Dark = the current night look (COLORS). Light = day/dusk. Line colours are the
+ *  same GTFS hexes in both. Lanes read these through packages/city/src/theme.ts (C5), never by literal. */
+export const THEME = {
+  dark: {
+    bg: "#050607", land: "#0C0E10", water: "#050607", haze: "#0B0E12",
+    top: "#3A3F47", topTall: "#4A505A", roof: "#454B54", sideA: "#22262B", sideB: "#1A1D21",
+    windowsLit: 0.38, ink: "#EDEDED", ink2: "#7C828C", slabEdge: 0.18,
+  },
+  light: { // tuning (C5)
+    bg: "#E7EAEE", land: "#D9DEE3", water: "#C3CDD6", haze: "#B8C4D0",
+    top: "#F4F5F7", topTall: "#FFFFFF", roof: "#ECEEF1", sideA: "#D5DAE0", sideB: "#C3C9D0",
+    windowsLit: 0.05, ink: "#14171A", ink2: "#5B636D", slabEdge: 0.28,
+  },
+} as const
+
+/** Decision 6: a SOFT glow on these four crowns ONLY (the one exception to RULES' no-glow). ?landmarkGlow=0 turns it off. */
+export const LANDMARK_GLOW = { param: "landmarkGlow", defaultOn: true, ids: ["esb", "owtc", "jpmc", "chrysler"] } as const
+
