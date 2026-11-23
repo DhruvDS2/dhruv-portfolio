@@ -45,6 +45,13 @@
  *                 gridAngleAll        the same over every record (landmarks/sites.ts gridAngle)
  *                 bounds              min/max of cx ± w/2, cz ± d/2 and the tallest hM (City.tsx
  *                                     computeBounds)
+ *   ROOF chunk (lane R2, REALISM RUN, Nov 23; after META, optional): "ROOF" + uint32 byteLength (= count × 4)
+ *               + count × [r, g, b, facade] uint8, in record order. r, g, b = the roof colour (sRGB) sampled
+ *               from the committed orthoimagery (apps/web/public/ortho/17, ortho.mjs) over the inner 60% of
+ *               the footprint box (median of a 5 × 5 grid; roofs.mjs); facade = the day wall class
+ *               (0 brick, 1 stone, 2 panel, 3 glass) from construction_year + height (roofs.mjs
+ *               facadeKind). Written only when the ortho tiles exist; readers that don't know the chunk
+ *               ignore it (parse.ts reads META at the end of the records, then an optional ROOF).
  *   Record order: fetch order (base_bbl, :id). Since lane C1 (city final run, Nov 22) every record is
  *   Manhattan inside the scope, so the file is the old Manhattan records with the out-of-scope ones
  *   removed (same order, same fields 0–5 and 7; `delay` re-normalised to the new farthest record),
@@ -93,6 +100,7 @@ import { existsSync } from "fs"
 import { project } from "./projection.mjs"
 import { buildScope } from "./bounds.mjs"
 import { writeHaze, edgeDistance } from "./haze.mjs"
+import { sampleRoofs, facadeKind, roofChunk, FACADE } from "./roofs.mjs"
 
 // Borough codes: the first digit of a footprint's base_bbl (NYC Dept. of Finance BBL), the same
 // numbering as gthc-hcne's borocode (was scripts/data/outer.mjs).
@@ -218,7 +226,7 @@ for (const [features, allowed] of SOURCES) for (const f of features) {
   const dist = Math.hypot(cx, cz)
   if (dist > maxDist) maxDist = dist
 
-  records.push({ cx, cz, w, d, angle, hM, dist, borough })
+  records.push({ cx, cz, w, d, angle, hM, dist, borough, year: f.properties?.construction_year })
 }
 
 const dropped = drop.missing + drop.nonNumeric + drop.zero + drop.negative + drop.implausible
@@ -258,7 +266,21 @@ const metaJson = Buffer.from(JSON.stringify(meta), "utf8")
 const trailer = Buffer.alloc(8)
 trailer.write("META", 0)
 trailer.writeUInt32LE(metaJson.length, 4)
-const file = Buffer.concat([body, trailer, metaJson])
+// ROOF chunk (lane R2): roof colours from the committed orthoimagery + the facade class. Sampled at the
+// packed Float32 box (the same numbers the client places), so the samples land where the roofs are drawn.
+const ORTHO_DIR = path.join(ROOT, "apps/web/public/ortho")
+const packed = records.map((_, i) => ({ cx: recs[i * FIELDS], cz: recs[i * FIELDS + 1], w: recs[i * FIELDS + 2], d: recs[i * FIELDS + 3], angle: recs[i * FIELDS + 4] }))
+const roofs = await sampleRoofs(packed, ORTHO_DIR)
+const kinds = records.map(r => facadeKind(r.year, r.hM))
+let roofTail = Buffer.alloc(0)
+if (roofs) {
+  const chunk = roofChunk(roofs.rgb, kinds)
+  const head = Buffer.alloc(8)
+  head.write("ROOF", 0)
+  head.writeUInt32LE(chunk.length, 4)
+  roofTail = Buffer.concat([head, chunk])
+}
+const file = Buffer.concat([body, trailer, metaJson, roofTail])
 
 const outDir = path.join(ROOT, "apps/web/public/data")
 await mkdir(outDir, { recursive: true })
@@ -302,6 +324,10 @@ console.log(`  out of scope (→ haze candidates): ${haze.length} = Manhattan no
 offIsland.sort((a, b) => b.hM - a.hM)
 console.log(`    tallest on the other islands south of 110th: ${offIsland.slice(0, 4).map(o => `${o.name ?? "BIN " + o.bin} ${o.hM.toFixed(0)} m (${o.lat.toFixed(4)}, ${o.lon.toFixed(4)})`).join("; ")}`)
 console.log(`  skipped: ${skippedShort} short (Manhattan < ${MIN_HEIGHT_OUTSIDE_M} m outside Midtown/FiDi), ${skippedGeom} bad geometry, ${skippedBorough} wrong/malformed borough`)
+if (roofs) {
+  const byKind = Object.fromEntries(Object.entries(FACADE).map(([k, v]) => [k, kinds.filter(x => x === v).length]))
+  console.log(`  ROOF chunk: ${records.length} roof colours from ${roofs.tiles} z17 ortho tiles (${roofs.noData} without imagery), facades ${Object.entries(byKind).map(([k, n]) => `${k} ${n}`).join(", ")}`)
+} else console.log("  ROOF chunk: skipped (apps/web/public/ortho/index.json missing: run node scripts/data/ortho.mjs)")
 console.log(`  raw ${(file.length / 1e6).toFixed(2)} MB, gzip ${(gz.length / 1e6).toFixed(2)} MB`)
 
 const hz = await writeHaze(haze, scope)

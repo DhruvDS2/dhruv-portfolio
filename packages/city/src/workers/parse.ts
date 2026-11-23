@@ -60,13 +60,21 @@ export function parseCity(buf: ArrayBuffer): CityData | null {
     for (let i = 0; i < count; i++) borough[i] = data[i * stride + CTY2_FIELD.borough]
   }
   let meta: CityMeta | null = null
-  if (magic === "CTY3" && buf.byteLength >= end + 8) {
-    const tag = String.fromCharCode(view.getUint8(end), view.getUint8(end + 1), view.getUint8(end + 2), view.getUint8(end + 3))
-    const len = view.getUint32(end + 4, true)
-    if (tag === "META" && buf.byteLength >= end + 8 + len) {
-      try { meta = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, end + 8, len))) as CityMeta } catch { meta = null }
+  let roof: Uint8Array | null = null
+  // CTY3 trailer chunks after the records: tag (4 ASCII) + uint32 byteLength + body. META first, then the
+  // optional ROOF (lane R2: count × [r, g, b, facade] uint8; build-city.mjs). Unknown tags are skipped.
+  let at = end
+  while (magic === "CTY3" && buf.byteLength >= at + 8) {
+    const tag = String.fromCharCode(view.getUint8(at), view.getUint8(at + 1), view.getUint8(at + 2), view.getUint8(at + 3))
+    const len = view.getUint32(at + 4, true)
+    if (buf.byteLength < at + 8 + len) break
+    if (tag === "META") {
+      try { meta = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, at + 8, len))) as CityMeta } catch { meta = null }
+    } else if (tag === "ROOF" && len === count * 4) {
+      roof = new Uint8Array(buf, at + 8, len) // a view: transferred with city.data's buffer
     }
+    at += 8 + len
   }
-  return { count, stride, data, borough, meta }
+  return { count, stride, data, borough, meta, roof }
 }
 

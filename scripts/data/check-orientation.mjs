@@ -28,6 +28,9 @@
  *         point OUTSIDE the clip (nothing interactive or rendered twice), sorted by edgeM, and its
  *         edgeM is the real distance to the clip ring (±1.5 m: x, z and edgeM are rounded to 1 m).
  *   5. city.bin's CTY3 META trailer equals a fresh computation from the records, to the bit.
+ *      5b. (lane R2) the optional ROOF chunk after META: count × 4 bytes, facade class 0–3 on every record,
+ *          and the roof colours EQUAL a fresh roofs.mjs sample of the committed z17 ortho tiles (the same
+ *          decoder, so byte for byte); a chunk with no ortho tiles to check against fails.
  *   6. Zones v2 (apps/web/public/data/zones.json, built by zones.mjs; added by zones Lane D):
  *      a. one entry per ZONES id (packages/city/src/constants.ts), each ring ≥ 3 finite points,
  *         file under 30 KB;
@@ -60,6 +63,7 @@ import { pathToFileURL } from "url"
 import polygonClipping from "polygon-clipping"
 import { loadManhattan, loadZoneDefs, ringArea, ringCentroid, pointInRing as inRing, multiArea, PARK_RAW, STREETS_RAW, BOUNDARIES, streetLine } from "./zones.mjs"
 import { buildScope } from "./bounds.mjs"
+import { sampleRoofs } from "./roofs.mjs"
 
 const ROOT = new URL("../../", import.meta.url).pathname
 const DATA = path.join(ROOT, "apps/web/public/data")
@@ -262,6 +266,28 @@ if (binMagic === "CTY3") {
   const off = Object.keys(want).filter(k => want[k] !== got[k])
   if (off.length) binFail(`city.bin META differs from the records: ${off.map(k => `${k} ${got[k]} ≠ ${want[k]}`).join(", ")}`)
   else console.log(`  ✓ city.bin META matches the records (p90 ${want.p90M.toFixed(2)} m, grid ${(want.gridAngleManhattan * 180 / Math.PI).toFixed(2)}°, bounds)`)
+
+  // 5b. The ROOF chunk (lane R2).
+  const at = end + 8 + bin.readUInt32LE(end + 4)
+  if (bin.length > at) {
+    const len = bin.readUInt32LE(at + 4)
+    if (bin.toString("latin1", at, at + 4) !== "ROOF" || len !== count * 4 || bin.length !== at + 8 + len) binFail(`city.bin: bad chunk after META (want "ROOF" + ${count * 4} bytes, the end of the file)`)
+    else {
+      const roof = bin.subarray(at + 8, at + 8 + len)
+      const kinds = [0, 0, 0, 0]
+      let badKind = 0
+      for (let i = 0; i < count; i++) { const k = roof[i * 4 + 3]; if (k > 3) badKind++; else kinds[k]++ }
+      const packed = []
+      for (let i = 0; i < count; i++) { const o = i * stride; packed.push({ cx: city[o], cz: city[o + 1], w: city[o + 2], d: city[o + 3], angle: city[o + 4] }) }
+      const fresh = await sampleRoofs(packed, path.join(ROOT, "apps/web/public/ortho"))
+      let diff = 0
+      if (fresh) for (let i = 0; i < count; i++) for (let c = 0; c < 3; c++) if (fresh.rgb[i * 3 + c] !== roof[i * 4 + c]) { diff++; break }
+      if (badKind) binFail(`city.bin ROOF: ${badKind} records with a facade class outside 0–3`)
+      else if (!fresh) binFail("city.bin has a ROOF chunk but apps/web/public/ortho/index.json is missing")
+      else if (diff) binFail(`city.bin ROOF: ${diff} roof colours differ from a fresh sample of the ortho tiles (stale: re-run build-city.mjs)`)
+      else console.log(`  ✓ city.bin ROOF: ${count} roof colours = a fresh sample of the z17 ortho tiles (${fresh.noData} without imagery); facades brick ${kinds[0]}, stone ${kinds[1]}, panel ${kinds[2]}, glass ${kinds[3]}`)
+    }
+  }
 }
 
 // 6. Zones v2.
