@@ -15,8 +15,9 @@
  *                                <repo>/.worktrees/.devserver.lock (one server across all lanes)
  *   5. Playwright                the whole tests/ suite against it (BASE_URL)
  *   6. Lighthouse                mobile preset (simulated 4× CPU, slow 4G), Playwright's Chromium:
- *                                "/" and "/about" against the TASKS M3 budgets (perf ≥ 85, a11y ≥ 95,
- *                                best practices ≥ 95, SEO ≥ 95); a11y ≥ 95 on every other section page
+ *                                "/" and "/about" (night theme, ?theme=dark) against the TASKS M3 budgets
+ *                                (perf ≥ 85, a11y ≥ 95, best practices ≥ 95, SEO ≥ 95); a11y ≥ 95 by day
+ *                                on both, and in both themes on every other section page
  *   7. teardown                  stops the server by its port, removes the lock (only if it took it)
  *   8. summary                   one line per step; exit 1 if anything failed
  *
@@ -57,8 +58,12 @@ const OWNER = opt("owner", "verify")
 const LH_RUNS = Math.max(1, Number(opt("lh-runs", "1")) || 1)
 const LOCK_WAIT_S = Number(opt("lock-wait", "1800")) || 1800
 const BUDGET = { performance: 85, accessibility: 95, "best-practices": 95, seo: 95 }
+// Themes (city final run, decision 7): the site follows prefers-color-scheme on a first visit and
+// Lighthouse's Chrome reports "light", so each run names its theme with C5's one-visit `?theme=`
+// override (never saved). Budgets run in the night look (the identity); a11y also runs by day.
 const BUDGET_ROUTES = ["/", "/about"]
 const A11Y_ROUTES = ["/projects", "/experience", "/interests", "/life", "/say-hi"]
+const withTheme = (route, theme) => `${route}?theme=${theme}`
 
 // ── output ───────────────────────────────────────────────────────────────────
 const results = [] // { step, ok, detail, ms }
@@ -119,7 +124,7 @@ async function takeLock() {
         said = true
       }
       if (Date.now() > until) return false
-      await new Promise((r) => setTimeout(r, 10_000))
+      await new Promise((r) => setTimeout(r, 2_000))
     }
   }
 }
@@ -203,7 +208,7 @@ async function chromePath() {
   return chromium.executablePath()
 }
 async function lighthouse(base, route, categories, tag) {
-  const name = route === "/" ? "home" : route.replace(/\//g, "_").replace(/^_/, "")
+  const name = (route.split("?")[0] === "/" ? "home" : route.split("?")[0].replace(/\//g, "_").replace(/^_/, "")) + (route.includes("theme=light") ? "-light" : "")
   const file = path.join(OUT, `lh-${name}-${tag}.json`)
   const code = await run(path.join(BIN, "lighthouse"), [
     base + route, `--only-categories=${categories.join(",")}`, "--output=json", `--output-path=${file}`, "--quiet",
@@ -306,25 +311,31 @@ async function main() {
       s = Date.now()
       const cats = Object.keys(BUDGET)
       const runs = []
-      for (let i = 0; i < LH_RUNS; i++) { const r = await lighthouse(base, route, cats, `run${i + 1}`); if (r) runs.push(r) }
+      const url = withTheme(route, "dark")
+      for (let i = 0; i < LH_RUNS; i++) { const r = await lighthouse(base, url, cats, `run${i + 1}`); if (r) runs.push(r) }
       if (runs.length === 1 && runs[0].scores.performance < BUDGET.performance) {
         log(`${route}: performance ${runs[0].scores.performance} on one run; two more for the median`)
-        for (let i = 1; i < 3; i++) { const r = await lighthouse(base, route, cats, `run${i + 1}`); if (r) runs.push(r) }
+        for (let i = 1; i < 3; i++) { const r = await lighthouse(base, url, cats, `run${i + 1}`); if (r) runs.push(r) }
       }
       if (!runs.length) { record(`lighthouse ${route}`, false, "lighthouse did not run", s); continue }
       const med = Object.fromEntries(cats.map((c) => [c, median(runs.map((r) => r.scores[c]))]))
       const miss = cats.filter((c) => med[c] < BUDGET[c])
       const a11yFails = [...new Set(runs.flatMap((r) => r.failedA11y))]
-      record(`lighthouse ${route}`, miss.length === 0,
+      record(`lighthouse ${route} (dark)`, miss.length === 0,
         `perf ${med.performance} · a11y ${med.accessibility} · BP ${med["best-practices"]} · SEO ${med.seo}` +
         ` (${runs.length} run${runs.length > 1 ? "s, median" : ""}; TBT ${runs.map((r) => r.tbt).join("/")})` +
         (miss.length ? ` · under budget: ${miss.join(", ")}` : "") + (a11yFails.length ? ` · a11y audits failing: ${a11yFails.join(", ")}` : ""), s)
     }
-    for (const route of A11Y_ROUTES) {
+    const a11yRuns = [
+      ...BUDGET_ROUTES.map((r) => [r, "light"]),
+      ...A11Y_ROUTES.flatMap((r) => [[r, "dark"], [r, "light"]]),
+    ]
+    for (const [route, theme] of a11yRuns) {
       s = Date.now()
-      const r = await lighthouse(base, route, ["accessibility"], "a11y")
-      if (!r) { record(`lighthouse a11y ${route}`, false, "lighthouse did not run", s); continue }
-      record(`lighthouse a11y ${route}`, r.scores.accessibility >= BUDGET.accessibility,
+      const r = await lighthouse(base, withTheme(route, theme), ["accessibility"], "a11y")
+      const step = `lighthouse a11y ${route} (${theme})`
+      if (!r) { record(step, false, "lighthouse did not run", s); continue }
+      record(step, r.scores.accessibility >= BUDGET.accessibility,
         `a11y ${r.scores.accessibility}${r.failedA11y.length ? ` · failing: ${r.failedA11y.join(", ")}` : ""}`, s)
     }
   }
@@ -337,7 +348,7 @@ if (crashed) record("verify", false, crashed.stack ?? String(crashed), Date.now(
 
 // 8. summary
 const failed = results.filter((r) => r.ok === false)
-const lines = results.map((r) => `  ${r.ok ? "PASS" : r.ok === null ? "SKIP" : "FAIL"}  ${r.step.padEnd(28)} ${(r.ms / 1000).toFixed(1).padStart(6)} s  ${r.detail ?? ""}`)
+const lines = results.map((r) => `  ${r.ok ? "PASS" : r.ok === null ? "SKIP" : "FAIL"}  ${r.step.padEnd(38)} ${(r.ms / 1000).toFixed(1).padStart(6)} s  ${r.detail ?? ""}`)
 console.log(`\n[verify] summary (${((Date.now() - t0) / 1000).toFixed(0)} s)\n${lines.join("\n")}\n[verify] ${failed.length ? `${failed.length} FAILED` : "ALL PASSED"}`)
 writeFileSync(path.join(OUT, "summary.json"), JSON.stringify({ at: new Date().toISOString(), results }, null, 1) + "\n")
 process.exit(failed.length ? 1 : 0)
