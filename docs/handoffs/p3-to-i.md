@@ -1,5 +1,31 @@
-# P3 → I (accessibility pass + test suite + `npm run verify`, 2026-11-22): PAUSED (usage limit)
+# P3 → I (accessibility pass + test suite + `npm run verify`, 2026-11-22): PAUSED (city final run)
 
-- **Done (commits on `lane/p3-a11y-tests`):** bullet letters now follow the 4.5:1 text rule (`packages/ui/src/ink.ts`, which picks white or #0B0B0B by contrast, so 4 5 6 / B D F M / G / L-S get black letters; the HUD uses it too). Map canvas is aria-hidden. Zone keys sit above the phone sheet and the hint has a solid backing. A keyboard trip back to the map puts focus on the zone key you left. The open phone sheet collapses when focus leaves it. `html` scroll-padding keeps focused elements clear of the fixed bars (this WIP; it adds to page anchors' scroll-mt, so P2 can trim those). Tests: `tests/{helpers,smoke,nowebgl,nojs,reduced-motion,keyboard,a11y}.spec.ts`. `scripts/verify.mjs` works: data steps passed end to end offline; server, Playwright and Lighthouse steps are written but haven't had a full run yet. Request: root `"verify": "node scripts/verify.mjs"`.
-- **Last run (prod, port 3187):** reduced-motion 4/4 pass. keyboard 7/9 pass. 2 real bugs found. (a) `page-shell/StationFocus.tsx`: the fallback timer isn't cleared on `station:fold-end`, so about 2 s after a trip it pulls focus back to the h1 after the user has tabbed on. Fix: cancel it on fold-end, and only fire if focus is still on body or on the element that started the trip. (b) After Esc, the zone key gets focus but sits outside the viewport. Not diagnosed yet (scroll position on "/"?).
-- **Left:** fix (a) and (b), then run smoke/no-WebGL/no-JS/a11y/travel specs and `node scripts/verify.mjs --owner p3` (Lighthouse numbers). Then `docs/screens/p3/shots.mjs`, the report `docs/gates/a11y-1122.md` and the DESIGN.md §2/§4 bullet-letter wording (request to I). PROGRESS line once done.
+Branch `lane/p3-a11y-tests`. `next` @31299f8 is merged in, and `npm run check` passed after the merge. No new dependency, no package.json or lockfile edit, nothing in `components/pages/**`, `content/*` or `packages/city/**`.
+
+## Done
+- **Bullet-ink rule (accepted by I):** `packages/ui/src/ink.ts`. The letter is white or #0B0B0B, whichever contrasts more with the fill, and every GTFS colour comes out at 5.0:1 or better. `RouteBullet` and the ride HUD's `routeSign().ink` both use it. Lane I updates DESIGN.md §2/§4 at merge.
+- **Focus fixes:**
+  - **StationFocus fallback:** the timer is now cancelled on `station:fold-end`, and it never takes focus the user has moved since. Before, it pulled focus back to the h1 about 2 s after a trip.
+  - **Back to the map:** a keyboard trip back to the map focuses the zone key you left. A pointer trip parks focus on `#content`.
+  - **Bug (b), the Esc zone key off-screen:** not reproduced on the merged build. `docs/screens/p3/probe-esc.mjs` shows scrollY 0 and the key at y 832–868 of 900. The likely cause was the old fallback stealing focus back to the h1. The keyboard spec still needs a re-run to confirm.
+  - **Phone sheet:** the open sheet collapses when focus leaves it.
+  - **Zone keys:** they sit above the phone sheet, and the hint has a solid backing.
+  - **Fixed bars:** `html` scroll-padding keeps focused elements out from under the fixed bars.
+- **Other fixes:** the map canvas is aria-hidden. The footer's label and href come from content/pages.ts `footer.backToMap` (P2's request).
+- **Suites written:** `tests/{helpers,smoke,nowebgl,nojs,reduced-motion,keyboard,a11y}.spec.ts`, alongside T4's `travel.spec.ts`.
+  - **Run so far:** reduced motion 4/4. Keyboard was 7/9 before the fixes above.
+  - **Not run yet:** smoke, no-WebGL, no-JS and a11y.
+  - **verify:** `scripts/verify.mjs` has been run with its data steps only, offline, and those passed.
+
+## Left (after the city lanes merge)
+1. Update the keyboard, home and travel tests for the final run:
+   - the one-screen home with no index below the hero (`nojs` and `keyboard` expect `.sg-index__open`);
+   - the light/dark toggle in the nav (Tab order);
+   - the new travel camera.
+2. Run the whole suite on a production build, then `node scripts/verify.mjs --owner p3` end to end, Lighthouse included.
+3. Write `docs/gates/a11y-1122.md` and capture `docs/screens/p3/shots.mjs`.
+4. Requests:
+   - **Root package.json:** add `"verify": "node scripts/verify.mjs"`.
+   - **Scroll margins:** P2 can trim the anchors' `scroll-mt-*` by about 80px (they now add to the scroll-padding).
+5. PROGRESS line, to finalise once the runs are done:
+   `- **P3 a11y + tests:** bullet letters ≥ 4.5:1 (ink.ts), keyboard path fixes (h1 focus fallback, focus back on the zone key, sheet, scroll-padding), canvas aria-hidden; Playwright suite (smoke, no-WebGL, no-JS, reduced motion, keyboard, a11y) + scripts/verify.mjs.`
