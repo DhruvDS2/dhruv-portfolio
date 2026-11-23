@@ -62,7 +62,7 @@ const VIEWPORTS = [
 ]
 
 async function grabCanvas(browser, vp) {
-  const ctx = await browser.newContext({ viewport: { width: vp.width, height: vp.height }, deviceScaleFactor: 2, reducedMotion: "reduce" })
+  const ctx = await browser.newContext({ colorScheme: "dark", viewport: { width: vp.width, height: vp.height }, deviceScaleFactor: 2, reducedMotion: "reduce" })
   const page = await ctx.newPage()
   const errors = []
   page.on("pageerror", (e) => errors.push(String(e.message || e)))
@@ -158,7 +158,7 @@ async function noWebgl(flagName, shots) {
   try {
     for (const vp of VIEWPORTS) {
       const dsf = vp.name === "phone" ? 2 : 1
-      const ctx = await browser.newContext({ viewport: { width: vp.width, height: vp.height }, deviceScaleFactor: dsf, hasTouch: vp.name === "phone", isMobile: vp.name === "phone" })
+      const ctx = await browser.newContext({ colorScheme: "dark", viewport: { width: vp.width, height: vp.height }, deviceScaleFactor: dsf, hasTouch: vp.name === "phone", isMobile: vp.name === "phone" })
       await ctx.addInitScript(HIDE_DEV_PORTAL)
       const page = await ctx.newPage()
       const w = watch(page)
@@ -228,7 +228,7 @@ async function webglOn(shots) {
   try {
     for (const vp of VIEWPORTS) {
       const dsf = vp.name === "phone" ? 2 : 1
-      const ctx = await browser.newContext({ viewport: { width: vp.width, height: vp.height }, deviceScaleFactor: dsf, hasTouch: vp.name === "phone", isMobile: vp.name === "phone" })
+      const ctx = await browser.newContext({ colorScheme: "dark", viewport: { width: vp.width, height: vp.height }, deviceScaleFactor: dsf, hasTouch: vp.name === "phone", isMobile: vp.name === "phone" })
       await ctx.addInitScript(HIDE_DEV_PORTAL)
       const page = await ctx.newPage()
       const w = watch(page)
