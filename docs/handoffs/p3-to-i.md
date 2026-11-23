@@ -20,9 +20,26 @@ Report: **docs/gates/a11y-1122.md** (pass/fail per check, both themes, contrast 
   - `tests/helpers.ts`: `trackRequests()` replaces `networkidle` (see §6 of the report).
   - `tests/smoke.spec.ts`: now fails if an http(s) request never finishes.
 - **`scripts/verify.mjs`:**
-  - Lighthouse runs per theme through C5's one-visit `?theme=`: budgets on / and /about by night, a11y on both by day, and both themes on the other sections;
+  - Lighthouse runs per theme through C5's one-visit `?theme=`: budgets on / and /about by night, and a11y on both by day (`--lh-all` adds every other section in both themes);
   - the lock poll is now every 2 s.
 - **Probes:** `docs/screens/p3/probe-requests.mjs` (the stuck request) and `probe-esc.mjs` (focus after Esc).
+- **`tests/home.spec.ts`:** a new check that the subway is hidden at rest (§8 of the report).
+- **Scroll margins:** the anchors' `scroll-mt` in `pages/about/TheLine.tsx` and `pages/shared/ui.tsx` are trimmed by the new scroll-padding, so anchors land where they did before.
+- **verify:** reports check-orientation as SKIP when a git-ignored raw input is missing (decision 17's copy step). The lock poll is now every 0.5 s.
+- **`next` merged in:** @b907f98 (C4).
+
+## Results (production build, `next` @b907f98 + P3)
+- **Playwright: 52/52.**
+  - smoke 2, no-WebGL 3, no-JS 3, reduced motion 5;
+  - keyboard 9 (on C4's travel);
+  - a11y 10 (both themes, axe included);
+  - home 15 (+ lines hidden at rest);
+  - travel 5 (C4's).
+- **verify:** every step passes except Lighthouse **performance**.
+  - `/` (dark): 76 (74 · 76 · 82, median of 3).
+  - `/about` (dark): 82.
+  - Everywhere: a11y 100, best practices 100, SEO 100. A11y by day: 100 / 100.
+  - The exit code is 1 on those two misses; see request 7.
 
 ## Requests
 ### 1. Root `package.json`: the verify script (Lane I)
@@ -73,9 +90,22 @@ Report: **docs/gates/a11y-1122.md** (pass/fail per check, both themes, contrast 
 - **Change:** in the bullets' "Letter" column, black on 4 5 6, B D F M, G and L/S. §4 should read: "one bold letter, white or near-black, whichever contrasts more with the fill (≥ 5:1 on every GTFS colour; `@dhruv/ui` ink.ts)".
 - **Blocking?** No.
 
-### 7. Optional: troika's worker probe (third party, nothing to change in the app)
+### 7. Lighthouse performance below the 85 budget (C2, the perf lane)
+- **What:** mobile Perf is **76 on `/`** (TBT 730–1,490 ms) and **82 on `/about`** (TBT ~750 ms). P6 measured 92/92 before the city final run. FCP and LCP are still 0.9 s and CLS is 0.
+  - The time goes to the three.js + troika chunk (1.05 MB, 1.5–2.4 s of scripting).
+  - It also goes to one React commit at t ≈ 5.6–6.3 s (440–730 ms long task): the scene mounting.
+- **Change:** C2's call: defer or split what mounts in that commit (C1's haze, C4's TripLayer, labels). The PERF-RUN approach of workers, idle mounts and precompute worked before.
+- **Re-check:** `node scripts/verify.mjs --skip-tests`.
+- **Blocking?** Yes, for `npm run verify` passing. Nothing else is blocked.
+
+### 8. Optional: troika's worker probe (third party, nothing to change in the app)
 - **What:** `troika-worker-utils` `supportsWorkers()` starts a worker from an empty blob and terminates it at once. That leaves one `blob:` script request that never reports finished, so Playwright's `networkidle` never settles. No network is involved, and it isn't a bug in the site.
 - **Change:** none. P3's specs use `trackRequests()` (http(s) only), so don't use `networkidle` in new specs.
 
 ## PROGRESS line
-{{PROGRESS}}
+```
+- **P3 QA (a11y both themes + tests + verify):** WCAG 2.2 AA pass in dark and light (docs/gates/a11y-1122.md).
+  - Fixes: bullet letters by contrast (ink.ts, ≥ 5:1 on every GTFS colour); page-reveal name in --sg-ink (1.3 → ≥ 3.2:1 by day); h1-focus fallback no longer steals focus; keyboard trips back to the map focus the zone key left; the phone sheet collapses on focus-out; zone keys clear of the sheet; scroll-padding under the fixed bars; map canvas aria-hidden; footer copy from content.
+  - Playwright 52/52 on a prod build: smoke, no-WebGL, no-JS, reduced motion, keyboard on C4's travel, a11y + axe both themes, home + "subway hidden at rest" pixel check, travel. The never-finishing request is troika's terminated blob-worker probe, not a bug.
+  - `scripts/verify.mjs`: typecheck, build, offline data checks, lock + next start, suite, Lighthouse. Lighthouse mobile a11y/BP/SEO 100; perf 76 (/) and 82 (/about) under the 85 budget → C2.
+```
