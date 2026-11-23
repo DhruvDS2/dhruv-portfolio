@@ -23,6 +23,7 @@ import * as THREE from "three"
 import { THEME, UNITS_PER_METRE } from "../../constants"
 import { themeUniforms } from "../../theme"
 import { DAY } from "./config"
+import { dayShadow } from "./state"
 import { GROUND_POINTS, groundRect, type GroundRect } from "./view"
 import { viewCamera, viewIsPerspective } from "../../view" // R4's shared view scale (decision 78)
 
@@ -98,20 +99,20 @@ export function DayLights({ maxHeightM, verticalScale, nightBackground }: {
     return { sun, hemi, sky, dome }
   }, [phone])
   useEffect(() => () => { parts.sun.dispose(); parts.sky.dispose(); parts.dome.dispose() }, [parts])
-  useEffect(() => { if (location.search.includes("r2debug")) (window as unknown as { __r2: unknown }).__r2 = { ...parts, gl, scene } }, [parts, gl, scene]) // R2-DEBUG
 
   // Shadows on, once: three's PCF (soft with shadow.radius). Only the day materials are lit, and they are
   // compiled after this; the night shaders don't read lights, so nothing else recompiles.
   useLayoutEffect(() => {
     gl.shadowMap.enabled = true
     gl.shadowMap.type = THREE.PCFShadowMap
+    gl.shadowMap.autoUpdate = false // redrawn on demand (state.ts dayShadow / a new fit), see below
   }, [gl])
 
   // Background: the sky gradient by day, the night colour otherwise (City.tsx's <color> by night).
   const night = useMemo(() => new THREE.Color(nightBackground), [nightBackground])
   const wasDay = useRef<boolean | null>(null)
 
-  const st = useRef({ g: { minX: 0, maxX: 0, minZ: 0, maxZ: 0 } as GroundRect, fp: new Float64Array(GROUND_POINTS * 2), dir: new THREE.Vector3(), size: 0 })
+  const st = useRef({ g: { minX: 0, maxX: 0, minZ: 0, maxZ: 0 } as GroundRect, fp: new Float64Array(GROUND_POINTS * 2), dir: new THREE.Vector3(), size: 0, fit: "" })
   useFrame(({ camera: r3fCamera }) => {
     const { sun, hemi, sky, dome } = parts
     const day = themeUniforms.uDay.value > 0.5
@@ -124,6 +125,7 @@ export function DayLights({ maxHeightM, verticalScale, nightBackground }: {
       wasDay.current = day
       scene.background = bg
     }
+    if (sun.visible !== day) dayShadow.dirty = true
     sun.visible = hemi.visible = day
     if (!day) return
     const s = st.current
@@ -177,6 +179,13 @@ export function DayLights({ maxHeightM, verticalScale, nightBackground }: {
     cam.near = Math.max(1, -maxZ - 500)
     cam.far = -minZ + 500
     cam.updateProjectionMatrix()
+    // Redraw the shadow map only when the fit moved or a caster changed.
+    const fit = `${cam.left.toFixed(1)},${cam.bottom.toFixed(1)},${s.size},${cam.near.toFixed(0)},${cam.far.toFixed(0)},${Math.round(cx)},${Math.round(cz)}`
+    if (fit !== s.fit || dayShadow.dirty) {
+      s.fit = fit
+      dayShadow.dirty = false
+      gl.shadowMap.needsUpdate = true
+    }
   })
 
   return (

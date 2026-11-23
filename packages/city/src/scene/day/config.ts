@@ -33,7 +33,7 @@ export const DAY = {
   // Screen-space sky behind the ground (an orthographic camera has no real horizon): the horizon tone is the
   // fog's day colour (THEME.light.haze), so the far ground fades into it seamlessly.
   sky: { zenith: "#8FB0D2", top: "#C3D6E8", mid: "#DCE5EE" },
-  env: { url: "/textures/env-canary-wharf-1k.hdr", intensity: 0.85 },
+  env: { url: "/textures/env-canary-wharf-256.hdr", intensity: 0.85 },
   textures: { brick: "/textures/brick.webp", stone: "/textures/stone.webp", panel: "/textures/panel.webp" },
   ortho: {
     url: "/ortho",

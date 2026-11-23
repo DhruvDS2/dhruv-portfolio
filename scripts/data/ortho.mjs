@@ -39,7 +39,7 @@
  *             all licensed as CC0, which is effectively Public Domain" — "You do not need to give credit",
  *             "You can use our assets for any purpose", "You can redistribute them".
  *   TEXTURES below: each id's 1k diffuse JPG → apps/web/public/textures/<file>.webp (512 px, q 82);
- *   the HDRI's 1k .hdr is copied as is (RGBE; three's HDRLoader reads it). Sizes are printed and checked
+ *   the HDRI's 1k .hdr is box-downsampled to 256 × 128 (flat RGBE; three's HDRLoader reads it). Sizes are printed and checked
  *   against ASSET_BUDGET.texturesMB (12 MB). ambientCG (CC0 too) has facade-with-window textures, but its
  *   downloads redirect to acg-download.struffelproductions.com, a host outside this run's allowlist, so
  *   the window grid is procedural (scene/day/buildingsDay.ts) and only the wall materials come from here.
@@ -61,7 +61,7 @@
  * JP2s; checked with PIL.features.check("jpg_2000")). Built with Python 3.14, numpy 2.5.3, Pillow 12.3.
  */
 import { createWriteStream, existsSync, statSync } from "fs"
-import { copyFile, mkdir, readFile } from "fs/promises"
+import { mkdir, readFile } from "fs/promises"
 import { createHash } from "crypto"
 import { spawnSync } from "child_process"
 import path from "path"
@@ -87,7 +87,7 @@ export const TEXTURES = [
   { id: "exterior_wall_cladding_02", map: "Diffuse", out: "brick.webp", role: "brick facades (red-brown brick)" },
   { id: "large_sandstone_blocks", map: "Diffuse", out: "stone.webp", role: "stone / limestone facades (beige)" },
   { id: "rectangular_facade_tiles_02", map: "Diffuse", out: "panel.webp", role: "post-war panel / spandrel facades (light concrete)" },
-  { id: "canary_wharf", map: "hdri", format: "hdr", out: "env-canary-wharf-1k.hdr", role: "environment map (glass reflections, image-based light)" },
+  { id: "canary_wharf", map: "hdri", format: "hdr", out: "env-canary-wharf-256.hdr", role: "environment map (glass reflections), box-downsampled 1k → 256 × 128" },
 ]
 
 // ASSET_BUDGET from the frozen constants (packages/city/src/constants.ts), read as text.
@@ -179,8 +179,12 @@ if (doTextures) {
     const md5 = createHash("md5").update(await readFile(src)).digest("hex")
     if (entry.md5 && md5 !== entry.md5) throw new Error(`${src}: md5 ${md5} ≠ ${entry.md5}`)
     const dest = path.join(TEXTURES_OUT, t.out)
-    if (fmt === "hdr") await copyFile(src, dest)
-    else {
+    if (fmt === "hdr") {
+      // 256 × 128 is plenty for blurry glass reflections, and three's PMREM of it is ~16× cheaper than of
+      // the 1k original (a long task on phones and in Lighthouse's software GL).
+      const r = spawnSync("python3", ["-I", path.join(ROOT, "scripts/data/ortho_tiles.py"), "hdr", "--src", src, "--out", dest, "--width", "256"], { stdio: "inherit" })
+      if (r.status !== 0) process.exit(r.status ?? 1)
+    } else {
       const r = spawnSync("python3", ["-I", path.join(ROOT, "scripts/data/ortho_tiles.py"), "texture", "--src", src, "--out", dest, "--size", "512"], { stdio: "inherit" })
       if (r.status !== 0) process.exit(r.status ?? 1)
     }

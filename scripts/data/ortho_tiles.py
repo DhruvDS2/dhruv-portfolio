@@ -4,6 +4,7 @@ ortho_tiles.py: the raster half of scripts/data/ortho.mjs (lane R2, REALISM RUN)
 
   python3 -I scripts/data/ortho_tiles.py tiles --zip <2018_Manhattan_Orthoimagery_jp2.zip> --out <public/ortho> --bounds <bounds.json>
   python3 -I scripts/data/ortho_tiles.py texture --src <in.jpg> --out <out.webp> --size 512
+  python3 -I scripts/data/ortho_tiles.py hdr --src <in.hdr> --out <out.hdr> --width 256   (box-downsampled HDRI)
   python3 -I scripts/data/ortho_tiles.py surround --bounds <bounds.json> --out <data-raw/ortho/surround>   (network)
 
 Needs Python 3 + numpy + Pillow with OpenJPEG (PIL.features.check("jpg_2000")); built with Python 3.14,
@@ -274,6 +275,65 @@ def cmd_surround(args):
     print(f"  surround: {total / 1e6:.0f} MB fetched")
 
 
+def read_rgbe(path):
+    """Radiance .hdr (new-style RLE or flat) -> float32 (h, w, 3)."""
+    data = open(path, "rb").read()
+    pos = 0
+    while True:  # header lines until the blank line, then the resolution line
+        end = data.index(b"\n", pos)
+        line = data[pos:end]
+        pos = end + 1
+        if line == b"":
+            break
+    end = data.index(b"\n", pos)
+    res = data[pos:end].split()
+    pos = end + 1
+    if res[0] != b"-Y" or res[2] != b"+X":
+        sys.exit(f"{path}: unsupported orientation {res}")
+    h, w = int(res[1]), int(res[3])
+    out = np.zeros((h, w, 4), np.uint8)
+    for y in range(h):
+        if data[pos] == 2 and data[pos + 1] == 2 and (data[pos + 2] << 8 | data[pos + 3]) == w:
+            pos += 4
+            for c in range(4):
+                x = 0
+                row = out[y, :, c]
+                while x < w:
+                    n = data[pos]; pos += 1
+                    if n > 128:
+                        row[x:x + n - 128] = data[pos]; pos += 1; x += n - 128
+                    else:
+                        row[x:x + n] = np.frombuffer(data, np.uint8, n, pos); pos += n; x += n
+        else:
+            out[y] = np.frombuffer(data, np.uint8, w * 4, pos).reshape(w, 4); pos += w * 4
+    e = out[..., 3].astype(np.float32)
+    f = np.where(e > 0, np.ldexp(1.0, (e - 136).astype(np.int32)), 0).astype(np.float32)
+    return out[..., :3].astype(np.float32) * f[..., None]
+
+
+def write_rgbe(path, img):
+    """float32 (h, w, 3) -> flat (uncompressed) Radiance .hdr, which three's HDRLoader reads."""
+    h, w = img.shape[:2]
+    m = img.max(-1)
+    mant, ex = np.frexp(m)
+    scale = np.where(m > 1e-32, mant * 256.0 / np.maximum(m, 1e-32), 0)
+    rgbe = np.zeros((h, w, 4), np.uint8)
+    rgbe[..., :3] = np.clip(img * scale[..., None], 0, 255).astype(np.uint8)
+    rgbe[..., 3] = np.where(m > 1e-32, ex + 128, 0).astype(np.uint8)
+    if rgbe[0, 0, 0] == 2 and rgbe[0, 0, 1] == 2:  # would read as an RLE scanline header
+        rgbe[0, 0, 0] = 3
+    with open(path, "wb") as fh:
+        fh.write(b"#?RADIANCE\nFORMAT=32-bit_rle_rgbe\n\n" + f"-Y {h} +X {w}\n".encode() + rgbe.tobytes())
+
+
+def cmd_hdr(args):
+    img = read_rgbe(args.src)
+    h, w = img.shape[:2]
+    k = w // args.width
+    small = img[: h // k * k, : w // k * k].reshape(h // k, k, w // k, k, 3).mean(axis=(1, 3))
+    write_rgbe(args.out, small.astype(np.float32))
+
+
 def cmd_texture(args):
     im = Image.open(args.src).convert("RGB")
     im = im.resize((args.size, args.size), Image.LANCZOS)
@@ -487,8 +547,12 @@ def main():
     x.add_argument("--src", required=True)
     x.add_argument("--out", required=True)
     x.add_argument("--size", type=int, default=512)
+    hd = sub.add_parser("hdr")
+    hd.add_argument("--src", required=True)
+    hd.add_argument("--out", required=True)
+    hd.add_argument("--width", type=int, default=256)
     a = ap.parse_args()
-    {"tiles": cmd_tiles, "texture": cmd_texture, "surround": cmd_surround}[a.cmd](a)
+    {"tiles": cmd_tiles, "texture": cmd_texture, "surround": cmd_surround, "hdr": cmd_hdr}[a.cmd](a)
 
 
 if __name__ == "__main__":

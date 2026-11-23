@@ -31,6 +31,7 @@ import { themeUniforms } from "../../theme"
 import { DAY } from "./config"
 import { roofProjection } from "./roofProjection"
 import { whenIdle } from "../landmarks/state"
+import { dayShadow } from "./state"
 
 /** The night material's uniform OBJECTS this material shares (Buildings.tsx `material.uniforms`). */
 export interface SharedBuildingUniforms {
@@ -388,6 +389,8 @@ export function useDayBuildings({ city, tiles, whole, parts, uniforms }: {
     const day = s.day
     if (!day) return
     const on = isDay && s.ready
+    // The shadows move while the buildings rise, and when the caster appears / goes.
+    if (on && (uniforms.uRise.value < 1 || !s.caster?.visible)) dayShadow.dirty = true
     if (s.caster) s.caster.visible = on
     const all = [whole, ...parts]
     if (on) {

@@ -10,8 +10,10 @@
 //     coarser one under the footprint are wanted; coarser tiles are drawn below finer ones (a small lift per
 //     zoom wins the depth test), so a view never has holes while the finer tiles stream in;
 //   - tiles load lazily (fetch → createImageBitmap, off the main thread; ≤ DAY.ortho.maxLoads at once,
-//     coarse and central first) into the layers of ONE THREE.DataArrayTexture (256² sRGB, mipmapped per
-//     layer, so no bleeding between tiles), LRU-evicted when the layers run out;
+//     coarse and central first) into the layers of ONE THREE.DataArrayTexture (256² sRGB, LRU-evicted when
+//     the layers run out). Each layer carries its own mip chain, made off the main thread by createImageBitmap's
+//     resize and uploaded level by level: no bleeding between tiles, and no generateMipmap over the whole
+//     array per upload (a long task in software GL and on phones);
 //   - one instanced quad per drawn tile (rect in scene metres from the tile's exact corners through the
 //     shared projection, layer, zoom) on three's MeshStandardMaterial: the morning sun, the soft shadows of
 //     the buildings and the fog land on the imagery like on everything else.
@@ -74,7 +76,8 @@ export function OrthoGround({ url = DAY.ortho.url }: { url?: string }) {
     array.format = THREE.RGBAFormat
     array.type = THREE.UnsignedByteType
     array.colorSpace = THREE.SRGBColorSpace
-    array.generateMipmaps = true
+    array.generateMipmaps = true    // allocates the mip levels (texStorage3D) …
+    array.mipmapsAutoUpdate = false // … which the uploads fill per layer (no whole-array generateMipmap)
     array.minFilter = THREE.LinearMipmapLinearFilter
     array.magFilter = THREE.LinearFilter
     array.wrapS = array.wrapT = THREE.ClampToEdgeWrapping
@@ -193,10 +196,11 @@ export function OrthoGround({ url = DAY.ortho.url }: { url?: string }) {
     slots: [] as (Slot | null)[],
     byKey: new Map<string, number>(),
     loading: new Set<string>(),
-    ready: [] as { key: string; z: number; rect: Slot["rect"]; bitmap: ImageBitmap }[],
+    ready: [] as { key: string; z: number; rect: Slot["rect"]; bitmaps: ImageBitmap[] }[],
     frame: 0,
     drawKey: "",
     projKey: "",
+    projAt: -Infinity,
     clear: new THREE.Color(),
     rectG: { minX: 0, maxX: 0, minZ: 0, maxZ: 0 } as GroundRect,
     src: new THREE.Texture(),
@@ -204,7 +208,7 @@ export function OrthoGround({ url = DAY.ortho.url }: { url?: string }) {
   })
   useEffect(() => { st.current.slots = new Array(slots).fill(null); st.current.byKey.clear() }, [slots, built])
   // Drop decoded bitmaps that never got uploaded.
-  useEffect(() => () => { for (const r of st.current.ready) r.bitmap.close(); st.current.ready.length = 0 }, [built])
+  useEffect(() => () => { for (const r of st.current.ready) for (const b of r.bitmaps) b.close(); st.current.ready.length = 0 }, [built])
 
   useFrame(({ camera: r3fCamera }) => {
     const s = st.current
@@ -231,12 +235,14 @@ export function OrthoGround({ url = DAY.ortho.url }: { url?: string }) {
           if (sl.used < s.frame - 1 && sl.used < oldest) { oldest = sl.used; k = i }
         }
       }
-      if (k < 0) { t.bitmap.close(); continue } // every layer is on screen: drop it (re-requested if still wanted)
+      if (k < 0) { for (const b of t.bitmaps) b.close(); continue } // every layer is on screen: drop it (re-requested if still wanted)
       const old = s.slots[k]
       if (old) s.byKey.delete(old.key)
-      s.src.image = t.bitmap
-      gl.copyTextureToTexture(s.src, built.array, null, s.dst.set(0, 0, k))
-      t.bitmap.close()
+      for (let level = 0; level < t.bitmaps.length; level++) { // the full tile, then its mips (256 → 1)
+        s.src.image = t.bitmaps[level]
+        gl.copyTextureToTexture(s.src, built.array, null, s.dst.set(0, 0, k), 0, level)
+        t.bitmaps[level].close()
+      }
       s.slots[k] = { key: t.key, z: t.z, rect: t.rect, used: s.frame }
       s.byKey.set(t.key, k)
       uploads++
@@ -294,7 +300,14 @@ export function OrthoGround({ url = DAY.ortho.url }: { url?: string }) {
       fetch(`${url}/${w.key}.webp`)
         .then(r => (r.ok ? r.blob() : Promise.reject(new Error(String(r.status)))))
         .then(b => createImageBitmap(b, { premultiplyAlpha: "none", colorSpaceConversion: "none" }))
-        .then(bitmap => { s.ready.push({ key: w.key, z: w.z, rect: [rx0, rz0, rx1, rz1], bitmap }); invalidate() })
+        .then(async full => {
+          const bitmaps = [full]
+          for (let size = TILE / 2; size >= 1; size /= 2) {
+            bitmaps.push(await createImageBitmap(full, { resizeWidth: size, resizeHeight: size, resizeQuality: "medium", premultiplyAlpha: "none", colorSpaceConversion: "none" }))
+          }
+          s.ready.push({ key: w.key, z: w.z, rect: [rx0, rz0, rx1, rz1], bitmaps })
+          invalidate()
+        })
         .catch(() => {})
         .finally(() => { s.loading.delete(w.key) })
     }
@@ -330,19 +343,22 @@ export function OrthoGround({ url = DAY.ortho.url }: { url?: string }) {
       const q = side / 16                                                   // and a snapped centre
       const pcx = Math.round(cx / q) * q, pcz = Math.round(cz / q) * q
       const pk = `${key}|${pcx}|${pcz}|${side}`
-      if (pk !== s.projKey) {
+      const now = performance.now()
+      if (pk !== s.projKey && now - s.projAt > 150) { // at most ~7 per second while the view or the tiles change
         s.projKey = pk
+        s.projAt = now
         const { projCam, projRT } = built
         projCam.left = -side / 2; projCam.right = side / 2; projCam.top = side / 2; projCam.bottom = -side / 2
         projCam.position.set(pcx, 3000, pcz)
         projCam.lookAt(pcx, 0, pcz)
         projCam.updateProjectionMatrix()
         projCam.updateMatrixWorld()
-        const prevRT = gl.getRenderTarget(), prevBg = scene.background, prevAuto = gl.shadowMap.autoUpdate
+        const prevRT = gl.getRenderTarget(), prevBg = scene.background, prevAuto = gl.shadowMap.autoUpdate, prevNeeds = gl.shadowMap.needsUpdate
         gl.getClearColor(s.clear)
         const prevAlpha = gl.getClearAlpha()
         scene.background = null
         gl.shadowMap.autoUpdate = false // this pass draws no lit material: don't redo the sun's shadow map for it
+        gl.shadowMap.needsUpdate = false
         gl.setRenderTarget(projRT)
         gl.setClearColor(0x000000, 0)
         gl.clear()
@@ -350,6 +366,7 @@ export function OrthoGround({ url = DAY.ortho.url }: { url?: string }) {
         gl.setRenderTarget(prevRT)
         gl.setClearColor(s.clear, prevAlpha)
         gl.shadowMap.autoUpdate = prevAuto
+        gl.shadowMap.needsUpdate = prevNeeds
         scene.background = prevBg
         roofProjection.uRoofProj.value = projRT.texture
         roofProjection.uRoofProjRect.value.set(pcx - side / 2, pcz - side / 2, pcx + side / 2, pcz + side / 2)

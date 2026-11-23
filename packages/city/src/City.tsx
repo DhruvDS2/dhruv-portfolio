@@ -291,11 +291,11 @@ export function City({
   // Lane R2: the orthoimagery ground mounts the first time the day look is shown (then stays, hidden by night).
   const [dayUsed, setDayUsed] = useState(day)
   useEffect(() => { if (day) setDayUsed(true) }, [day])
-  // Lane R2 (day = "Google Earth morning"): by day the planes are the fog's haze, no grid and no slab edge,
-  // so where the orthoimagery fades out the ground melts into the atmosphere instead of a gridded slab.
+  // Lane R2 (day = "Google Earth morning"): by day the planes draw nothing (no fill, grid or slab edge), so
+  // where the orthoimagery fades out the ground melts into the sky / haze instead of a gridded slab.
   const look = {
     planeColor: tune?.planeColor ?? (day ? THEME.light.haze : COLORS.planeFill),
-    planeOpacity: tune?.planeOpacity ?? (day ? 1 : COLORS.planeFillOpacity),
+    planeOpacity: tune?.planeOpacity ?? (day ? 0 : COLORS.planeFillOpacity),
     gridColor: tune?.gridColor ?? (day ? THEME.light.ink : "#ffffff"),
     gridL1: tune?.gridL1 ?? (day ? 0 : COLORS.gridL1),
     gridL2: tune?.gridL2 ?? (day ? 0 : COLORS.gridL2),
