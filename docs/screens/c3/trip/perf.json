@@ -1,0 +1,400 @@
+{
+  "when": "2026-11-23T02:40:44.920Z",
+  "base": "http://localhost:3321",
+  "mode": "chromium new-headless (ANGLE/Metal GPU)",
+  "note": "window.__cityPerf: draw calls of the DOM canvas (previous frame), fps over 500 ms windows; trip = samples while <html data-station-phase=ride> (separate, ride, rejoin)",
+  "runs": [
+    {
+      "viewport": "desktop",
+      "id": "about-experience",
+      "rest": {
+        "calls": [
+          31,
+          31
+        ],
+        "fps": [
+          60,
+          60
+        ]
+      },
+      "trip": {
+        "calls": [
+          19,
+          36
+        ],
+        "fps": [
+          54,
+          60
+        ]
+      },
+      "all": {
+        "calls": [
+          19,
+          36
+        ],
+        "fps": [
+          30,
+          60
+        ]
+      },
+      "samples": {
+        "rest": [
+          {
+            "t": 102,
+            "phase": "rest",
+            "calls": 31,
+            "fps": 60
+          },
+          {
+            "t": 407,
+            "phase": "rest",
+            "calls": 31,
+            "fps": 60
+          },
+          {
+            "t": 914,
+            "phase": "rest",
+            "calls": 31,
+            "fps": 60
+          },
+          {
+            "t": 1419,
+            "phase": "rest",
+            "calls": 31,
+            "fps": 60
+          },
+          {
+            "t": 1926,
+            "phase": "rest",
+            "calls": 31,
+            "fps": 60
+          },
+          {
+            "t": 2431,
+            "phase": "rest",
+            "calls": 31,
+            "fps": 60
+          },
+          {
+            "t": 2936,
+            "phase": "rest",
+            "calls": 31,
+            "fps": 60
+          }
+        ],
+        "during": [
+          {
+            "t": 102,
+            "phase": "ride",
+            "calls": 31,
+            "fps": 60
+          },
+          {
+            "t": 303,
+            "phase": "ride",
+            "calls": 31,
+            "fps": 54
+          },
+          {
+            "t": 838,
+            "phase": "ride",
+            "calls": 36,
+            "fps": 56
+          },
+          {
+            "t": 1346,
+            "phase": "ride",
+            "calls": 36,
+            "fps": 60
+          },
+          {
+            "t": 1818,
+            "phase": "ride",
+            "calls": 36,
+            "fps": 56
+          },
+          {
+            "t": 2324,
+            "phase": "ride",
+            "calls": 36,
+            "fps": 60
+          },
+          {
+            "t": 2830,
+            "phase": "ride",
+            "calls": 36,
+            "fps": 60
+          },
+          {
+            "t": 3338,
+            "phase": "ride",
+            "calls": 36,
+            "fps": 60
+          },
+          {
+            "t": 3843,
+            "phase": "ride",
+            "calls": 19,
+            "fps": 60
+          },
+          {
+            "t": 4349,
+            "phase": "ride",
+            "calls": 19,
+            "fps": 60
+          },
+          {
+            "t": 4856,
+            "phase": "dive",
+            "calls": 19,
+            "fps": 60
+          },
+          {
+            "t": 5378,
+            "phase": "fold",
+            "calls": 19,
+            "fps": 60
+          },
+          {
+            "t": 5893,
+            "phase": "fold",
+            "calls": 19,
+            "fps": 54
+          },
+          {
+            "t": 6402,
+            "phase": "fold",
+            "calls": 19,
+            "fps": 48
+          },
+          {
+            "t": 6908,
+            "phase": "rest",
+            "calls": 19,
+            "fps": 30
+          },
+          {
+            "t": 7415,
+            "phase": "rest",
+            "calls": 19,
+            "fps": 30
+          },
+          {
+            "t": 7921,
+            "phase": "rest",
+            "calls": 19,
+            "fps": 30
+          },
+          {
+            "t": 8426,
+            "phase": "rest",
+            "calls": 19,
+            "fps": 30
+          },
+          {
+            "t": 9034,
+            "phase": "rest",
+            "calls": 19,
+            "fps": 30
+          }
+        ]
+      }
+    },
+    {
+      "viewport": "phone",
+      "id": "about-experience",
+      "rest": {
+        "calls": [
+          31,
+          31
+        ],
+        "fps": [
+          60,
+          60
+        ]
+      },
+      "trip": {
+        "calls": [
+          19,
+          36
+        ],
+        "fps": [
+          56,
+          61
+        ]
+      },
+      "all": {
+        "calls": [
+          19,
+          36
+        ],
+        "fps": [
+          30,
+          61
+        ]
+      },
+      "samples": {
+        "rest": [
+          {
+            "t": 101,
+            "phase": "rest",
+            "calls": 31,
+            "fps": 60
+          },
+          {
+            "t": 404,
+            "phase": "rest",
+            "calls": 31,
+            "fps": 60
+          },
+          {
+            "t": 913,
+            "phase": "rest",
+            "calls": 31,
+            "fps": 60
+          },
+          {
+            "t": 1418,
+            "phase": "rest",
+            "calls": 31,
+            "fps": 60
+          },
+          {
+            "t": 1924,
+            "phase": "rest",
+            "calls": 31,
+            "fps": 60
+          },
+          {
+            "t": 2432,
+            "phase": "rest",
+            "calls": 31,
+            "fps": 60
+          },
+          {
+            "t": 2938,
+            "phase": "rest",
+            "calls": 31,
+            "fps": 60
+          }
+        ],
+        "during": [
+          {
+            "t": 101,
+            "phase": "ride",
+            "calls": 31,
+            "fps": 60
+          },
+          {
+            "t": 405,
+            "phase": "ride",
+            "calls": 31,
+            "fps": 56
+          },
+          {
+            "t": 915,
+            "phase": "ride",
+            "calls": 36,
+            "fps": 56
+          },
+          {
+            "t": 1421,
+            "phase": "ride",
+            "calls": 36,
+            "fps": 59
+          },
+          {
+            "t": 1929,
+            "phase": "ride",
+            "calls": 24,
+            "fps": 61
+          },
+          {
+            "t": 2448,
+            "phase": "ride",
+            "calls": 24,
+            "fps": 60
+          },
+          {
+            "t": 2954,
+            "phase": "ride",
+            "calls": 24,
+            "fps": 60
+          },
+          {
+            "t": 3461,
+            "phase": "ride",
+            "calls": 19,
+            "fps": 60
+          },
+          {
+            "t": 3964,
+            "phase": "dive",
+            "calls": 19,
+            "fps": 60
+          },
+          {
+            "t": 4470,
+            "phase": "dive",
+            "calls": 19,
+            "fps": 60
+          },
+          {
+            "t": 4928,
+            "phase": "fold",
+            "calls": 19,
+            "fps": 58
+          },
+          {
+            "t": 5534,
+            "phase": "fold",
+            "calls": 19,
+            "fps": 56
+          },
+          {
+            "t": 6041,
+            "phase": "fold",
+            "calls": 19,
+            "fps": 40
+          },
+          {
+            "t": 6447,
+            "phase": "rest",
+            "calls": 19,
+            "fps": 30
+          },
+          {
+            "t": 7054,
+            "phase": "rest",
+            "calls": 19,
+            "fps": 30
+          },
+          {
+            "t": 7560,
+            "phase": "rest",
+            "calls": 19,
+            "fps": 30
+          },
+          {
+            "t": 8065,
+            "phase": "rest",
+            "calls": 19,
+            "fps": 30
+          },
+          {
+            "t": 8572,
+            "phase": "rest",
+            "calls": 19,
+            "fps": 30
+          },
+          {
+            "t": 9078,
+            "phase": "rest",
+            "calls": 19,
+            "fps": 30
+          }
+        ]
+      }
+    }
+  ]
+}

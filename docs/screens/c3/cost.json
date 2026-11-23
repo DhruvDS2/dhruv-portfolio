@@ -1,0 +1,133 @@
+{
+ "note": "uncapped frame rate (--disable-gpu-vsync --disable-frame-rate-limit), 1440x900 dsf 1 and 390x844 dsf 2; median frame time over the window",
+ "runs": {
+  "desktop overview-glow": [
+   {
+    "frames": 1486,
+    "fps": 371,
+    "msMedian": 2.7,
+    "msP90": 2.8,
+    "drawCallsMedian": 31
+   },
+   {
+    "frames": 825,
+    "fps": 197,
+    "msMedian": 4.4,
+    "msP90": 7.7,
+    "drawCallsMedian": 31
+   }
+  ],
+  "desktop overview-noglow": [
+   {
+    "frames": 1724,
+    "fps": 428,
+    "msMedian": 2.6,
+    "msP90": 3.8,
+    "drawCallsMedian": 19
+   },
+   {
+    "frames": 1071,
+    "fps": 262,
+    "msMedian": 3.4,
+    "msP90": 5.5,
+    "drawCallsMedian": 19
+   }
+  ],
+  "desktop esb-glow": [
+   {
+    "frames": 1026,
+    "fps": 235,
+    "msMedian": 4,
+    "msP90": 5.9,
+    "drawCallsMedian": 31
+   },
+   {
+    "frames": 764,
+    "fps": 187,
+    "msMedian": 5,
+    "msP90": 7.5,
+    "drawCallsMedian": 31
+   }
+  ],
+  "desktop esb-noglow": [
+   {
+    "frames": 998,
+    "fps": 244,
+    "msMedian": 3.8,
+    "msP90": 5.7,
+    "drawCallsMedian": 19
+   },
+   {
+    "frames": 995,
+    "fps": 248,
+    "msMedian": 3.9,
+    "msP90": 5.3,
+    "drawCallsMedian": 19
+   }
+  ],
+  "mobile overview-glow": [
+   {
+    "frames": 779,
+    "fps": 193,
+    "msMedian": 5,
+    "msP90": 6.3,
+    "drawCallsMedian": 31
+   },
+   {
+    "frames": 786,
+    "fps": 195,
+    "msMedian": 5,
+    "msP90": 6.3,
+    "drawCallsMedian": 31
+   }
+  ],
+  "mobile overview-noglow": [
+   {
+    "frames": 1079,
+    "fps": 269,
+    "msMedian": 3.4,
+    "msP90": 5,
+    "drawCallsMedian": 19
+   },
+   {
+    "frames": 1145,
+    "fps": 282,
+    "msMedian": 3.3,
+    "msP90": 4.7,
+    "drawCallsMedian": 19
+   }
+  ],
+  "mobile esb-glow": [
+   {
+    "frames": 745,
+    "fps": 186,
+    "msMedian": 5.2,
+    "msP90": 6.5,
+    "drawCallsMedian": 31
+   },
+   {
+    "frames": 790,
+    "fps": 195,
+    "msMedian": 5,
+    "msP90": 6.3,
+    "drawCallsMedian": 31
+   }
+  ],
+  "mobile esb-noglow": [
+   {
+    "frames": 1107,
+    "fps": 263,
+    "msMedian": 3.5,
+    "msP90": 5.1,
+    "drawCallsMedian": 19
+   },
+   {
+    "frames": 1053,
+    "fps": 263,
+    "msMedian": 3.7,
+    "msP90": 5,
+    "drawCallsMedian": 19
+   }
+  ]
+ }
+}

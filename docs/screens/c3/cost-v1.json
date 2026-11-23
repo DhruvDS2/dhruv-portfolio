@@ -1,0 +1,133 @@
+{
+ "note": "DROPPED v1 (canvas copied twice per frame for the depth mask), same method as cost.json; overview-noglow appears in both source runs",
+ "runs": {
+  "desktop overview-noglow": [
+   {
+    "frames": 1161,
+    "fps": 288,
+    "msMedian": 3.7,
+    "msP90": 4.5,
+    "drawCallsMedian": 24
+   },
+   {
+    "frames": 1079,
+    "fps": 268,
+    "msMedian": 3.6,
+    "msP90": 4.8,
+    "drawCallsMedian": 24
+   }
+  ],
+  "desktop esb-glow": [
+   {
+    "frames": 1103,
+    "fps": 275,
+    "msMedian": 3.8,
+    "msP90": 4,
+    "drawCallsMedian": 35
+   },
+   {
+    "frames": 650,
+    "fps": 162,
+    "msMedian": 6.1,
+    "msP90": 7.5,
+    "drawCallsMedian": 35
+   }
+  ],
+  "desktop esb-noglow": [
+   {
+    "frames": 1630,
+    "fps": 407,
+    "msMedian": 2.5,
+    "msP90": 2.6,
+    "drawCallsMedian": 24
+   },
+   {
+    "frames": 966,
+    "fps": 239,
+    "msMedian": 4,
+    "msP90": 5.8,
+    "drawCallsMedian": 24
+   }
+  ],
+  "mobile overview-noglow": [
+   {
+    "frames": 1068,
+    "fps": 266,
+    "msMedian": 3.5,
+    "msP90": 4.9,
+    "drawCallsMedian": 24
+   },
+   {
+    "frames": 1144,
+    "fps": 284,
+    "msMedian": 3.5,
+    "msP90": 3.8,
+    "drawCallsMedian": 24
+   }
+  ],
+  "mobile esb-glow": [
+   {
+    "frames": 455,
+    "fps": 113,
+    "msMedian": 8.6,
+    "msP90": 11.7,
+    "drawCallsMedian": 35
+   },
+   {
+    "frames": 517,
+    "fps": 129,
+    "msMedian": 7.6,
+    "msP90": 10,
+    "drawCallsMedian": 35
+   }
+  ],
+  "mobile esb-noglow": [
+   {
+    "frames": 881,
+    "fps": 219,
+    "msMedian": 4.5,
+    "msP90": 6.1,
+    "drawCallsMedian": 24
+   },
+   {
+    "frames": 974,
+    "fps": 242,
+    "msMedian": 4.2,
+    "msP90": 5.7,
+    "drawCallsMedian": 24
+   }
+  ],
+  "desktop overview-glow": [
+   {
+    "frames": 765,
+    "fps": 190,
+    "msMedian": 5.3,
+    "msP90": 7,
+    "drawCallsMedian": 35
+   },
+   {
+    "frames": 545,
+    "fps": 135,
+    "msMedian": 6.9,
+    "msP90": 10.7,
+    "drawCallsMedian": 35
+   }
+  ],
+  "mobile overview-glow": [
+   {
+    "frames": 532,
+    "fps": 132,
+    "msMedian": 7.1,
+    "msP90": 10.1,
+    "drawCallsMedian": 35
+   },
+   {
+    "frames": 567,
+    "fps": 141,
+    "msMedian": 6.9,
+    "msP90": 8.4,
+    "drawCallsMedian": 35
+   }
+  ]
+ }
+}
