@@ -398,7 +398,10 @@
     display: flex; flex-direction: column; align-items: flex-start; gap: 8px; margin: 0; pointer-events: auto;
   }
   @media (min-width: 768px) { .sg-zonekeys { left: 80px; right: auto; bottom: 32px; } }
-  .sg-zonekeys:not(:focus-within) {
+  /* Also folded away while a trip runs (html[data-station-phase]): the key that started it keeps
+     focus, but the strip must not sit under the ride HUD (lane P3). Focus moves on at FOLD end. */
+  .sg-zonekeys:not(:focus-within),
+  html[data-station-phase] .sg-zonekeys {
     width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
   }
   /* Solid backing: the hint sits over the live map, so its 5.2:1 must not depend on the scene. */

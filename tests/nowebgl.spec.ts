@@ -40,6 +40,21 @@ test.describe("no WebGL", () => {
     expect(w.external).toEqual([])
   })
 
+  test("light theme: the page palette follows, the poster still covers the map's box", async ({ page, baseURL }) => {
+    await page.emulateMedia({ colorScheme: "light" })
+    const w = watchPage(page, baseURL!)
+    await page.goto("/about", { waitUntil: "load" })
+    await expect(page.locator("html")).toHaveAttribute("data-webgl", "off")
+    await expect(page.locator("html")).toHaveAttribute("data-theme", "light")
+    expect(await page.evaluate(() => getComputedStyle(document.body).backgroundColor)).toBe("rgb(228, 232, 236)")
+    await expect(page.locator('[data-poster="section"]').first()).toBeVisible()
+    await expect(page.locator("canvas")).toHaveCount(0)
+    // The toggle still works without WebGL.
+    await page.getByRole("banner").getByRole("button", { name: "Light mode" }).click()
+    await expect(page.locator("html")).toHaveAttribute("data-theme", "dark")
+    expect(w.errors).toEqual([])
+  })
+
   test("phone: the bottom sheet navigates", async ({ page, baseURL }) => {
     await page.setViewportSize(PHONE)
     const w = watchPage(page, baseURL!)

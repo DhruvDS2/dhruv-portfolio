@@ -24,7 +24,7 @@ function ChapterStop({ c, first, last }: { c: Chapter; first: boolean; last: boo
       id={`chapter-${c.id}`}
       data-chapter={c.id}
       aria-current={c.current ? "location" : undefined}
-      className="relative grid scroll-mt-28 grid-cols-[24px_20px_minmax(0,1fr)] gap-x-3 transition-colors duration-300 target:bg-[rgb(var(--sg-line-rgb)/0.04)] data-[active]:bg-[rgb(var(--sg-line-rgb)/0.04)] motion-reduce:transition-none md:grid-cols-[32px_24px_minmax(0,1fr)_128px] md:gap-x-5"
+      className="relative grid scroll-mt-6 grid-cols-[24px_20px_minmax(0,1fr)] gap-x-3 transition-colors duration-300 target:bg-[rgb(var(--sg-line-rgb)/0.04)] data-[active]:bg-[rgb(var(--sg-line-rgb)/0.04)] motion-reduce:transition-none md:grid-cols-[32px_24px_minmax(0,1fr)_128px] md:gap-x-5"
     >
       <span aria-hidden="true" className={`${LABEL} pt-[9px] text-right`}>{pad2(c.index)}</span>
 

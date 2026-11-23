@@ -187,3 +187,32 @@ export async function tabStops(page: Page, max: number, key = "Tab"): Promise<(F
   }
   return stops
 }
+
+/**
+ * Network quiet without `networkidle`: Playwright's networkidle never settles here because the
+ * scene's module workers are created from blob: URLs, and the worker script "request" of a blob:
+ * worker never gets a finished event (lane P3, docs/gates/a11y-1122.md §6). This tracks the page's
+ * own http(s) requests and resolves once none has been in flight for `quietMs` (or after `maxMs`).
+ * Call it once per page, before the first goto; then `await quiet()` after each navigation.
+ */
+export function trackRequests(page: Page, { quietMs = 500, maxMs = 8_000 } = {}) {
+  const inflight = new Set<Request>()
+  const http = (r: Request) => /^https?:/.test(r.url())
+  page.on("request", (r) => { if (http(r)) inflight.add(r) })
+  const done = (r: Request) => { inflight.delete(r) }
+  page.on("requestfinished", done)
+  page.on("requestfailed", done)
+  page.on("framenavigated", (f) => { if (f === page.mainFrame()) for (const r of [...inflight]) if (r.frame() !== f || r.isNavigationRequest()) inflight.delete(r) })
+  return async function quiet(): Promise<string[]> {
+    const until = Date.now() + maxMs
+    let calmSince = inflight.size ? 0 : Date.now()
+    while (Date.now() < until) {
+      if (inflight.size === 0) {
+        if (!calmSince) calmSince = Date.now()
+        if (Date.now() - calmSince >= quietMs) return []
+      } else calmSince = 0
+      await page.waitForTimeout(100)
+    }
+    return [...inflight].map((r) => r.url())
+  }
+}

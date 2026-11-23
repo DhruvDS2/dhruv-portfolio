@@ -15,8 +15,9 @@
  *                                <repo>/.worktrees/.devserver.lock (one server across all lanes)
  *   5. Playwright                the whole tests/ suite against it (BASE_URL)
  *   6. Lighthouse                mobile preset (simulated 4× CPU, slow 4G), Playwright's Chromium:
- *                                "/" and "/about" against the TASKS M3 budgets (perf ≥ 85, a11y ≥ 95,
- *                                best practices ≥ 95, SEO ≥ 95); a11y ≥ 95 on every other section page
+ *                                "/" and "/about" (night theme, ?theme=dark) against the TASKS M3 budgets
+ *                                (perf ≥ 85, a11y ≥ 95, best practices ≥ 95, SEO ≥ 95), and a11y ≥ 95 by day
+ *                                on both (--lh-all: also every other section page in both themes)
  *   7. teardown                  stops the server by its port, removes the lock (only if it took it)
  *   8. summary                   one line per step; exit 1 if anything failed
  *
@@ -26,6 +27,7 @@
  *   --skip-tests        skip step 5          --grep <re>   only the Playwright tests matching <re>
  *   --skip-lighthouse   skip step 6          --lh-runs N   runs per route for the budgets (median; default 1,
  *                                                          and a perf miss on 1 run is re-run twice)
+ *   --lh-all            Lighthouse a11y on every section page in both themes too
  *   --port N            server port (default: a free one; 3200 is refused)
  *   --owner NAME        written to <lock>/owner (default "verify")
  *   --have-lock         the caller already holds the lock: don't take or remove it
@@ -57,8 +59,12 @@ const OWNER = opt("owner", "verify")
 const LH_RUNS = Math.max(1, Number(opt("lh-runs", "1")) || 1)
 const LOCK_WAIT_S = Number(opt("lock-wait", "1800")) || 1800
 const BUDGET = { performance: 85, accessibility: 95, "best-practices": 95, seo: 95 }
+// Themes (city final run, decision 7): the site follows prefers-color-scheme on a first visit and
+// Lighthouse's Chrome reports "light", so each run names its theme with C5's one-visit `?theme=`
+// override (never saved). Budgets run in the night look (the identity); a11y also runs by day.
 const BUDGET_ROUTES = ["/", "/about"]
 const A11Y_ROUTES = ["/projects", "/experience", "/interests", "/life", "/say-hi"]
+const withTheme = (route, theme) => `${route}?theme=${theme}`
 
 // ── output ───────────────────────────────────────────────────────────────────
 const results = [] // { step, ok, detail, ms }
@@ -90,6 +96,17 @@ net.Socket.prototype.connect = function (...a) {
   return connect.apply(this, a);
 };`)
 const node = (script, args = []) => run(process.execPath, ["--import", OFFLINE, script, ...args])
+/** Like node(), but tees stderr so a missing git-ignored raw input (data-raw/…) can be told from a failure. */
+function nodeTee(script, args = []) {
+  return new Promise((resolve) => {
+    let err = ""
+    const p = spawn(process.execPath, ["--import", OFFLINE, script, ...args], { cwd: ROOT, stdio: ["ignore", "inherit", "pipe"] })
+    p.stderr.on("data", (b) => { err += b; process.stderr.write(b) })
+    p.on("exit", (code) => resolve({ code: code ?? 1, err }))
+    p.on("error", () => resolve({ code: 127, err }))
+  })
+}
+const missingRaw = (err) => err.match(/(data-raw\/[\w./-]+) missing/)?.[1] ?? null
 
 // ── the lock ─────────────────────────────────────────────────────────────────
 function lockPath() {
@@ -119,7 +136,7 @@ async function takeLock() {
         said = true
       }
       if (Date.now() > until) return false
-      await new Promise((r) => setTimeout(r, 10_000))
+      await new Promise((r) => setTimeout(r, 500))
     }
   }
 }
@@ -203,8 +220,10 @@ async function chromePath() {
   return chromium.executablePath()
 }
 async function lighthouse(base, route, categories, tag) {
-  const name = route === "/" ? "home" : route.replace(/\//g, "_").replace(/^_/, "")
+  const name = (route.split("?")[0] === "/" ? "home" : route.split("?")[0].replace(/\//g, "_").replace(/^_/, "")) + (route.includes("theme=light") ? "-light" : "")
   const file = path.join(OUT, `lh-${name}-${tag}.json`)
+  // Machine load next to every number (simulated throttling still shifts with a busy CPU).
+  const load = os.loadavg()[0].toFixed(1)
   const code = await run(path.join(BIN, "lighthouse"), [
     base + route, `--only-categories=${categories.join(",")}`, "--output=json", `--output-path=${file}`, "--quiet",
     "--chrome-flags=--headless=new",
@@ -215,7 +234,7 @@ async function lighthouse(base, route, categories, tag) {
   const failed = Object.values(j.categories)
     .filter((c) => c.id === "accessibility")
     .flatMap((c) => c.auditRefs.filter((r) => r.weight > 0 && j.audits[r.id]?.score === 0).map((r) => r.id))
-  return { route, scores, failedA11y: failed, tbt: j.audits["total-blocking-time"]?.displayValue, lcp: j.audits["largest-contentful-paint"]?.displayValue }
+  return { route, scores, failedA11y: failed, tbt: j.audits["total-blocking-time"]?.displayValue, lcp: j.audits["largest-contentful-paint"]?.displayValue, load }
 }
 const median = (xs) => { const s = [...xs].sort((a, b) => a - b); return s[Math.floor(s.length / 2)] }
 
@@ -238,7 +257,10 @@ async function main() {
     let s = Date.now()
     record("data: travel selfcheck", (await node("packages/city/src/travel/selfcheck.mjs")) === 0, "", s)
     s = Date.now()
-    record("data: check-orientation", (await node("scripts/data/check-orientation.mjs")) === 0, "", s)
+    const co = await nodeTee("scripts/data/check-orientation.mjs")
+    const raw = co.code !== 0 ? missingRaw(co.err) : null
+    if (raw) record("data: check-orientation", null, `${raw} not present (git-ignored raw data; copy it from a checkout that ran npm run data)`, s)
+    else record("data: check-orientation", co.code === 0, co.code ? `exit ${co.code}` : "", s)
     s = Date.now()
     const tmpGlobe = path.join(os.tmpdir(), `verify-globe-${process.pid}.bin`)
     const g = await node("scripts/data/globe.mjs", ["--out", tmpGlobe, "--quiet"])
@@ -306,25 +328,33 @@ async function main() {
       s = Date.now()
       const cats = Object.keys(BUDGET)
       const runs = []
-      for (let i = 0; i < LH_RUNS; i++) { const r = await lighthouse(base, route, cats, `run${i + 1}`); if (r) runs.push(r) }
+      const url = withTheme(route, "dark")
+      for (let i = 0; i < LH_RUNS; i++) { const r = await lighthouse(base, url, cats, `run${i + 1}`); if (r) runs.push(r) }
       if (runs.length === 1 && runs[0].scores.performance < BUDGET.performance) {
         log(`${route}: performance ${runs[0].scores.performance} on one run; two more for the median`)
-        for (let i = 1; i < 3; i++) { const r = await lighthouse(base, route, cats, `run${i + 1}`); if (r) runs.push(r) }
+        for (let i = 1; i < 3; i++) { const r = await lighthouse(base, url, cats, `run${i + 1}`); if (r) runs.push(r) }
       }
       if (!runs.length) { record(`lighthouse ${route}`, false, "lighthouse did not run", s); continue }
       const med = Object.fromEntries(cats.map((c) => [c, median(runs.map((r) => r.scores[c]))]))
       const miss = cats.filter((c) => med[c] < BUDGET[c])
       const a11yFails = [...new Set(runs.flatMap((r) => r.failedA11y))]
-      record(`lighthouse ${route}`, miss.length === 0,
+      record(`lighthouse ${route} (dark)`, miss.length === 0,
         `perf ${med.performance} · a11y ${med.accessibility} · BP ${med["best-practices"]} · SEO ${med.seo}` +
-        ` (${runs.length} run${runs.length > 1 ? "s, median" : ""}; TBT ${runs.map((r) => r.tbt).join("/")})` +
+        ` (${runs.length} run${runs.length > 1 ? "s, median" : ""}; TBT ${runs.map((r) => r.tbt).join("/")}; load ${runs.map((r) => r.load).join("/")} on ${os.cpus().length} cores)` +
         (miss.length ? ` · under budget: ${miss.join(", ")}` : "") + (a11yFails.length ? ` · a11y audits failing: ${a11yFails.join(", ")}` : ""), s)
     }
-    for (const route of A11Y_ROUTES) {
+    // By default only the day look of the budget routes; --lh-all adds every other section in both
+    // themes (the Playwright a11y suite already runs axe on all of them in both themes).
+    const a11yRuns = [
+      ...BUDGET_ROUTES.map((r) => [r, "light"]),
+      ...(flag("lh-all") ? A11Y_ROUTES.flatMap((r) => [[r, "dark"], [r, "light"]]) : []),
+    ]
+    for (const [route, theme] of a11yRuns) {
       s = Date.now()
-      const r = await lighthouse(base, route, ["accessibility"], "a11y")
-      if (!r) { record(`lighthouse a11y ${route}`, false, "lighthouse did not run", s); continue }
-      record(`lighthouse a11y ${route}`, r.scores.accessibility >= BUDGET.accessibility,
+      const r = await lighthouse(base, withTheme(route, theme), ["accessibility"], "a11y")
+      const step = `lighthouse a11y ${route} (${theme})`
+      if (!r) { record(step, false, "lighthouse did not run", s); continue }
+      record(step, r.scores.accessibility >= BUDGET.accessibility,
         `a11y ${r.scores.accessibility}${r.failedA11y.length ? ` · failing: ${r.failedA11y.join(", ")}` : ""}`, s)
     }
   }
@@ -337,7 +367,7 @@ if (crashed) record("verify", false, crashed.stack ?? String(crashed), Date.now(
 
 // 8. summary
 const failed = results.filter((r) => r.ok === false)
-const lines = results.map((r) => `  ${r.ok ? "PASS" : r.ok === null ? "SKIP" : "FAIL"}  ${r.step.padEnd(28)} ${(r.ms / 1000).toFixed(1).padStart(6)} s  ${r.detail ?? ""}`)
+const lines = results.map((r) => `  ${r.ok ? "PASS" : r.ok === null ? "SKIP" : "FAIL"}  ${r.step.padEnd(38)} ${(r.ms / 1000).toFixed(1).padStart(6)} s  ${r.detail ?? ""}`)
 console.log(`\n[verify] summary (${((Date.now() - t0) / 1000).toFixed(0)} s)\n${lines.join("\n")}\n[verify] ${failed.length ? `${failed.length} FAILED` : "ALL PASSED"}`)
 writeFileSync(path.join(OUT, "summary.json"), JSON.stringify({ at: new Date().toISOString(), results }, null, 1) + "\n")
 process.exit(failed.length ? 1 : 0)

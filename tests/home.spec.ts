@@ -214,3 +214,61 @@ test.describe("theme without JavaScript", () => {
     })
   }
 })
+
+// Lines hidden at rest (city final run, decision 3; C4): on "/" at rest the subway network, the
+// trains and the entrances are not drawn. Checked by pixels: the map at rest is grayscale apart
+// from the teal zones/markers, the red "you are here" ring and the yellow notice badge, so a
+// count of saturated blue, purple, orange and lime pixels (the hues of the A C E, 7, B D F M, J Z
+// and G lines) must be ~0 at rest. Positive control: the same count mid-ride, when the network
+// shows at 45% and the route draws itself, must be far higher (else the detector proves nothing).
+type TravelHook = { start(p: string, o: object): Promise<{ segments: { name: string; start: number; end: number }[] } | null>; seek(s: number): void; play(): void }
+async function linePixels(page: Page, clip: { x: number; y: number; width: number; height: number }) {
+  const png = (await page.screenshot({ clip })).toString("base64")
+  return page.evaluate(async (b64) => {
+    const img = new Image()
+    img.src = `data:image/png;base64,${b64}`
+    await img.decode()
+    const c = document.createElement("canvas")
+    c.width = img.width
+    c.height = img.height
+    const g = c.getContext("2d")!
+    g.drawImage(img, 0, 0)
+    const d = g.getImageData(0, 0, c.width, c.height).data
+    let n = 0
+    for (let i = 0; i < d.length; i += 4) {
+      const r = d[i]! / 255, gr = d[i + 1]! / 255, b = d[i + 2]! / 255
+      const max = Math.max(r, gr, b), min = Math.min(r, gr, b), delta = max - min
+      if (max < 0.2 || delta / max < 0.5) continue // dark or not saturated
+      let h = 0
+      if (max === r) h = 60 * (((gr - b) / delta) % 6)
+      else if (max === gr) h = 60 * ((b - r) / delta + 2)
+      else h = 60 * ((r - gr) / delta + 4)
+      if (h < 0) h += 360
+      // blue (A C E), purple (7), orange/brown (B D F M, J Z), lime (G). Teal, red, yellow excluded.
+      if ((h >= 200 && h <= 228) || (h >= 280 && h <= 310) || (h >= 18 && h <= 34) || (h >= 70 && h <= 95)) n++
+    }
+    return { n, total: d.length / 4 }
+  }, png)
+}
+
+test.describe("home: the subway is hidden at rest", () => {
+  test("no subway pixels at rest on \"/\"; the network and the route appear mid-ride", async ({ page }) => {
+    await page.goto("/", { waitUntil: "load" })
+    await page.waitForFunction(() => (window as unknown as { __travel?: { ready(): boolean } }).__travel?.ready() === true, null, { timeout: 120_000 })
+    await waitForDrawn(page)
+    await page.waitForTimeout(3000) // idle-loaded trains would be in by now if they were drawn
+    // The map right of the hero copy, under the nav band.
+    const clip = { x: 520, y: 90, width: 1440 - 520, height: 900 - 90 - 10 }
+    const rest = await linePixels(page, clip)
+    const rec = await page.evaluate(() => (window as unknown as { __travel: TravelHook }).__travel.start("/experience", { paused: true, source: "rest-check" }))
+    expect(rec).not.toBeNull()
+    const ride = rec!.segments.find((s) => s.name === "ride")!
+    await page.evaluate((t) => (window as unknown as { __travel: TravelHook }).__travel.seek(t), (ride.start + ride.end) / 2)
+    await page.waitForTimeout(600)
+    const mid = await linePixels(page, { x: 0, y: 90, width: 1440, height: 900 - 90 - 10 })
+    const msg = `rest ${rest.n}/${rest.total} px, mid-ride ${mid.n}/${mid.total} px`
+    expect(rest.n / rest.total, msg).toBeLessThan(0.0005)
+    expect(mid.n, msg).toBeGreaterThan(Math.max(200, rest.n * 10))
+    await page.evaluate(() => (window as unknown as { __travel: TravelHook }).__travel.play())
+  })
+})
