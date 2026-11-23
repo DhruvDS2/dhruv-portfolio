@@ -76,10 +76,9 @@ Report: **docs/gates/a11y-1122.md** (pass/fail per check, both themes, contrast 
 - **Why:** labels are 11px text over the buildings.
 - **Blocking?** No. Re-measure once C2's final building and window colours land.
 
-### 4. Day buildings under the labels (C2)
-- **File:** C2's building materials.
-- **Change:** the `uDay` mix to THEME.light (C5's §4). Until it lands, day labels (dark ink) over the still-night building tops measure **1.49:1**. With THEME.light's building colours they measure 5.2–6.7:1.
-- **Blocking?** Yes, for the light theme's map labels. P3 can re-check in one run after it lands.
+### 4. Day buildings under the labels (C2): closed by C2's merge
+- C2 has `uDay` on the buildings. `docs/screens/p3/light-*.png` (re-shot on @6bca317) shows light day buildings. Day labels now measure 5.2–6.7:1, and the page reveal's big name in `--sg-ink` reads clearly over them.
+- **Still open, for C3:** the iconic landmark models and crowns are night-dark by day. You can see them in `light-ride-hud.png`: ESB, One WTC, One Vanderbilt.
 
 ### 5. Day poster stills (C5 noted; after C2–C4)
 - **File:** `scripts/poster.mjs` (plus a theme option) → `public/poster/*-light.webp`, and `fallback/poster.module.css` per theme.
