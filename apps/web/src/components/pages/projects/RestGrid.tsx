@@ -39,7 +39,7 @@ export function RestGrid({ rest, categories, allLabel, legend, units, statusLabe
           <li
             key={p.slug}
             data-cat={category.id}
-            className={`group/card relative flex flex-col gap-4 border border-white/[0.16] bg-white/[0.015] p-5 transition-colors duration-150 hover:border-white/[0.4] ${HIDE_UNLESS[category.id]}`}
+            className={`group/card relative flex flex-col gap-4 border border-[rgb(var(--sg-line-rgb)/0.16)] bg-[rgb(var(--sg-line-rgb)/0.015)] p-5 transition-colors duration-150 hover:border-[rgb(var(--sg-line-rgb)/0.4)] ${HIDE_UNLESS[category.id]}`}
           >
             <LineTag category={category} extra={[p.year, statusLabels[p.status]]} size={20} />
             <h3 className="m-0 text-[21px] font-bold leading-tight tracking-[-0.015em]">

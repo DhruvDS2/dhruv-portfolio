@@ -13,11 +13,11 @@ const pad2 = (n: number) => String(n).padStart(2, "0")
 export function GlobeCard({ c, total }: { c: Chapter; total: number }) {
   const L = pageLabels.about
   return (
-    <div className="border border-[rgba(255,255,255,0.16)] bg-[var(--sg-bg)] p-4 md:p-5">
+    <div className="border border-[rgb(var(--sg-line-rgb)/0.16)] bg-[var(--sg-bg)] p-4 md:p-5">
       <p className={`${LABEL} m-0 flex items-center gap-2`}>
         <span aria-hidden="true">{pad2(c.index)} / {pad2(total)}</span>
         {c.current && (
-          <span className="border border-[rgba(255,255,255,0.28)] px-1.5 py-0.5 leading-none text-[var(--sg-ink)]">
+          <span className="border border-[rgb(var(--sg-line-rgb)/0.28)] px-1.5 py-0.5 leading-none text-[var(--sg-ink)]">
             {L.now}
           </span>
         )}

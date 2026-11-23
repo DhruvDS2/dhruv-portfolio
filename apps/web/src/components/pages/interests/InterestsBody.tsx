@@ -54,7 +54,7 @@ export function InterestsBody({ page }: { page: InterestsPage }) {
 function Tile({ tile: t, n }: { tile: InterestTile; n: number }) {
   const id = `int-${t.id}`
   return (
-    <li className="flex flex-col gap-4 border border-white/[0.16] bg-white/[0.015] p-4 md:p-5">
+    <li className="flex flex-col gap-4 border border-[rgb(var(--sg-line-rgb)/0.16)] bg-[rgb(var(--sg-line-rgb)/0.015)] p-4 md:p-5">
       <MediaFrame media={t.photo} ratio="16/9" label={pageLabels.interests.photo} />
       <div>
         <p aria-hidden="true" className="m-0 font-mono text-[12px] text-[var(--sg-ink-2)]">{String(n).padStart(2, "0")}</p>
@@ -62,7 +62,7 @@ function Tile({ tile: t, n }: { tile: InterestTile; n: number }) {
       </div>
       <p className="m-0 text-[16px] leading-[1.55]"><Ph text={t.summary} /></p>
       {t.facts.length > 0 && (
-        <dl className="m-0 grid grid-cols-2 gap-x-4 gap-y-3 border-t border-white/[0.12] pt-3">
+        <dl className="m-0 grid grid-cols-2 gap-x-4 gap-y-3 border-t border-[rgb(var(--sg-line-rgb)/0.12)] pt-3">
           {t.facts.map((f) => (
             <div key={f.label}>
               <dt className="font-mono text-[11px] uppercase tracking-[0.08em] text-[var(--sg-ink-2)]">{f.label}</dt>
@@ -72,7 +72,7 @@ function Tile({ tile: t, n }: { tile: InterestTile; n: number }) {
         </dl>
       )}
       {t.list.length > 0 && (
-        <ol className="m-0 flex list-none flex-col gap-2 border-t border-white/[0.12] p-0 pt-3">
+        <ol className="m-0 flex list-none flex-col gap-2 border-t border-[rgb(var(--sg-line-rgb)/0.12)] p-0 pt-3">
           {t.list.map((it, i) => (
             <li key={i} className="text-[15px] leading-snug">
               <span className="font-bold"><Ph text={it.title} /></span>
@@ -106,7 +106,7 @@ function Spot({ spot: s, first, last }: { spot: NycSpot; first: boolean; last: b
           {href
             ? (
               // A full page load on purpose: the map reads ?cam once, when it mounts.
-              <a href={href} className="underline decoration-white/40 underline-offset-4 hover:decoration-[var(--sg-ink)]">
+              <a href={href} className="underline decoration-[rgb(var(--sg-line-rgb)/0.4)] underline-offset-4 hover:decoration-[var(--sg-ink)]">
                 {s.name}<span className="sr-only">, {pageLabels.interests.onMap}</span>
               </a>
             )

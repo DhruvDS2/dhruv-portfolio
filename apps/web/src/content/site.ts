@@ -144,7 +144,7 @@ export const alsoList = [
   "B.S. Computer Science, UT Dallas — May 2027 · GPA 3.83",
 ];
 
-// Interface wording for the chrome around the map (nav, keyboard layer, home index, 404).
+// Interface wording for the chrome around the map (nav, keyboard layer, theme toggle, 404).
 // Not personal facts, so nothing here is a [PLACEHOLDER]. Moved from components/hero/uiCopy.ts (f-to-i #5, RULES 13).
 export const UI_COPY = {
   skipToContent: "Skip to content",
@@ -154,7 +154,8 @@ export const UI_COPY = {
   /** aria-live text when a zone key gets focus. */
   zoneAnnounce: (label: string, place: string, n: number, total: number) =>
     `${label} zone, ${place}. ${n} of ${total}. Enter opens the page.`,
-  openPage: (label: string) => `Open the ${label} page`,
+  /** The theme toggle (lane C5): a toggle button, pressed = light. Its name never changes. */
+  themeLight: "Light mode",
   backToMap: "Back to the map",
   notFoundCode: "404",
   notFoundTitle: "Page not found",

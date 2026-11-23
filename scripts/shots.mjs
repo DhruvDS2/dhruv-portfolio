@@ -163,7 +163,7 @@ async function launch() {
 }
 
 async function capture(browser, url, vp, times, prefix) {
-  const ctx = await browser.newContext({
+  const ctx = await browser.newContext({ colorScheme: "dark",
     viewport: { width: vp.width, height: vp.height }, deviceScaleFactor: vp.dsf,
     ...(REDUCED_MOTION ? { reducedMotion: "reduce" } : {}),
   })
@@ -234,7 +234,7 @@ async function grid(browser, rows, outFile, title) {
     html += `</div>`
   }
   html += `</body></html>`
-  const ctx = await browser.newContext({ viewport: { width: 800, height: 600 } })
+  const ctx = await browser.newContext({ colorScheme: "dark", viewport: { width: 800, height: 600 } })
   const page = await ctx.newPage()
   await page.setContent(html, { waitUntil: "load" })
   await page.screenshot({ path: outFile, fullPage: true })
@@ -292,7 +292,7 @@ try {
   // Warm-up: compile the route and fetch the data once so t=0.5s means a warm load.
   for (const f of ["/data/city.bin", "/data/subway.json", "/data/boroughs.json"]) { try { await fetch(base + f) } catch {} }
   {
-    const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, ...(REDUCED_MOTION ? { reducedMotion: "reduce" } : {}) })
+    const ctx = await browser.newContext({ colorScheme: "dark", viewport: { width: 1440, height: 900 }, ...(REDUCED_MOTION ? { reducedMotion: "reduce" } : {}) })
     const p = await ctx.newPage()
     await p.goto(appUrl, { waitUntil: "load", timeout: 180000 })
     await p.waitForTimeout(4000)

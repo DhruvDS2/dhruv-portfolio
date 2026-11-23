@@ -8,6 +8,7 @@ import { UI_COPY } from "@/content/site";
 import { TravelRoot } from "@/components/travel/TravelRoot";
 import { PosterFallback, WebGLGate, WEBGL_DETECT_SCRIPT } from "@/components/fallback";
 import { SITE_METADATA } from "@/lib/seo";
+import { THEME_COLOR, THEME_INIT_SCRIPT } from "@/lib/theme-init";
 import { projects } from "@/content/projects";
 // Two typefaces only (RULES 10), self-hosted from npm (OFL-1.1): bundled by Next, so neither the
 // build nor the browser reaches a font CDN (docs/gates/mobile-investigation-1122.md §2).
@@ -23,9 +24,14 @@ import "./globals.css";
 // Each page sets its own title, description and canonical.
 export const metadata: Metadata = SITE_METADATA;
 
+// Light/dark (lane C5): the browser chrome follows the OS until the visitor picks a theme; then
+// lib/theme.ts rewrites these tags to the chosen theme.
 export const viewport: Viewport = {
-  themeColor: "#050607",
-  colorScheme: "dark",
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: THEME_COLOR.light },
+    { media: "(prefers-color-scheme: dark)", color: THEME_COLOR.dark },
+  ],
+  colorScheme: "dark light",
   viewportFit: "cover", // env(safe-area-inset-bottom) for the phone sheet (s5-to-i #2)
 };
 
@@ -40,16 +46,21 @@ const PROJECT_STATIONS: ProjectStation[] = projects.map((p) => ({
   featured: p.featured !== undefined,
 }));
 
-// Dark is the identity (DESIGN.md §2): no day/night theme switch in v1.
+// Dark is the default identity (DESIGN.md §2); light is the day palette (city final run, decision 7):
+// <html data-theme> is set before paint by THEME_INIT_SCRIPT (saved choice, else prefers-color-scheme)
+// and switched by the toggle in the nav and the phone sheet. React never renders the attribute, so
+// it is never reset; without JS it is absent and the tokens follow the OS (packages/ui styles.css).
 // The nav, the map and the phone nav live here, outside {children}, so they persist across
 // client navigations (the station dive needs one live canvas). Pages render above the map
 // inside `.sg-page` (globals.css).
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     // data-scroll-behavior: Next turns smooth scrolling off during route changes (s3-to-i #1).
-    // suppressHydrationWarning: the no-WebGL probe below may add data-webgl="off" before React hydrates.
-    <html lang="en" data-theme="dark" data-scroll-behavior="smooth" suppressHydrationWarning>
+    // suppressHydrationWarning: the scripts below add data-theme and maybe data-webgl="off" before React hydrates.
+    <html lang="en" data-scroll-behavior="smooth" suppressHydrationWarning>
       <head>
+        {/* Theme (lane C5): sets <html data-theme> before the first paint, so there is no flash. */}
+        <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
         {/* No-WebGL probe (RULES 11): sets <html data-webgl="off"> before the body parses. */}
         <script dangerouslySetInnerHTML={{ __html: WEBGL_DETECT_SCRIPT }} />
       </head>

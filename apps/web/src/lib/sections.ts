@@ -5,8 +5,8 @@ import type { SectionId } from "@dhruv/city"
 
 export type { SectionId }
 
-/** `href` is the section PAGE (`/about`, …; decision #8: pages replace panels). The plain-HTML
- *  copy on the home page keeps the `#id` anchor (`/#about`), rendered by SectionBody "home". */
+/** `href` is the section PAGE (`/about`, …; decision #8: pages replace panels). Sections exist only
+ *  as these routes: the home page is the map alone (city final run, decision 2; no index below it). */
 export interface SectionLink { id: SectionId; label: string; sub: string; bullet: string; accent: string; href: string }
 
 export const SECTIONS: readonly SectionLink[] = [...ZONES]

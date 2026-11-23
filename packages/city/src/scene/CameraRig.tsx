@@ -3,10 +3,12 @@ import { useEffect, useRef } from "react"
 import * as THREE from "three"
 import type { OrthographicCamera } from "three"
 import { CAMERA, FRAMING, ZOOM } from "../constants"
-import { project } from "../projection"
 import { fromTouch, useTouchGestures, type TouchGestureApi } from "../hooks/useTouchGestures"
-import { blendRideCamera, camParams, type RideFrame } from "../travel/pose"
+import { camParams } from "../travel/pose"
 import { diveNeedsView, diveView, publishCamera, stepDive, type DiveState } from "../travel/dive"
+import { tripCamera, tripView } from "../travel/camera"
+import type { TripState } from "../travel/TripLayer"
+import { HULL_XZ, inHull } from "./hull"
 
 const DEG = Math.PI / 180
 // Correction 1: the mock's tilt=56° is measured from straight down, i.e. 34°
@@ -21,31 +23,11 @@ const WHEEL_STEP = 1.0015      // per wheel-delta unit
 // Phones (< FRAMING.mobileBreakpointPx), docs/TRANSITIONS-RUN.md §B "portrait framing of Manhattan".
 // The yaw already runs the avenues up the screen, so instead of fitting the wide core into the
 // bottom 55%, the island's long axis is fitted into the phone's height: full width, from the top
-// down to the collapsed bottom sheet. Fit target: Manhattan's outline on both layers plus the core's
-// tower tops. The outline is the convex hull of the main island ring of borough 1 in
-// apps/web/public/data/boroughs.json (NYC Open Data gthc-hcne), simplified from 22 to 9 points
-// (0.75% area loss); [lat, lon].
-const MANHATTAN_HULL: readonly (readonly [number, number])[] = [
-  [40.7061, -74.0193], [40.7487, -74.0112], [40.7592, -74.007], [40.8505, -73.947], [40.8776, -73.9264],
-  [40.8715, -73.9104], [40.7959, -73.9293], [40.7115, -73.9767], [40.7007, -74.0083],
-]
-const HULL_XZ = MANHATTAN_HULL.map(([lat, lon]) => project(lon, lat))
+// down to the collapsed bottom sheet. Fit target: Manhattan's outline (scene/hull.ts) on both layers
+// plus the core's tower tops.
 // Collapsed height of the phone bottom sheet (apps/web/src/components/phone, SHEET_PX there).
 // Local until it becomes FRAMING.phoneSheetPx (docs/handoffs/s5-to-i.md).
 export const PHONE_SHEET_PX = FRAMING.phoneSheetPx
-
-// Point in the (convex) hull, in scene XZ.
-function inHull(x: number, z: number): boolean {
-  let sign = 0
-  for (let i = 0; i < HULL_XZ.length; i++) {
-    const [ax, az] = HULL_XZ[i], [bx, bz] = HULL_XZ[(i + 1) % HULL_XZ.length]
-    const c = Math.sign((bx - ax) * (z - az) - (bz - az) * (x - ax))
-    if (c === 0) continue
-    if (sign === 0) sign = c
-    else if (c !== sign) return false
-  }
-  return true
-}
 
 function phoneFitPoints(fitPoints: Float32Array, gap: number): Float32Array {
   const pts: number[] = []
@@ -80,9 +62,10 @@ const _right = new THREE.Vector3()
 const _up = new THREE.Vector3()
 const _dir = new THREE.Vector3()
 const _look = new THREE.Vector3()
-// Ride (lane T2): this frame's map params, and what is applied (= map outside a ride).
+// This frame's map params, and the trip camera (lane C4) blended from them (= map outside a trip).
 const _map = camParams()
 const _cam = camParams()
+const _trip = tripView()
 // Dive (lane S1): what is applied while diving, and the view it is framed in.
 const _dive = camParams()
 const _view = diveView()
@@ -118,7 +101,7 @@ export function CameraRig({
   islandPoints,
   pivot,
   startView = null,
-  ride = null,
+  trip = null,
   dive = null,
 }: {
   reducedMotion: boolean
@@ -128,10 +111,10 @@ export function CameraRig({
   islandPoints: Float32Array | null  // zoom-out floor: the whole land (all 5 boroughs)
   pivot: [number, number, number]    // rotation centre for parallax (core centre, mid-gap)
   startView?: { x: number; y: number; z: number; zoom: number } | null // ?cam= review close-up
-  /** The subway ride (travel/RideLayer.tsx): its frame, evaluated earlier in the same frame. Inactive
-   *  (pose 0/0) → the map view, untouched; active → blendRideCamera(map, frame). */
-  ride?: { frame: RideFrame } | null
-  /** The station dive (travel/dive.ts), blended after the ride: pose 0/0 → the camera above, untouched. */
+  /** The trip (travel/TripLayer.tsx): its frame, evaluated earlier in the same frame. Inactive (pose 0/0/0)
+   *  → the map view, untouched; active → travel/camera.ts tripCamera (side view, swoop, close view). */
+  trip?: TripState | null
+  /** The station dive (travel/dive.ts), blended after the trip: pose 0/0 → the camera above, untouched. */
   dive?: DiveState | null
 }) {
   const { camera, gl, size } = useThree()
@@ -301,7 +284,7 @@ export function CameraRig({
     return () => window.removeEventListener("mousemove", onMove)
   }, [reducedMotion, lastTouchMs])
 
-  // The ride's focus, published as camera.userData.focus while riding (window-light fade).
+  // The trip's / dive's focus, published as camera.userData.focus while either runs (window-light fade).
   const rideFocus = useRef(new THREE.Vector3())
 
   // The dive's setters ask for frames (frameloop "demand" while a page's band region renders).
@@ -320,16 +303,24 @@ export function CameraRig({
       p.yaw += (p.tYaw - p.yaw) * CAMERA.lerp
       p.tilt += (p.tTilt - p.tilt) * CAMERA.lerp
     }
-    // The map view's params; during a ride (lane T2) blended toward the ride camera.
+    // The map view's params; during a trip (lane C4) blended toward the trip camera.
     _map.zoom = Math.min(ZOOM.maxOverCore * fitZoom.current, Math.max(minFactor.current * fitZoom.current, effZoom()))
     _map.fx = focus.current.x; _map.fy = focus.current.y; _map.fz = focus.current.z
     _map.ax = anchor.current.x; _map.ay = anchor.current.y
     _map.pitch = pitch + p.tilt; _map.yaw = yaw + p.yaw
-    const riding = !!ride?.frame.active
-    // Page → page (lane S1): a ride that starts while dived descends from the parked dive pose.
-    const from = riding && dive?.park ? dive.park : _map
-    const r = riding ? blendRideCamera(from, ride!.frame, _cam) : _map
-    // The station dive (lane S1), after the ride: idle → `r` itself.
+    const tf = trip?.frame ?? null
+    const travelling = !!tf?.active && !!trip?.geom
+    let r = _map
+    if (travelling) {
+      // From: an interrupted trip's camera, else (page → page, lane S1) the parked dive pose, else the map.
+      const from = trip!.park ?? dive?.park ?? _map
+      const rect = gl.domElement.getBoundingClientRect()
+      _trip.width = size.width; _trip.height = size.height; _trip.left = rect.left; _trip.top = rect.top
+      _trip.vw = window.innerWidth; _trip.vh = window.innerHeight
+      _trip.phone = size.width < FRAMING.mobileBreakpointPx; _trip.fitZoom = fitZoom.current
+      r = tripCamera(trip!.geom!, tf!, _map, from, _trip, _cam)
+    }
+    // The station dive (lane S1), after the trip: idle → `r` itself.
     let c = r
     if (dive) {
       let view = null
@@ -341,9 +332,10 @@ export function CameraRig({
         _view.left = rect.left; _view.top = rect.top; _view.vw = window.innerWidth; _view.vh = window.innerHeight
         view = _view
       }
-      c = stepDive(dive, r, ride?.frame ?? null, view, _dive)
+      c = stepDive(dive, r, travelling ? tf : null, view, _dive)
       publishCamera(dive, _map, c, size.width, size.height, pivot[1] * 2, fitted.current)
     }
+    if (trip) Object.assign(trip.applied, c)
     const z = c.zoom
     if (Math.abs(ortho.zoom - z) > 1e-4) { ortho.zoom = z; ortho.updateProjectionMatrix() }
     camera.userData.zoomFactor = z / fitZoom.current

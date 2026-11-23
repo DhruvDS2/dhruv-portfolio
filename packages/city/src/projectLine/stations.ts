@@ -6,12 +6,17 @@
 // Drawn on top (depthTest off), like the line and the landmark markers.
 import * as THREE from "three"
 import { COLORS } from "../constants"
+import { THEME_SCENE, themeUniforms } from "../theme"
 import type { StationLayout } from "./path"
 
 export const STATION_STYLE = {
   fill: COLORS.marker,      // #4FD1B5
   casing: COLORS.lineGap,   // the line's casing
   hoverTint: COLORS.ink,    // hover mixes hoverMix of this into the fill
+  // Light theme (C5, via uDay): the line's deep teal and white casing; hover mixes toward the dark ink.
+  fillDay: THEME_SCENE.light.marker,
+  casingDay: THEME_SCENE.light.casing,
+  hoverTintDay: THEME_SCENE.light.labelInk,
   hoverMix: 0.3,
   featuredPx: 11,           // disc diameter, CSS px (casing outside it)
   dotPx: 6,
@@ -55,6 +60,10 @@ const fragment = /* glsl */ `
   uniform vec3 uFill;
   uniform vec3 uCasing;
   uniform vec3 uTint;
+  uniform vec3 uFillDay;
+  uniform vec3 uCasingDay;
+  uniform vec3 uTintDay;
+  uniform float uDay;
   uniform float uMix;
   uniform float uCasingPx;
   uniform float uPip;
@@ -68,12 +77,13 @@ const fragment = /* glsl */ `
     float r = length(vLocal);
     float outer = 1.0 - smoothstep(vR + uCasingPx - 0.5, vR + uCasingPx + 0.5, r);
     if (outer <= 0.003) discard;
-    vec3 fill = mix(uFill, uTint, uMix * vHover);
+    vec3 casing = mix(uCasing, uCasingDay, uDay);
+    vec3 fill = mix(mix(uFill, uFillDay, uDay), mix(uTint, uTintDay, uDay), uMix * vHover);
     float inDisc = 1.0 - smoothstep(vR - 0.5, vR + 0.5, r);
-    vec3 col = mix(uCasing, fill, inDisc);
+    vec3 col = mix(casing, fill, inDisc);
     if (vKind > 0.5) {
       float pip = 1.0 - smoothstep(vR * uPip - 0.5, vR * uPip + 0.5, r);
-      col = mix(col, uCasing, pip);
+      col = mix(col, casing, pip);
     }
     gl_FragColor = vec4(col, outer * vAlpha);
   }
@@ -122,6 +132,10 @@ export function createStationMesh(stations: readonly StationLayout[]) {
       uFill: { value: srgb(S.fill) },
       uCasing: { value: srgb(S.casing) },
       uTint: { value: srgb(S.hoverTint) },
+      uFillDay: { value: srgb(S.fillDay) },
+      uCasingDay: { value: srgb(S.casingDay) },
+      uTintDay: { value: srgb(S.hoverTintDay) },
+      uDay: themeUniforms.uDay,
       uMix: { value: S.hoverMix },
       uPip: { value: S.pipFrac },
     },

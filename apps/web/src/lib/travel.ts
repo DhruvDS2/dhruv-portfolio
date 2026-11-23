@@ -1,16 +1,19 @@
 // travelTo: THE navigation function (lane T4; docs/RIDE-RUN.md, docs/TRANSITIONS-RUN.md §A–B,
-// decisions.md #19). Every navigation between "/" and the section pages is a real subway trip on
-// ONE gsap master timeline that drives the r3f camera (CityApi pose setters, no camera tweens), the
+// decisions.md #19; the trip itself is the city final run's layer split, lane C4, docs/CITY-FINAL-RUN.md
+// decision 4). Every navigation between "/" and the section pages is a real subway trip on ONE gsap
+// master timeline that drives the r3f camera and layers (CityApi pose setters, no camera tweens), the
 // station page layer (@dhruv/ui/transition), the ride HUD (@dhruv/ui/travel) and the URL:
 //
-//   map → page    descend → ride → DIVE → FOLD
-//   page → page   UNFOLD → descend (out of the dive) → ride → DIVE → FOLD
-//   page → map    UNFOLD → UNDIVE ("You are here": the station you left stays the origin)
-//   same station  no ride: DIVE → FOLD straight away
+//   map → page    SEPARATE → RIDE → REJOIN → DIVE → FOLD
+//   page → page   UNFOLD → SEPARATE (out of the parked dive) → RIDE → REJOIN → DIVE → FOLD
+//   page → map    UNFOLD → UNDIVE (the camera pulls out to the overview; no split. "You are here": the
+//                 station you left stays the origin)
+//   same station  no trip: DIVE → FOLD straight away
 //
-//   descend   RIDE.descend (0.5 s), TRANSITION.easeInOut          setRidePose(path, { descend, 0 })
-//   ride      rideSchedule(path).ride (1.2–2.4 s moving by length, ×0.7 on phones, +0.15 s per
-//             transfer), ease "none": the speed profile lives in T2's mapping (t2-to-i "For T4")
+//   separate  TRAVEL.separate (1.1 s), TRANSITION.easeInOut        setTripPose(path, { separate, 0, 0 })
+//   ride      tripSchedule(path).ride (TRAVEL.rideMin–rideMax by length, ×TRAVEL.phoneScale on phones,
+//             transfer pauses inside), ease "none": the speed profile lives in the mapping
+//   rejoin    TRAVEL.rejoin (1.4 s), TRANSITION.easeInOut          setTripPose(path, { 1, 1, rejoin })
 //   dive      TRANSITION.dive 0.95 s   } S2's buildStationTimeline(ENTER), nested in the master;
 //   fold      TRANSITION.fold 0.8 s    } + the row stagger tail (ENTER = 2.24 s)
 //   unfold    TRANSITION.unfold 0.65 s; undive TRANSITION.undive 0.85 s
@@ -23,11 +26,12 @@
 //
 // Interrupts (S4's rule): a new destination mid-trip jumps to the end of the current phase (its
 // end callbacks fire, the next phase's start ones don't), then plans the new trip from the resting
-// state there. Paths start at section stations, so a ride always finishes at its station first.
+// state there (still split at a station, or rejoined over the destination). A new trip from a split
+// state separates from the camera and layers as they are (the scene parks them: TripLayer.tsx).
 // Back/forward: popstate is intercepted (capture, before Next's own listener) and becomes a trip;
 // Next's traversal is replayed when the trip reaches its URL moment.
 // Deep link: the end state with no animation (S2's deepLink build) once the map's CityApi exists.
-// Reduced motion: no ride, no dive: one TRANSITION.reducedMotionFade (0.2 s) crossfade, no HUD.
+// Reduced motion: no trip, no dive: one TRANSITION.reducedMotionFade (0.2 s) crossfade, no HUD.
 // No WebGL, no map yet, or a non-map route: ordinary client navigation (router.push).
 //
 // gsap is loaded on idle / first intent (dynamic import), never in the eager bundle.
@@ -36,8 +40,8 @@ import type { useRouter } from "next/navigation"
 import type { CityApi, ScreenRect, SectionId, TransitionPhase, TravelPath, TravelTarget } from "@dhruv/city"
 import { TRANSITION } from "@dhruv/city/constants"
 import {
-  deepLinkDive, defaultBandRect, getTravelPath, isSectionId, loadTravel, parseTarget, rideCursor, rideSchedule,
-  type RideSchedule, type TravelIndex,
+  deepLinkDive, defaultBandRect, getTravelPath, isSectionId, loadTravel, parseTarget, rideCursor, tripSchedule,
+  type TripSchedule, type TravelIndex,
 } from "@dhruv/city/travel"
 import {
   BACK, ENTER, applyOverlayState, applyStationState, buildStationTimeline, easeInOut,
@@ -102,17 +106,21 @@ export interface TripRecord {
 // ── Internal state ───────────────────────────────────────────────────────────
 type Rest =
   | { kind: "map"; station: SectionId }
+  /** Split (separate 1, rejoin 0) at the origin (ride 0) or the destination (ride 1). */
   | { kind: "under"; path: TravelPath; ride: 0 | 1; target: TravelTarget }
+  /** Rejoined over the destination (pose 1/1/1): the close street view, lines out. */
+  | { kind: "close"; path: TravelPath; target: TravelTarget }
   | { kind: "dived"; target: TravelTarget }
   | { kind: "page"; target: TravelTarget }
 
-type SegName = "unfold" | "undive" | "leave" | "descend" | "ride" | "ascend" | "dive" | "fold" | "fade"
+type SegName = "unfold" | "undive" | "separate" | "ride" | "rejoin" | "return" | "dive" | "fold" | "fade"
 interface Seg { name: SegName; start: number; end: number; after: Rest }
 
+/** One trip on the scene: its path, schedule and the pose the master writes every frame. */
 interface RideCtx {
   path: TravelPath
-  sched: RideSchedule
-  pose: { descend: number; ride: number }
+  sched: TripSchedule
+  pose: { separate: number; ride: number; rejoin: number }
   ranges: LegRange[]
   total: number
 }
@@ -166,6 +174,7 @@ function stationOf(r: Rest): SectionId {
   switch (r.kind) {
     case "map": return r.station
     case "under": return r.ride ? sectionOf(r.target) : r.path.from
+    case "close": return sectionOf(r.target)
     default: return sectionOf(r.target)
   }
 }
@@ -305,27 +314,29 @@ function pathFor(from: SectionId, to: TravelTarget): TravelPath | null {
 
 function rideCtx(path: TravelPath, phone: boolean): RideCtx | null {
   if (!index) return null
-  const sched = rideSchedule(path, { phone, range: index.range }) // remembered: the camera maps `ride` with it
-  return { path, sched, pose: { descend: 0, ride: 0 }, ranges: legRanges(path), total: tripLengthM(path) }
+  const sched = tripSchedule(path, { phone, range: index.range }) // remembered: the scene maps `ride` with it
+  return { path, sched, pose: { separate: 0, ride: 0, rejoin: 0 }, ranges: legRanges(path), total: tripLengthM(path) }
 }
 
-/** One frame of the ride: camera, then the HUD with the same pose (HUD progress = metres along the legs). */
+/** One frame of the trip: camera + layers, then the HUD (HUD progress = metres along the legs; it rises
+ *  with the split and stays up until the dive). */
 function applyRide(r: RideCtx) {
   lastRide = r
-  B?.getApi()?.setRidePose(r.path, r.pose)
+  B?.getApi()?.setTripPose(r.path, r.pose)
   const c = rideCursor(r.sched, r.pose.ride, r.path)
   const start = r.ranges[c.leg]?.start ?? 0
   const hudRide = r.total > 0 ? (start + c.legM) / r.total : 0
-  for (const h of B?.huds() ?? []) h?.setRidePose({ descend: r.pose.descend, ride: hudRide })
+  for (const h of B?.huds() ?? []) { h?.setReveal(r.pose.separate); h?.setRide(hudRide) }
 }
 
-/** Back to the live map view exactly (T2: pose 0/0). */
+/** Back to the live map view exactly (pose 0/0/0). Only where it is invisible: fully dived, or at rest. */
 function resetRide(r: RideCtx | null) {
   const x = r ?? lastRide
   if (!x) return
-  x.pose.descend = 0
+  x.pose.separate = 0
   x.pose.ride = 0
-  B?.getApi()?.setRidePose(x.path, x.pose)
+  x.pose.rejoin = 0
+  B?.getApi()?.setTripPose(x.path, x.pose)
   if (lastRide === x) lastRide = null
 }
 
@@ -415,8 +426,8 @@ function enterPhases(target: TravelTarget, r: RideCtx | null) {
     if (finishing && edge === "start") return
     if (edge === "start") setPhaseAttr(ph)
     if (ph === "dive" && edge === "start") setDiveStation(target)
-    // Fully dived (dive = 1): the ride goes back to pose 0/0 under the latched dive, invisibly, so
-    // UNDIVE later lands on the map (t2-to-i; s1-to-i "For T4" #1: never while 0 < dive < 1).
+    // Fully dived (dive = 1): the trip goes back to pose 0/0/0 under the latched dive, invisibly, so
+    // UNDIVE later lands on the map (s1-to-i "For T4" #1: never while 0 < dive < 1).
     if (ph === "dive" && edge === "end") resetRide(r)
     if (ph === "fold" && edge === "start") { updateUrl(target); holdFor(url) }
     if (ph === "fold" && edge === "end") window.dispatchEvent(new Event(FOLD_END_EVENT))
@@ -427,6 +438,7 @@ function buildMotion(from: Rest, dest: Destination, o: { phone: boolean; fadeHom
   const g = G!
   const { tl, segs, seg, now } = newTimeline(g)
   let tripRide: RideCtx | null = null
+  const toTarget = dest as TravelTarget
 
   const addUnfold = (target: TravelTarget) => {
     setOverlayLabel(labelOf(target)) // a deep-linked page never dived: give the overlay its name
@@ -441,51 +453,57 @@ function buildMotion(from: Rest, dest: Destination, o: { phone: boolean; fadeHom
     tl.add(child, now())
     seg("undive", "undive", child.duration(), { kind: "map", station: id })
   }
-  const addLeave = (r: RideCtx) => {
-    // Page → page: the descend starts from the dived pose (S1 parks it when a ride starts while
-    // dive = 1; s1-to-i "For T4" #2: no undive, no setDivePose(old, 0)), and the dived overlay
-    // (25% teal + the old name) fades so the ride is seen clear.
-    drive(tl, now(), r.sched.descend, (x) => {
+  /** SEPARATE: the city lifts, the network fades in, the camera eases to the side view. From the map, from
+   *  a parked dive (page → page: S1 parks it when a trip starts while dive = 1; the dived overlay fades so
+   *  the trip is seen clear) or from an interrupted trip (the scene parks it). */
+  const addSeparate = (r: RideCtx, fromPage: boolean) => {
+    drive(tl, now(), r.sched.separate, (x) => {
       const e = easeInOut(x)
-      r.pose.descend = e
+      r.pose.separate = e
       r.pose.ride = 0
+      r.pose.rejoin = 0
       applyRide(r)
+      if (o.fadeHome) setHomeFade(1 - e)
+      if (!fromPage) return
       const els = B?.overlay()
       if (!els) return
       if (x >= 1) applyOverlayState(els, "map")
       else { els.overlay.style.visibility = "visible"; els.overlay.style.opacity = String(1 - e) }
     })
-    seg("leave", "ride", r.sched.descend, { kind: "under", path: r.path, ride: 0, target: dest as TravelTarget })
-  }
-  const addDescend = (r: RideCtx) => {
-    drive(tl, now(), r.sched.descend, (x) => {
-      const e = easeInOut(x)
-      r.pose.descend = e
-      r.pose.ride = 0
-      applyRide(r)
-      if (o.fadeHome) setHomeFade(1 - e)
-    })
-    seg("descend", "ride", r.sched.descend, { kind: "under", path: r.path, ride: 0, target: dest as TravelTarget })
+    seg("separate", "ride", r.sched.separate, { kind: "under", path: r.path, ride: 0, target: toTarget })
   }
   const addRide = (r: RideCtx) => {
     tripRide = r
-    drive(tl, now(), r.sched.ride, (x) => { // ease "none" (t2-to-i): the speed profile is in the mapping
-      r.pose.descend = 1
+    drive(tl, now(), r.sched.ride, (x) => { // ease "none": the speed profile is in the mapping
+      r.pose.separate = 1
       r.pose.ride = x
+      r.pose.rejoin = 0
       applyRide(r)
     })
-    seg("ride", "ride", r.sched.ride, { kind: "under", path: r.path, ride: 1, target: dest as TravelTarget })
+    seg("ride", "ride", r.sched.ride, { kind: "under", path: r.path, ride: 1, target: toTarget })
   }
-  const addAscend = (r: RideCtx, at: 0 | 1, station: SectionId) => {
-    drive(tl, now(), r.sched.descend, (x) => {
-      const e = easeInOut(x)
-      r.pose.descend = 1 - e
-      r.pose.ride = at
+  /** REJOIN + SWOOP: the city lowers, the lines fade, the camera follows one bezier to the close street view. */
+  const addRejoin = (r: RideCtx) => {
+    tripRide = r
+    drive(tl, now(), r.sched.rejoin, (x) => {
+      r.pose.separate = 1
+      r.pose.ride = 1
+      r.pose.rejoin = easeInOut(x)
       applyRide(r)
-      if (o.fadeHome) setHomeFade(e)
     })
-    seg("ascend", "ride", r.sched.descend, { kind: "map", station })
+    seg("rejoin", "ride", r.sched.rejoin, { kind: "close", path: r.path, target: toTarget })
   }
+  /** Back to the map from a split or rejoined state (an interrupted trip going home): separate 1 → 0. */
+  const addReturn = (r: RideCtx, station: SectionId) => {
+    drive(tl, now(), r.sched.separate, (x) => {
+      r.pose.separate = 1 - easeInOut(x)
+      applyRide(r)
+      if (o.fadeHome) setHomeFade(easeInOut(x))
+      if (x >= 1) resetRide(r)
+    })
+    seg("return", "undive", r.sched.separate, { kind: "map", station })
+  }
+  const addTrip = (r: RideCtx, fromPage: boolean) => { addSeparate(r, fromPage); addRide(r); addRejoin(r) }
   const addEnter = (target: TravelTarget, r: RideCtx | null) => {
     const id = sectionOf(target)
     const child = buildStationTimeline({
@@ -511,6 +529,12 @@ function buildMotion(from: Rest, dest: Destination, o: { phone: boolean; fadeHom
     tl.add(child, now())
     seg("fold", "fold", child.duration(), { kind: "page", target })
   }
+  /** A rest state's trip context with its pose where that state left it. */
+  const held = (path: TravelPath, ride: number, rejoin: number) => {
+    const r = rideCtx(path, o.phone)
+    if (r) { r.pose.separate = 1; r.pose.ride = ride; r.pose.rejoin = rejoin }
+    return r
+  }
 
   let cur: Rest = from
   if (cur.kind === "page") {
@@ -525,32 +549,35 @@ function buildMotion(from: Rest, dest: Destination, o: { phone: boolean; fadeHom
       else {
         const p = pathFor(sectionOf(cur.target), dest)
         const r = p ? rideCtx(p, o.phone) : null
-        if (r) { addLeave(r); addRide(r); addEnter(dest, r) }
+        if (r) { addTrip(r, true); addEnter(dest, r) }
         else { addUndive(cur.target, false); addEnter(dest, null) }
       }
       break
     }
-    case "under": {
+    case "under":
+    case "close": {
       const here = stationOf(cur)
-      const r0 = rideCtx(cur.path, o.phone)
-      if (r0) { r0.pose.descend = 1; r0.pose.ride = cur.ride }
-      if (dest === "map") {
-        if (r0) addAscend(r0, cur.ride, here)
-      } else if (cur.ride === 1 && dest === cur.target) {
-        addEnter(dest, r0)
-      } else {
-        const p = cur.ride === 0 && dest === cur.target ? cur.path : pathFor(here, dest)
-        const r = p ? rideCtx(p, o.phone) : null
-        if (r) { r.pose.descend = 1; addRide(r); addEnter(dest, r) }
-        else addEnter(dest, r0)
+      const r0 = cur.kind === "close" ? held(cur.path, 1, 1) : held(cur.path, cur.ride, 0)
+      if (dest === "map") { if (r0) addReturn(r0, here); break }
+      if (dest === cur.target) {
+        // Carry on with the trip that was cut.
+        if (cur.kind === "close") addEnter(dest, r0)
+        else if (r0) { if (cur.ride === 0) addRide(r0); addRejoin(r0); addEnter(dest, r0) }
+        else addEnter(dest, null)
+        break
       }
+      // Somewhere else: a new trip from this station, separating from the camera and layers as they are.
+      const p = pathFor(here, dest)
+      const r = p ? rideCtx(p, o.phone) : null
+      if (r) { addTrip(r, false); addEnter(dest, r) }
+      else { if (r0) addReturn(r0, here); addEnter(dest, null) }
       break
     }
     case "map": {
       if (dest === "map") break
       const p = pathFor(cur.station, dest)
       const r = p ? rideCtx(p, o.phone) : null
-      if (r) { addDescend(r); addRide(r) }
+      if (r) addTrip(r, false)
       addEnter(dest, r)
       break
     }
@@ -558,15 +585,15 @@ function buildMotion(from: Rest, dest: Destination, o: { phone: boolean; fadeHom
   return { tl, segs, ride: tripRide }
 }
 
-/** Reduced motion: no ride, no dive. One TRANSITION.reducedMotionFade crossfade (S2's builder). */
+/** Reduced motion: no trip, no dive. One TRANSITION.reducedMotionFade crossfade (S2's builder). */
 function buildReduced(from: Rest, dest: Destination): Built {
   const g = G!
   const { tl, segs, seg } = newTimeline(g)
   const here = stationOf(from)
-  if (from.kind === "under") tl.call(() => resetRide(null), [], 0)
+  if (from.kind === "under" || from.kind === "close") tl.call(() => resetRide(null), [], 0)
   if (dest === "map") {
     if (from.kind !== "page" && from.kind !== "dived") {
-      if (from.kind === "under") seg("fade", "undive", 0, { kind: "map", station: here })
+      if (from.kind === "under" || from.kind === "close") seg("fade", "undive", 0, { kind: "map", station: here })
       return { tl, segs, ride: null }
     }
     const child = buildStationTimeline({
@@ -626,6 +653,7 @@ function normalize(r: Rest) {
   switch (r.kind) {
     case "map":
     case "under":
+    case "close":
       if (els) applyOverlayState(els, "map")
       camera.setDivePose(id, { dive: 0, band: 0 })
       if (r.kind === "map") camera.setRenderRegion(null)

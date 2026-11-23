@@ -1,7 +1,9 @@
 // Landmark labels and markers (v1 part 5, CITY-BUILD.md B4): the look in one place.
 // Colours come from COLORS (constants.ts) except the pulse, which is the 1 2 3 route red
-// (DESIGN.md: MTA route colours; it is also the Interests accent).
+// (DESIGN.md: MTA route colours; it is also the Interests accent). Light theme (C5): the
+// `…Day` companions from THEME_SCENE (theme.ts).
 import { COLORS, INTRO } from "../../constants"
+import { THEME_SCENE } from "../../theme"
 
 /**
  * Map labels, in collision priority order (first wins an overlap). `text` is the short map
@@ -37,6 +39,7 @@ export const LABEL_STYLE = {
   capEm: 0.73,            // cap height (OS/2) …
   descentEm: 0.3,         // … and descender, for the collision box
   color: COLORS.ink,
+  colorDay: THEME_SCENE.light.labelInk, // light theme ink (THEME.light.ink); same opacity
   opacity: 0.7,           // "COLORS.ink at reduced opacity"
   offsetPx: [6, 4] as const, // label baseline-left, from the marker's centre: right, up
   padPx: 3,               // collision padding around each label box
@@ -51,6 +54,7 @@ export const LABEL_STYLE = {
 
 export const MARKER_STYLE = {
   color: COLORS.marker,   // teal #4FD1B5
+  colorDay: THEME_SCENE.light.marker, // deep teal on the light land (≥ 3:1)
   sizePx: 6,              // square, CSS px, pixel-snapped
   liftPx: 5,              // marker centre above the roof point (its bottom edge 2px above the tip)
   renderOrder: 40,

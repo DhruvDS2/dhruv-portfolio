@@ -27,7 +27,7 @@ export function PageGrid({ children }: { children: ReactNode }) {
 /** Thin rule, then the row title (h2) and an optional mono note on the right. */
 export function RowHeading({ id, children, note }: { id: string; children: ReactNode; note?: ReactNode }) {
   return (
-    <div className="flex items-baseline justify-between gap-4 border-t border-white/[0.18] pt-4">
+    <div className="flex items-baseline justify-between gap-4 border-t border-[rgb(var(--sg-line-rgb)/0.18)] pt-4">
       <h2 id={id} className="m-0 text-[26px] font-bold leading-tight tracking-[-0.02em] md:text-[30px]">
         {children}
       </h2>
@@ -93,7 +93,7 @@ export function MediaFrame({ media, ratio = "16/9", className, label }: {
         role="img"
         aria-label={label ? `${label}: ${PLACEHOLDER}` : PLACEHOLDER}
         data-placeholder=""
-        className={`${frame} flex flex-col items-center justify-center gap-1 border border-dashed border-white/[0.2] bg-[linear-gradient(rgba(255,255,255,0.035)_1px,transparent_1px),linear-gradient(90deg,rgba(255,255,255,0.035)_1px,transparent_1px)] bg-[size:24px_24px]`}
+        className={`${frame} flex flex-col items-center justify-center gap-1 border border-dashed border-[rgb(var(--sg-line-rgb)/0.2)] bg-[linear-gradient(rgb(var(--sg-line-rgb)/0.035)_1px,transparent_1px),linear-gradient(90deg,rgb(var(--sg-line-rgb)/0.035)_1px,transparent_1px)] bg-[size:24px_24px]`}
       >
         <Ticks />
         {label && <span aria-hidden="true" className="font-mono text-[11px] uppercase tracking-[0.08em] text-[var(--sg-ink-2)]">{label}</span>}
@@ -102,7 +102,7 @@ export function MediaFrame({ media, ratio = "16/9", className, label }: {
     )
   }
   return (
-    <figure className={`${frame} m-0 overflow-hidden border border-white/[0.16] bg-black`}>
+    <figure className={`${frame} m-0 overflow-hidden border border-[rgb(var(--sg-line-rgb)/0.16)] bg-black`}>
       {media.kind === "video"
         ? <DemoVideo src={media.src} label={media.alt} />
         // eslint-disable-next-line @next/next/no-img-element -- static /public photo, no optimizer needed
@@ -161,7 +161,7 @@ export function ContentLink({ link, className }: { link: Link; className?: strin
   if (isPlaceholder(link)) return <Ph text={PLACEHOLDER} />
   const external = /^https?:\/\//.test(link.href)
   return (
-    <a href={link.href} className={className ?? "underline decoration-white/40 underline-offset-4 hover:decoration-[var(--sg-ink)]"}>
+    <a href={link.href} className={className ?? "underline decoration-[rgb(var(--sg-line-rgb)/0.4)] underline-offset-4 hover:decoration-[var(--sg-ink)]"}>
       {link.label}
       {external && <span aria-hidden="true"> ↗</span>}
     </a>
