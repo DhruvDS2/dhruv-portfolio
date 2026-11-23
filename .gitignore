@@ -18,3 +18,6 @@ docs/screens/**/preview-*.png
 .worktrees/
 # local-only third-party reference photos (realism run JUDGE targets; copyrighted, never commit)
 docs/reference/target/
+
+# JUDGE side-by-sides contain the copyrighted reference photos: local-only
+docs/gates/judge/sbs/
