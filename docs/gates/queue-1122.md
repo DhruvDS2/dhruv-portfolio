@@ -61,3 +61,4 @@ Saved verbatim from Dhruv's message, so a crash can't lose it (the Nov 21 queue 
 - 22:58 RESUMED by Dhruv: R1–R4 resumed (contexts kept). Target photos still missing (JUDGE blocked). data.ny.gov not approved → R3 approximates entrances at the nearest street corner (flagged; switch to MTA i9wp-a4ja if approved).
 - 23:25 Reference photos in (local-only, git-ignored): JUDGE unblocked (starts in the first free slot; no day reference).
 - 23:30 JUDGE started (round 0 baseline on next's captures; 5 agents incl. 4 builders).
+- 00:02 R3 merged (platform). JUDGE round 1 (platform) next; R1, R2, R4 running.
