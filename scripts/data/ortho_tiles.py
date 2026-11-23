@@ -4,6 +4,7 @@ ortho_tiles.py: the raster half of scripts/data/ortho.mjs (lane R2, REALISM RUN)
 
   python3 -I scripts/data/ortho_tiles.py tiles --zip <2018_Manhattan_Orthoimagery_jp2.zip> --out <public/ortho> --bounds <bounds.json>
   python3 -I scripts/data/ortho_tiles.py texture --src <in.jpg> --out <out.webp> --size 512
+  python3 -I scripts/data/ortho_tiles.py surround --bounds <bounds.json> --out <data-raw/ortho/surround>   (network)
 
 Needs Python 3 + numpy + Pillow with OpenJPEG (PIL.features.check("jpg_2000")); built with Python 3.14,
 numpy 2.5.3, Pillow 12.3. No network: it reads the zip ortho.mjs downloaded (source + licence in its header).
@@ -17,6 +18,17 @@ INPUT (verified 2026-11-23 against the downloaded zip, 3,067,528,156 bytes, 1,73
   -74, false easting 984250 US ft, false northing 0, GRS 1980 (EPSG:2263's parameters; the footprints
   5zhs-2jue are NAD83 lon/lat from the same State Plane source, so no datum shift is applied).
   Tiles are 2500 x 2500 ft; together x 952,500..1,010,000 ft, y 180,000..262,500 ft.
+
+SURROUND (the `surround` step, network; same host and product family, CC BY 4.0, see ortho.mjs):
+  the 2018 Brooklyn (q937-un2p, 2018_Kings_Orthoimagery_jp2.zip, 3.81 GB), Queens (dint-nfj5,
+  2018_Queens_Orthoimagery_jp2.zip, 6.39 GB) and Bronx (wexi-2njw, 2018_Bronx_Orthoimagery_jp2.zip, 4.82 GB)
+  zips are NOT downloaded whole: the zip's central directory and only the members needed are read with
+  HTTP Range requests (data.cityofnewyork.us/download/<id>/application/zip, which redirects to NYC Open
+  Data's Socrata blob store, as the Manhattan download does). Same layout as Manhattan (checked: 381 /
+  639 / … .jp2 members, deflated, same .j2w + SRS). Member names are "XXXYYY": the tile's west edge is
+  XXX thousand ft (+ 1,000,000 when XXX < 900) and its south edge YYY thousand ft; a tile is fetched
+  when its centre is within SURROUND_M (+ the tile's half diagonal) of the scope polygon. They fill the
+  Brooklyn / Queens / Bronx shores the Manhattan set leaves out (z14–z16 only; z17 stays on the scope).
 
 METHOD
   1. Decode each JP2 at 1/4 resolution (JPEG 2000 resolution level 2: 2 ft = 0.61 m pixels).
@@ -51,7 +63,14 @@ Z_MIN = 14
 MARGIN_M = 2600     # z14/z15 coverage around the scope bbox (the imagery ends sooner on most sides)
 Z16_PAD_M = 900     # z16 tiles within this distance of the scope polygon
 Z17_PAD_M = 160     # z17 tiles within this distance of the scope polygon (the piers, the river edge)
-FEATHER_M = 220     # the data edge fades out over this distance
+FEATHER_M = 320     # the data edge fades out over this distance
+FADE_M = (1500, 2500)  # and everything fades out between these distances from the scope polygon (into the haze)
+SURROUND_M = 2600   # outer-borough tiles fetched within this distance of the scope polygon
+SURROUND = [  # (dataset id, expected name, expected zip): NYC OTI 2018 orthoimagery, CC BY 4.0
+    ("q937-un2p", "2018 Orthoimagery Brooklyn", "2018_Kings_Orthoimagery_jp2.zip"),
+    ("dint-nfj5", "2018 Orthoimagery Queens", "2018_Queens_Orthoimagery_jp2.zip"),
+    ("wexi-2njw", "2018 Orthoimagery Bronx", "2018_Bronx_Orthoimagery_jp2.zip"),
+]
 QUALITY = {17: 62, 16: 66, 15: 72, 14: 76}  # webp quality per zoom (coarser zooms are seen 1:1 at the overview)
 
 # Scene projection (scripts/data/projection.mjs): x = (lon - LON0) cos(LAT0) K, z = -(lat - LAT0) K
@@ -151,6 +170,102 @@ def box_blur(a, r):
     return a
 
 
+class RangeFile(io.RawIOBase):
+    """A read-only, seekable view of a remote file through HTTP Range requests (for zipfile)."""
+    def __init__(self, page):
+        import urllib.request
+        self.req = urllib.request
+        self.page, self.pos, self.requests = page, 0, 0
+        self.resolve()
+
+    def resolve(self):
+        r = self.req.urlopen(self.req.Request(self.page, headers={"Range": "bytes=0-0"}), timeout=60)
+        self.url = r.url  # the signed blob-store URL the download redirects to (expires: re-resolved on 4xx)
+        self.size = int(r.headers["Content-Range"].split("/")[-1])
+        r.read()
+
+    def get(self, a, b):
+        for attempt in range(4):
+            try:
+                r = self.req.urlopen(self.req.Request(self.url, headers={"Range": f"bytes={a}-{b}"}), timeout=120)
+                self.requests += 1
+                return r.read()
+            except Exception:  # expired signature / transient: resolve again
+                if attempt == 3:
+                    raise
+                self.resolve()
+
+    def seekable(self): return True
+    def readable(self): return True
+    def tell(self): return self.pos
+
+    def seek(self, off, whence=0):
+        self.pos = off if whence == 0 else self.pos + off if whence == 1 else self.size + off
+        return self.pos
+
+    def read(self, n=-1):
+        if n is None or n < 0:
+            n = self.size - self.pos
+        if n == 0 or self.pos >= self.size:
+            return b""
+        d = self.get(self.pos, min(self.size, self.pos + n) - 1)
+        self.pos += len(d)
+        return d
+
+    def readinto(self, b):
+        d = self.read(len(b))
+        b[:len(d)] = d
+        return len(d)
+
+
+def cmd_surround(args):
+    import urllib.request
+    bounds = json.load(open(args.bounds))
+    clip = bounds["clip"]
+    # The scope polygon in State Plane feet (scene -> lon/lat -> LCC).
+    cx = np.array([p[0] for p in clip]); cz = np.array([p[1] for p in clip])
+    lon, lat = scene_lonlat(cx, cz)
+    sx, sy = lcc_forward(lon, lat)
+    ring = list(zip(sx.tolist(), sy.tolist()))
+    reach_ft = SURROUND_M / US_FT + 2500 * math.sqrt(2) / 2
+    total = 0
+    for ds, name, blob in SURROUND:
+        meta = json.loads(urllib.request.urlopen(f"https://data.cityofnewyork.us/api/views/{ds}.json", timeout=60).read())
+        if meta.get("name") != name or meta.get("blobFilename") != blob or meta.get("attribution") != "Office of Technology and Innovation (OTI)":
+            sys.exit(f"{ds}: metadata changed ({meta.get('name')}, {meta.get('blobFilename')}): re-verify")
+        rf = RangeFile(f"https://data.cityofnewyork.us/download/{ds}/application/zip")
+        if rf.size != meta.get("blobFileSize"):
+            sys.exit(f"{ds}: size {rf.size} != published {meta.get('blobFileSize')}")
+        zf = zipfile.ZipFile(io.BufferedReader(rf, buffer_size=1 << 20))
+        want = []
+        for info in zf.infolist():
+            n = info.filename
+            if not (n.endswith(".jp2") and len(n) == 10 and n[:6].isdigit()):
+                continue
+            xk, yk = int(n[:3]), int(n[3:6])
+            x0 = (1000 + xk if xk < 900 else xk) * 1000.0
+            y0 = yk * 1000.0
+            d = point_seg_dist(np.array([x0 + 1250]), np.array([y0 + 1250]), ring)[0]
+            if d <= reach_ft:
+                want.append(n[:6])
+        out = os.path.join(args.out, ds)
+        os.makedirs(out, exist_ok=True)
+        got = 0
+        for stem in want:
+            for ext in (".j2w", ".jp2"):
+                p = os.path.join(out, stem + ext)
+                info = zf.getinfo(stem + ext)
+                if os.path.exists(p) and os.path.getsize(p) == info.file_size:
+                    continue
+                with open(p + ".part", "wb") as fh:
+                    fh.write(zf.read(info))
+                os.replace(p + ".part", p)
+                got += info.file_size
+        total += got
+        print(f"  {ds} {name}: {len(want)} of {sum(1 for i in zf.infolist() if i.filename.endswith('.jp2'))} tiles within {SURROUND_M} m of the scope, {got / 1e6:.0f} MB fetched ({rf.requests} range requests)", flush=True)
+    print(f"  surround: {total / 1e6:.0f} MB fetched")
+
+
 def cmd_texture(args):
     im = Image.open(args.src).convert("RGB")
     im = im.resize((args.size, args.size), Image.LANCZOS)
@@ -180,18 +295,29 @@ def cmd_tiles(args):
     mosaic = np.lib.format.open_memmap(os.path.join(tmp, "mosaic.npy"), mode="w+", dtype=np.uint8, shape=(H, W, 4))
 
     z = zipfile.ZipFile(args.zip)
-    names = sorted(n[:-4] for n in z.namelist() if n.endswith(".j2w"))
+    # Sources: the outer-borough members first (surround step), then Manhattan on top where they overlap.
+    sources = []
+    if args.surround and os.path.isdir(args.surround):
+        for ds in sorted(os.listdir(args.surround)):
+            d = os.path.join(args.surround, ds)
+            for fn in sorted(os.listdir(d)):
+                if fn.endswith(".j2w") and os.path.exists(os.path.join(d, fn[:-4] + ".jp2")):
+                    base = os.path.join(d, fn[:-4])
+                    sources.append((f"{ds}/{fn[:-4]}", lambda b=base: open(b + ".j2w", "rb").read(), lambda b=base: open(b + ".jp2", "rb").read(), 3))
+    for n in sorted(n[:-4] for n in z.namelist() if n.endswith(".j2w")):
+        sources.append((n, lambda n=n: z.read(n + ".j2w"), lambda n=n: z.read(n + ".jp2"), 2))
+    print(f"  sources: {len(sources)} JP2 tiles ({sum(1 for s_ in sources if s_[3] == 3)} outer-borough)")
     # A 0.001 deg lon/lat grid in State Plane, to bound each JP2's Mercator box (the exact per-pixel
     # mapping below only needs the forward transform).
     glon, glat = np.meshgrid(np.linspace(-74.3, -73.6, 701), np.linspace(40.45, 41.0, 551))
     gx, gy = lcc_forward(glon, glat)
-    for i, name in enumerate(names):
-        wf = [float(v) for v in z.read(name + ".j2w").decode().split()]
+    for i, (name, read_wf, read_jp2, level) in enumerate(sources):
+        wf = [float(v) for v in read_wf().decode().split()]
         if wf[1] != 0 or wf[2] != 0:
             sys.exit(f"{name}.j2w is rotated")
         px_ft, cx0, cy0 = wf[0], wf[4], wf[5]  # pixel size, centre of the top-left pixel
         # The tile's corners in State Plane, then a lon/lat box -> its Mercator pixel box (with a margin).
-        im = Image.open(io.BytesIO(z.read(name + ".jp2")))
+        im = Image.open(io.BytesIO(read_jp2()))
         w0, h0 = im.size
         X0, Y1 = cx0 - px_ft / 2, cy0 + px_ft / 2
         X1, Y0 = X0 + w0 * px_ft, Y1 - h0 * px_ft
@@ -203,8 +329,9 @@ def cmd_tiles(args):
         by0, by1 = int(max(my.min() - oy, 0)), int(min(my.max() - oy + 1, H))
         if bx0 >= bx1 or by0 >= by1:
             continue
-        # Decode at resolution level 2 (1/4 size, 2 ft pixels).
-        im.reduce = 2
+        # Decode at resolution level 2 (1/4 size, 2 ft pixels; Manhattan, for z17) or 3 (4 ft; the outer
+        # boroughs, only ever written at z16 and coarser).
+        im.reduce = level
         src = np.asarray(im.convert("RGBA"))[:, :, :3].astype(np.float32)
         sh, sw = src.shape[:2]
         step = px_ft * w0 / sw
@@ -225,8 +352,8 @@ def cmd_tiles(args):
         block = mosaic[by0:by1, bx0:bx1]
         block[ok, :3] = np.clip(c[ok] + 0.5, 0, 255).astype(np.uint8)
         block[ok, 3] = 255
-        if (i + 1) % 25 == 0 or i + 1 == len(names):
-            print(f"    {i + 1}/{len(names)} tiles resampled")
+        if (i + 1) % 50 == 0 or i + 1 == len(sources):
+            print(f"    {i + 1}/{len(sources)} tiles resampled", flush=True)
     mosaic.flush()
 
     # Feather the data edge: alpha = smoothstep over FEATHER_M inside the covered area (strip-wise blur
@@ -237,6 +364,15 @@ def cmd_tiles(args):
     soft = box_blur(box_blur(cov, r), r)
     soft = np.clip((soft - 0.5) * 2, 0, 1)
     soft = soft * soft * (3 - 2 * soft)
+    # Distance fade from the scope polygon (computed on a 4x coarser grid, nearest-upsampled to q).
+    qq = 4
+    gy_, gx_ = np.meshgrid(np.arange(0, soft.shape[0], qq) + qq / 2, np.arange(0, soft.shape[1], qq) + qq / 2, indexing="ij")
+    lon_, lat_ = merc_lonlat(ox + gx_ * q, oy + gy_ * q, Z_MAX)
+    dist_ = point_seg_dist((lon_ - LON0) * COS0 * K, -(lat_ - LAT0) * K, clip)
+    t_ = np.clip((dist_ - FADE_M[0]) / (FADE_M[1] - FADE_M[0]), 0, 1)
+    fade = 1 - t_ * t_ * (3 - 2 * t_)
+    fade = np.repeat(np.repeat(fade, qq, axis=0), qq, axis=1)[:soft.shape[0], :soft.shape[1]]
+    soft = (soft * fade).astype(np.float32)
     for yy in range(0, H, 2048):
         rows = mosaic[yy:yy + 2048]
         fy = (np.arange(yy, yy + rows.shape[0]) / q).clip(0, soft.shape[0] - 1)
@@ -270,6 +406,9 @@ def cmd_tiles(args):
              "source": "NYC Open Data hxws-3mbm, 2018 Orthoimagery Manhattan (6 in, flown 2018-04-14..05-02)",
              "zooms": {}, "count": 0, "bytes": 0}
     os.makedirs(args.out, exist_ok=True)
+    import shutil
+    for zz in range(Z_MIN, Z_MAX + 1):  # a clean slate: no stale tiles from an earlier build
+        shutil.rmtree(os.path.join(args.out, str(zz)), ignore_errors=True)
     for zz in range(Z_MIN, Z_MAX + 1):
         lv = levels[zz]
         f = 2 ** (zz - Z_MIN)
@@ -325,12 +464,16 @@ def main():
     t.add_argument("--zip", required=True)
     t.add_argument("--out", required=True)
     t.add_argument("--bounds", required=True)
+    t.add_argument("--surround", default="")
+    sr = sub.add_parser("surround")
+    sr.add_argument("--bounds", required=True)
+    sr.add_argument("--out", required=True)
     x = sub.add_parser("texture")
     x.add_argument("--src", required=True)
     x.add_argument("--out", required=True)
     x.add_argument("--size", type=int, default=512)
     a = ap.parse_args()
-    (cmd_tiles if a.cmd == "tiles" else cmd_texture)(a)
+    {"tiles": cmd_tiles, "texture": cmd_texture, "surround": cmd_surround}[a.cmd](a)
 
 
 if __name__ == "__main__":

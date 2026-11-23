@@ -141,11 +141,15 @@ if (doFetch) {
   console.log("ortho: verifying the dataset (data.cityofnewyork.us)")
   const size = await verifyDataset()
   await download(size)
+  // The Brooklyn / Queens / Bronx shores around the scope: only the needed JP2 members, by HTTP Range.
+  console.log("ortho: fetching the outer-borough tiles near the scope (ortho_tiles.py surround)")
+  const r = spawnSync("python3", ["-I", "-u", path.join(ROOT, "scripts/data/ortho_tiles.py"), "surround", "--bounds", path.join(ROOT, "apps/web/public/data/bounds.json"), "--out", path.join(ORTHO_RAW, "surround")], { stdio: "inherit" })
+  if (r.status !== 0) process.exit(r.status ?? 1)
 }
 
 if (doBuild) {
   if (!existsSync(ZIP)) { console.error(`${path.relative(ROOT, ZIP)} missing: run node scripts/data/ortho.mjs --fetch`); process.exit(1) }
-  const r = spawnSync("python3", ["-I", path.join(ROOT, "scripts/data/ortho_tiles.py"), "tiles", "--zip", ZIP, "--out", ORTHO_OUT, "--bounds", path.join(ROOT, "apps/web/public/data/bounds.json")], { stdio: "inherit" })
+  const r = spawnSync("python3", ["-I", "-u", path.join(ROOT, "scripts/data/ortho_tiles.py"), "tiles", "--zip", ZIP, "--out", ORTHO_OUT, "--bounds", path.join(ROOT, "apps/web/public/data/bounds.json"), "--surround", path.join(ORTHO_RAW, "surround")], { stdio: "inherit" })
   if (r.status !== 0) process.exit(r.status ?? 1)
   const index = JSON.parse(await readFile(path.join(ORTHO_OUT, "index.json"), "utf8"))
   const ASSET_BUDGET = await assetBudget()
