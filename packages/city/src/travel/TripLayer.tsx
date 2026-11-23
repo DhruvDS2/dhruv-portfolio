@@ -43,6 +43,7 @@ import { scheduleFor, tripSchedule, type TripSchedule } from "./schedule"
 import { camParams, evalTrip, tripFrame, tripFrom, type CamParams, type TripFrame, type TripFrom } from "./pose"
 import { regionBox, regionBoxOf, type DiveState } from "./dive"
 import type { PlatformState } from "./platform"
+import { setViewCamera } from "../view"
 
 // ── State ───────────────────────────────────────────────────────────────────
 /** Shared, mutable trip state: one per <City>. setTripPose writes the pose; the frame loop reads it. */
@@ -489,6 +490,7 @@ export function CityRenderer({ dive = null, platform = null, street = [] }: {
         }
         if (p.underground) hide(true)
       }
+      setViewCamera(cam, gl) // view.ts: the pass's camera for shaders sized in screen px
       const fn = scene.userData[RENDER_KEY] as CityRenderFn | undefined
       if (fn) fn(gl, scene, cam, delta)
       else gl.render(scene, cam)
@@ -507,7 +509,9 @@ export function CityRenderer({ dive = null, platform = null, street = [] }: {
           gl.setScissorTest(true)
           gl.setScissor(x, c.height - y - h, w, h)
           scissor = true
+          setViewCamera(platform!.insetCamera, gl)
           gl.render(scene, platform!.insetCamera)
+          setViewCamera(cam, gl)
         }
       }
     } finally {
