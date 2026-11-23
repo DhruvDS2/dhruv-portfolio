@@ -75,5 +75,5 @@ Draw calls stay < 50 everywhere measured (max 43 at the Midtown zoom-6 close-ups
 ## 4. Verify
 - `npm run check` passes. `node scripts/data/streets.mjs --check` and `node scripts/data/parks.mjs --check`: ✓.
 - Data offline steps + check-orientation: pass (log in the commit message of the data commit).
-- `BASE_URL=http://localhost:<port> npx playwright test tests/travel.spec.ts tests/home.spec.ts`: TESTS_LINE.
+- `BASE_URL=http://localhost:<port> npx playwright test tests/travel.spec.ts tests/home.spec.ts`: **20/20 pass** (travel 5/5, home 15/15, run 00:50 on the final build). The home "subway hidden at rest" check first failed twice: the amber/accent hues sat in its colour bands (fixed: 68a1d42), and the night water quad hid the slab mid-trip (fixed: it follows C4's planeFade).
 - Captures: `docs/screens/r1/round-1/` (the JUDGE's round-1 list; `round1.json` has every capture's draw calls, fps and pixel statistics), `travel.json`, `rm.json`, `lh/`. Baseline (before R1): `docs/screens/r1/before/`.
