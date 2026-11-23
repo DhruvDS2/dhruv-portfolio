@@ -36,6 +36,7 @@ import { createMarkerMesh, pulseAt, type MarkerInstance } from "./labels/markers
 import { createKeepOutProbe } from "./labels/keepout"
 import { preloadLabelGlyphs } from "./labels/preload"
 import { whenIdle } from "./landmarks/state"
+import { useThemeName } from "../theme"
 
 // troika reads a member's colour as sRGB hex bytes, unpacks them as LINEAR values and the
 // material then encodes to sRGB, so pass the linear components to land the token on screen.
@@ -44,7 +45,8 @@ function batchHex(css: string) {
   const b = (v: number) => Math.min(255, Math.round(v * 256))
   return (b(c.r) << 16) | (b(c.g) << 8) | b(c.b)
 }
-const INK = batchHex(L.color)
+// Label ink per theme (C5): COLORS.ink at night, THEME.light.ink by day (a re-render on a switch only).
+const INK = { dark: batchHex(L.color), light: batchHex(L.colorDay) } as const
 
 // Screen boxes, CSS px, y up: [x0, y0, x1, y1].
 type Box = [number, number, number, number]
@@ -90,6 +92,7 @@ export function LandmarkLabels({
   stations?: readonly Station[]
 }) {
   const groupRef = useRef<THREE.Group>(null)
+  const ink = INK[useThemeName()]
   const specs = useMemo(() => labelSpecs(landmarks, city), [landmarks, city])
   const n = specs.length
 
@@ -281,7 +284,7 @@ export function LandmarkLabels({
               }}
               font={L.fontUrl}
               fontSize={L.fontPx}
-              color={INK}
+              color={ink}
               anchorX="left"
               anchorY="bottom-baseline"
             >

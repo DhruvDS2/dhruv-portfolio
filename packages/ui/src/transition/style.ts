@@ -1,6 +1,10 @@
 // Look of the station layer. Every DURATION and EASE comes from TRANSITION (@dhruv/city,
 // frozen). The values below are not timing: they are the spec's colours and sizes, plus the
 // fractions of a phase over which secondary parts move (each derived from TRANSITION.fold).
+// Light/dark (lane C5): the panel and its rule are CSS variables (the --sg-* tokens in
+// ../styles.css, with the dark values as fallbacks), so the reveal flips with <html data-theme>.
+// The tint is the teal slab and the big name its light ink in both themes (the layer starts as
+// the zone's label slab, which is teal by day too).
 import { COLORS, TRANSITION } from "@dhruv/city/constants"
 import type { ScreenRect } from "./types"
 
@@ -24,10 +28,10 @@ export const STATION_STYLE = {
   rowsAt: 0.5,
   /** At most this many rows stagger; later rows in view start with the last slot (keeps the tail short). */
   maxStaggerRows: 8,
-  /** The panel's top rule (spec: 3px white) and fill (DESIGN.md --bg). */
+  /** The panel's top rule (spec: 3px white; dark ink by day) and fill (DESIGN.md --bg). */
   ruleWidthPx: 3,
-  rule: "#FFFFFF",
-  panel: COLORS.bg,
+  rule: "var(--sg-panel-rule, #FFFFFF)",
+  panel: `var(--sg-bg, ${COLORS.bg})`,
   ink: COLORS.ink,
 } as const
 

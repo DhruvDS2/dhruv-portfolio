@@ -6,6 +6,7 @@
 // between the towers, and the stations on it are click targets.
 import * as THREE from "three"
 import { COLORS } from "../constants"
+import { THEME_SCENE, themeUniforms } from "../theme"
 import type { LinePath } from "./path"
 
 export const LINE_STYLE = {
@@ -13,6 +14,9 @@ export const LINE_STYLE = {
   // (#2E6E5E) is ~1.3:1 against the building tops (#3A3F47) and disappears at 2px wide.
   color: COLORS.marker,
   casing: COLORS.lineGap,   // the subway's dark lane gap, so both line systems share one look
+  // Light theme (C5, via uDay): deep teal on a white casing, so it reads on the light roofs.
+  colorDay: THEME_SCENE.light.marker,
+  casingDay: THEME_SCENE.light.casing,
   coreFrac: 0.8,            // × the subway ribbon's colour core (ribbonWidth): a thinner line
   casingPx: 1,
   opacity: 0.95,
@@ -59,6 +63,9 @@ const vertex = /* glsl */ `
 const fragment = /* glsl */ `
   uniform vec3 uColor;
   uniform vec3 uCasingColor;
+  uniform vec3 uColorDay;
+  uniform vec3 uCasingColorDay;
+  uniform float uDay;
   uniform float uCoreFrac;   // core half-width / total half-width
   uniform float uReveal;     // intro: drawn up to this arc length (m)
   uniform float uOpacity;
@@ -69,7 +76,8 @@ const fragment = /* glsl */ `
     float aa = fwidth(vDist);
     float t = smoothstep(uCoreFrac - aa * 0.5, uCoreFrac + aa * 0.5, vDist);
     float edge = 1.0 - smoothstep(1.0 - aa, 1.0, vDist);
-    gl_FragColor = vec4(mix(uColor, uCasingColor, t), uOpacity * edge);
+    vec3 core = mix(uColor, uColorDay, uDay), casing = mix(uCasingColor, uCasingColorDay, uDay);
+    gl_FragColor = vec4(mix(core, casing, t), uOpacity * edge);
   }
 `
 
@@ -134,6 +142,9 @@ export function createLineMesh(path: LinePath) {
       uOpacity: { value: LINE_STYLE.opacity },
       uColor: { value: srgb(LINE_STYLE.color) },
       uCasingColor: { value: srgb(LINE_STYLE.casing) },
+      uColorDay: { value: srgb(LINE_STYLE.colorDay) },
+      uCasingColorDay: { value: srgb(LINE_STYLE.casingDay) },
+      uDay: themeUniforms.uDay,
     },
   })
   const mesh = new THREE.Mesh(geometry, material)

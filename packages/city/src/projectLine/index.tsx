@@ -31,6 +31,7 @@ import { broadwayPath, layoutStations, type LinePath, type StationLayout } from 
 import { createLineMesh, LINE_STYLE } from "./line"
 import { createStationMesh, stationPx, STATION_STYLE } from "./stations"
 import { circleBoxDist, hit, segNearBox, SPOT_COUNT, spotAt, type Box } from "./place"
+import { useThemeName } from "../theme"
 
 export interface ProjectLineProps {
   projects: ProjectStation[]        // from content/projects.ts via <CityHero>; sorted by the line, not the caller
@@ -114,7 +115,8 @@ function batchHex(css: string) {
   const b = (v: number) => Math.min(255, Math.round(v * 256))
   return (b(c.r) << 16) | (b(c.g) << 8) | b(c.b)
 }
-const INK = batchHex(L.color)
+// Label ink per theme (C5): COLORS.ink at night, THEME.light.ink by day (a re-render on a switch only).
+const INK = { dark: batchHex(L.color), light: batchHex(L.colorDay) } as const
 
 const clamp01 = (v: number) => Math.min(1, Math.max(0, v))
 
@@ -170,6 +172,7 @@ function Line({ path, stations, reducedMotion, onOpen, mountAt }: {
   mountAt: { current: number }
 }) {
   const n = stations.length
+  const ink = INK[useThemeName()]
   const groupRef = useRef<THREE.Group>(null)
   const hitRef = useRef<THREE.Group>(null)
   const { gl, camera } = useThree()
@@ -416,7 +419,7 @@ function Line({ path, stations, reducedMotion, onOpen, mountAt }: {
               }}
               font={L.fontUrl}
               fontSize={L.fontPx}
-              color={INK}
+              color={ink}
               anchorX="left"
               anchorY="bottom-baseline"
             >

@@ -22,16 +22,20 @@ test.describe("no JavaScript", () => {
     expect(failures, failures.join("\n")).toEqual([])
   })
 
-  test("links are real links: nav, the home index and the way back", async ({ page }) => {
+  test("links are real links: nav and the way back (the home is one screen, no index)", async ({ page }) => {
     await page.goto("/", { waitUntil: "load" })
     await expect(page.locator("canvas")).toHaveCount(0)
     // Skip link → #content.
     await expect(page.getByRole("link", { name: "Skip to content" })).toHaveAttribute("href", "#content")
+    // The poster stands in for the map.
+    await expect(page.locator("noscript")).not.toHaveCount(0)
 
-    // The home index: one "Open the … page" link per section, in nav order.
-    const open = page.locator(".sg-index__open")
-    await expect(open).toHaveCount(SECTION_ROUTES.length)
-    expect(await open.evaluateAll((as) => as.map((a) => a.getAttribute("href")))).toEqual([...SECTION_ROUTES])
+    // Every section is reached from the nav: one link per section, in nav order (city final run,
+    // decision 2: nothing below the hero on "/").
+    const nav = page.getByRole("navigation", { name: "Sections" }).getByRole("link")
+    await expect(nav).toHaveCount(SECTION_ROUTES.length)
+    expect(await nav.evaluateAll((as) => as.map((a) => a.getAttribute("href")))).toEqual([...SECTION_ROUTES])
+    await expect(page.locator(".sg-index__open")).toHaveCount(0)
 
     // The nav loads the page as a new document.
     await page.getByRole("navigation", { name: "Sections" }).getByRole("link", { name: "Projects" }).click()

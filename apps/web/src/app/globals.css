@@ -15,7 +15,8 @@
   --font-serif: initial;
 }
 
-html { scroll-behavior: smooth; background-color: #050607; }
+/* --sg-bg follows <html data-theme> (light/dark, lane C5; packages/ui styles.css). */
+html { scroll-behavior: smooth; background-color: var(--sg-bg); }
 
 /* Fixed bars never cover the focused element (WCAG 2.4.11, lane P3). Focus scrolling and
    scrollIntoView keep clear of the desktop signage band (~70px) and, on phones, of the "Back to
@@ -30,7 +31,19 @@ html { scroll-padding-top: 88px; }
 }
 body { margin: 0; }
 a { color: inherit; }
-::selection { background: #EDEDED; color: #050607; } /* grayscale: color only means something */
+::selection { background: var(--sg-ink); color: var(--sg-bg); } /* grayscale: color only means something */
+
+/* "/" is one screen (city final run, decision 2): the document is exactly the viewport and never
+   scrolls, bounces or chains a scroll (app/page.tsx <main data-home>). :has() so it holds with no JS.
+   The hero is 100svh and every other layer on "/" is fixed or absolute in that box; the phone sheet
+   lies over the map's bottom edge (no spacer on "/"), and both reach into the safe areas (viewport-fit
+   cover). */
+html:has(main[data-home]),
+html:has(main[data-home]) body {
+  height: 100%;
+  overflow: hidden;
+  overscroll-behavior: none;
+}
 
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }

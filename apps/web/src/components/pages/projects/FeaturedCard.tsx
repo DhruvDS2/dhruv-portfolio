@@ -12,7 +12,7 @@ import { BigMetric, ChipList, ContentLink, LineTag, MediaFrame } from "./parts"
 export function FeaturedCard({ item, demoLabel, statusLabel }: { item: FeaturedProject; demoLabel: string; statusLabel: string }) {
   const { project: p, demo, metric, category } = item
   return (
-    <li className="group/card relative grid grid-cols-1 border border-white/[0.16] bg-white/[0.015] transition-colors duration-150 hover:border-white/[0.4] lg:grid-cols-12">
+    <li className="group/card relative grid grid-cols-1 border border-[rgb(var(--sg-line-rgb)/0.16)] bg-[rgb(var(--sg-line-rgb)/0.015)] transition-colors duration-150 hover:border-[rgb(var(--sg-line-rgb)/0.4)] lg:grid-cols-12">
       <span aria-hidden="true" className="absolute inset-x-0 -top-px h-[3px]" style={{ background: category.color }} />
       <div className="p-4 md:p-6 lg:col-span-7 lg:pr-3">
         {/* lg+: the frame fills the card's height next to the text column (no dead space under it). */}

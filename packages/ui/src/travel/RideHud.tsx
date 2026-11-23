@@ -321,7 +321,7 @@ function StripMap({ path, trip }: {
             style={{ left: pct(s.ride) }}
           />
         ))}
-        <span className="absolute inset-y-0 -left-[5px] w-[calc(100%+5px)] origin-left bg-[rgba(5,6,7,0.62)]"
+        <span className="absolute inset-y-0 -left-[5px] w-[calc(100%+5px)] origin-left bg-[var(--sg-veil)]"
           style={{ transform: "scaleX(var(--ride, 0))" }} />
         <span className="absolute inset-y-0 left-0 w-full" style={{ transform: "translateX(calc(var(--ride, 0) * 100%))" }}>
           <span className="absolute -left-px -top-[2px] h-[17px] w-[2px] bg-[var(--sg-ink)]" />
