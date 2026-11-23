@@ -13,6 +13,7 @@ import type { RefObject } from "react"
 import type { CityApi, ProjectStation, SubwayData } from "../types"
 import { getTravelPath, type TravelIndex } from "./data"
 import { setTripPose, type TripState } from "./TripLayer"
+import { platformRect } from "../platform/runtime"
 import {
   frameBand, labelRect, setDivePose, setDiveStation, setRenderRegion, stationRect, type CityDiveExtras, type DiveState,
 } from "./dive"
@@ -49,7 +50,7 @@ export function createCityApi({ trip, dive, travel, subway, projects }: CityApiD
     setTripPose(path, pose) { setTripPose(trip, path, pose) },
     setPlatformPose() {},                             // STUB(R4): realism run map ↔ platform
     setTrainPose() {},                                // STUB(R4): realism run train arrival
-    getPlatformRect() { return null },                // STUB(R3/R4): realism run platform regions
+    getPlatformRect(id, region) { return platformRect(id, region) }, // R3: platform/runtime.ts (null unless id's platform is drawn)
     travelTo() { return Promise.resolve() },         // STUB(T4): the one master timeline
   }
 }
