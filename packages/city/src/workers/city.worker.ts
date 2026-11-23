@@ -53,6 +53,7 @@ async function load(url: string) {
     landmarks.normal.buffer, landmarks.face.buffer, landmarks.site.buffer, landmarks.style.buffer,
     tiles.data.buffer, tiles.order.buffer, tiles.tiles.buffer])
   if (city.borough) transfer.add(city.borough.buffer)
+  if (city.roof) transfer.add(city.roof.buffer) // lane R2: a view of the file buffer (city.data's), so usually a no-op
   try {
     post({ type: "done", city }, [...transfer] as Transferable[])
   } catch {

@@ -13,6 +13,7 @@ import { landmarkScene } from "./landmarks/sites"
 import { sceneState, whenIdle } from "./landmarks/state"
 import { zoneLevels, zoneScene } from "../zones/state"
 import { zoneAt } from "../zones/data"
+import { useDayBuildings } from "./day/buildingsDay" // R2-LOCAL (Lane I reconciles with R1's hook)
 
 // city.bin field order: cx, cz, w, d, angle, h, delay, borough (the shader reads all eight).
 // Per-frame budget for the building → zone assignment (window boost on zone hover), checked every
@@ -376,6 +377,9 @@ export function CityBuildings({
     if (riseStart.current === null) riseStart.current = shared.riseStart = clock.elapsedTime
     r.value = Math.min((clock.elapsedTime - riseStart.current) / (INTRO.riseMs / 1000), 1)
   })
+
+  // R2-LOCAL (Lane I reconciles with R1's hook): by day, the day PBR material + the shadow caster (after the useFrame above).
+  useDayBuildings({ city, tiles, whole, parts: useMemo(() => parts.map(p => p.mesh), [parts]), uniforms: u })
 
   return (
     <group ref={groupRef}>
