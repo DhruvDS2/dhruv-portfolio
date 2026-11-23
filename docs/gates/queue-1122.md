@@ -56,3 +56,4 @@ Saved verbatim from Dhruv's message, so a crash can't lose it (the Nov 21 queue 
 - 21:00 P3 merged (verify all passed). Running: C3 only. Then the CITY-FINAL gate.
 - 21:04 C3 merged. All city lanes in. Running the CITY-FINAL gate captures.
 - 21:15 CITY-FINAL gate report written: docs/gates/city-final.md (all checks pass; Lighthouse / 92 → 94).
+- 21:30 REALISM RUN (P0) started: run doc + Phase −1 + decisions 65–70; target photos missing (asked Dhruv).
