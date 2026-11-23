@@ -29,12 +29,7 @@ import { useFrame } from "@react-three/fiber"
 import * as THREE from "three"
 import { BloomEffect } from "postprocessing"
 import { themeUniforms } from "../../theme"
-
-/** The glow source lives on this layer only: the camera never sees it in the city's own passes. */
-export const GLOW_LAYER = 13
-
-/** Bloom look (tuning, C3). levels: mip steps (radius ≈ 2^levels px); intensity: added light. */
-export const GLOW = { levels: 6, radius: 0.8, intensity: 2.2, dayCutoff: 0.995 } as const
+import { GLOW, GLOW_LAYER } from "./lights"
 
 const compositeVertex = /* glsl */ `
   varying vec2 vUv;
@@ -50,15 +45,7 @@ const compositeFragment = /* glsl */ `
   }
 `
 
-/** Reads ?landmarkGlow once (0 / false / off turn the glow off; anything else = LANDMARK_GLOW.defaultOn). */
-export function readGlowFlag(param: string, defaultOn: boolean): boolean {
-  if (typeof window === "undefined") return defaultOn
-  const v = new URLSearchParams(window.location.search).get(param)
-  if (v === null) return defaultOn
-  return !["0", "false", "off", "no"].includes(v.trim().toLowerCase())
-}
-
-export function CrownGlow({ source }: { source: RefObject<THREE.Mesh | null> }) {
+export default function CrownGlow({ source }: { source: RefObject<THREE.Mesh | null> }) {
   const pass = useMemo(() => {
     const bloom = new BloomEffect({ mipmapBlur: true, levels: GLOW.levels, radius: GLOW.radius, intensity: GLOW.intensity, luminanceThreshold: 0 })
     bloom.luminancePass.enabled = false // the source is crown light only: no threshold needed

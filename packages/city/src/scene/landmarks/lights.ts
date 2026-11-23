@@ -89,3 +89,21 @@ export function packLight(l: CrownLight): { a: [number, number, number, number];
     case "chevron": return { a, b: [l.count, l.wallFrac, l.thickness, l.fill] }
   }
 }
+
+// ── Crown glow (CrownGlow.tsx) ──────────────────────────────────────────────
+// Kept here (not in CrownGlow.tsx) so LandmarkModels can read the flag and the layer without
+// loading postprocessing: CrownGlow is a lazy chunk.
+
+/** The glow source lives on this layer only: the camera never sees it in the city's own passes. */
+export const GLOW_LAYER = 13
+
+/** Bloom look (tuning, C3). levels: mip steps (reach ≈ 2^levels device px); intensity: light added. */
+export const GLOW = { levels: 6, radius: 0.8, intensity: 2.2, dayCutoff: 0.995 } as const
+
+/** Reads ?landmarkGlow once: 0 / false / off / no turn the glow off; anything else = `defaultOn`. */
+export function readGlowFlag(param: string, defaultOn: boolean): boolean {
+  if (typeof window === "undefined") return defaultOn
+  const v = new URLSearchParams(window.location.search).get(param)
+  if (v === null) return defaultOn
+  return !["0", "false", "off", "no"].includes(v.trim().toLowerCase())
+}

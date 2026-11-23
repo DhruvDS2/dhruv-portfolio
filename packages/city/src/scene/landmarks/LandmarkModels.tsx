@@ -7,7 +7,7 @@
 // modelShader.ts), the body colours follow the theme (themeUniforms.uDay), and, unless
 // ?landmarkGlow=0, a second small mesh of the lit crown triangles (layer GLOW_LAYER only, never
 // drawn by the city's own passes) feeds CrownGlow's bloom on the four LANDMARK_GLOW crowns.
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
+import { Suspense, lazy, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
 import { useFrame, useThree } from "@react-three/fiber"
 import * as THREE from "three"
 import type { CityData } from "../../loaders"
@@ -19,7 +19,10 @@ import { landmarkFragmentShader, landmarkVertexShader } from "./modelShader"
 import { landmarkScene, type LandmarkScene } from "./sites"
 import { sceneState, whenIdle } from "./state"
 import { PART_STRIDE } from "./mesh"
-import { CrownGlow, GLOW_LAYER, readGlowFlag } from "./CrownGlow"
+import { GLOW_LAYER, readGlowFlag } from "./lights"
+
+// The bloom pass (and postprocessing with it) is its own chunk, fetched only when the glow is on.
+const CrownGlow = lazy(() => import("./CrownGlow"))
 
 const srgb = (hex: string) => new THREE.Color(hex).convertLinearToSRGB()
 
@@ -203,7 +206,7 @@ function Models({ city, reducedMotion = false, verticalScale = VERTICAL.scaleDef
       <mesh ref={meshRef} geometry={geometry} material={material} frustumCulled={false} visible={false}>
         {glow && <mesh ref={glowRef} geometry={glow.geo} material={glow.mat} frustumCulled={false} />}
       </mesh>
-      {glow && <CrownGlow source={glowRef} />}
+      {glow && <Suspense fallback={null}><CrownGlow source={glowRef} /></Suspense>}
     </>
   )
 }
