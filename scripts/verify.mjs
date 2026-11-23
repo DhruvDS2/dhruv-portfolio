@@ -96,6 +96,17 @@ net.Socket.prototype.connect = function (...a) {
   return connect.apply(this, a);
 };`)
 const node = (script, args = []) => run(process.execPath, ["--import", OFFLINE, script, ...args])
+/** Like node(), but tees stderr so a missing git-ignored raw input (data-raw/…) can be told from a failure. */
+function nodeTee(script, args = []) {
+  return new Promise((resolve) => {
+    let err = ""
+    const p = spawn(process.execPath, ["--import", OFFLINE, script, ...args], { cwd: ROOT, stdio: ["ignore", "inherit", "pipe"] })
+    p.stderr.on("data", (b) => { err += b; process.stderr.write(b) })
+    p.on("exit", (code) => resolve({ code: code ?? 1, err }))
+    p.on("error", () => resolve({ code: 127, err }))
+  })
+}
+const missingRaw = (err) => err.match(/(data-raw\/[\w./-]+) missing/)?.[1] ?? null
 
 // ── the lock ─────────────────────────────────────────────────────────────────
 function lockPath() {
@@ -244,7 +255,10 @@ async function main() {
     let s = Date.now()
     record("data: travel selfcheck", (await node("packages/city/src/travel/selfcheck.mjs")) === 0, "", s)
     s = Date.now()
-    record("data: check-orientation", (await node("scripts/data/check-orientation.mjs")) === 0, "", s)
+    const co = await nodeTee("scripts/data/check-orientation.mjs")
+    const raw = co.code !== 0 ? missingRaw(co.err) : null
+    if (raw) record("data: check-orientation", null, `${raw} not present (git-ignored raw data; copy it from a checkout that ran npm run data)`, s)
+    else record("data: check-orientation", co.code === 0, co.code ? `exit ${co.code}` : "", s)
     s = Date.now()
     const tmpGlobe = path.join(os.tmpdir(), `verify-globe-${process.pid}.bin`)
     const g = await node("scripts/data/globe.mjs", ["--out", tmpGlobe, "--quiet"])

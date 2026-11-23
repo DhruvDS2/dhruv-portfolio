@@ -74,7 +74,7 @@ export function Row({ id, index, heading, children, aside }: {
       id={id}
       data-row={id}
       aria-labelledby={hid}
-      className={`grid scroll-mt-24 grid-cols-12 gap-x-6 border-t ${RULE} pt-5`}
+      className={`grid scroll-mt-2 grid-cols-12 gap-x-6 border-t ${RULE} pt-5`}
     >
       <header className="col-span-12 mb-6 md:col-span-3 md:mb-0">
         <p aria-hidden="true" className={LABEL}>{pad2(index)}</p>
