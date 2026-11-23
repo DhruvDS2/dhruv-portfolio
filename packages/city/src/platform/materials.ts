@@ -91,6 +91,7 @@ function stripeAtlas(): CanvasTexture {
   const t = new CanvasTexture(c)
   t.colorSpace = SRGBColorSpace
   t.anisotropy = 4
+  t.channel = 1 // atlas UVs (uv1); the normal/roughness maps use the metre UVs
   return t
 }
 

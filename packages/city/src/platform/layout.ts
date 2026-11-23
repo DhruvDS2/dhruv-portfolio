@@ -18,6 +18,8 @@ import type { PlatformDef, ScreenRect } from "../types"
 
 /** A platforms.json record: the frozen PlatformDef + R3's sidecar fields (platforms.mjs header). */
 export type PlatformRecord = PlatformDef & {
+  entrance: PlatformDef["entrance"] & { source?: "mta" | "approx"; type?: string; street?: string | null }
+  next?: { to: string; minutes: number }[]
   bullets?: { label: string; color: string }[]
   track?: { x: number; y: number; z: number; offsetM: number }
   shapeId?: string
@@ -111,6 +113,15 @@ export function platformView(def: PlatformDef, aspect: number): PlatformView {
     return { position: w(vx, 1.5, -1.0), target: w(vx, 1.62, L.farZ), fov: 64 }
   }
   return { position: w(vx, 1.6, 2.4), target: w(vx, 1.55, L.farZ), fov: 40 }
+}
+
+/** A 3/4 view along the platform (the classic platform photo): from the back of the platform near the stairs,
+ *  looking diagonally across the edge and down the station. For captures and R4's arrival framing. */
+export function platformEstablishingView(def: PlatformDef, aspect: number): PlatformView {
+  const w = worldFromLocal(def), vx = viewX(def), foot = stairFootLocal(def)
+  const d = foot.dir // look away from the stairs, down the platform
+  const narrow = isNarrow(aspect)
+  return { position: w(vx - d * 6, 1.62, L.backZ - 1.6), target: w(vx + d * 14, 1.25, L.trackZ + 0.5), fov: narrow ? 66 : 52 }
 }
 
 export type PlatformRegion = "wall" | "board" | "door" | "exit"

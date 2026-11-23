@@ -1,0 +1,87 @@
+/* The platform overlay (lane R3). Everything here applies only while PlatformOverlay has set
+   .on (and data-platform="on") on the shell root, i.e. while a platform is on screen (JS + WebGL). Without it the shell
+   is the plain page (RULES 4). The wall rect comes in as --pw-x/y/w/h (viewport px), written every frame. */
+
+/* ── Posters: the shell's panel becomes a scroll box over the far wall; each content row a poster ── */
+.on :global([data-shell="band"]) { display: none; }
+.on :global([data-shell="panel"]) {
+  position: fixed;
+  left: var(--pw-x); top: var(--pw-y); width: var(--pw-w); height: var(--pw-h);
+  min-height: 0 !important;
+  overflow-y: auto; overscroll-behavior: contain;
+  background: transparent; border: 0;
+  scrollbar-width: thin; scrollbar-color: rgb(255 255 255 / 0.35) transparent;
+  -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 14px), transparent);
+  mask-image: linear-gradient(to bottom, #000 calc(100% - 14px), transparent);
+}
+.on :global(#main) { padding: 8px !important; }
+.on :global(#main > div) { max-width: none !important; }
+/* The sign stays the page's h1 for assistive tech; the 3D station signs show the name. */
+.on :global([data-shell="sign"]) {
+  position: absolute !important; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; margin: 0 !important;
+}
+.on :global([data-shell="footer"]) { display: none; }
+.on :global([data-shell="content"]) {
+  display: grid !important;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 290px), 1fr));
+  gap: 8px !important;
+  align-items: start;
+  /* Poster paper: the light palette (ink 14.6:1, ink-2 5.9:1 on #E4E8EC; higher on these lighter papers). */
+  --poster-paper: #EFEBE2;
+  --sg-bg: var(--poster-paper);
+  --sg-ink: #14171A;
+  --sg-ink-2: #4F5862;
+  --sg-rule: #14171A;
+  --sg-chip-line: #B9C1CA;
+  --sg-line-rgb: 20 23 26;
+  --sg-raised: #F7F8FA;
+  color: var(--sg-ink);
+}
+:global(html[data-theme="light"]) .on :global([data-shell="content"]) { --poster-paper: #F6F6F3; }
+.on :global([data-shell="content"] > *) {
+  grid-column: auto !important;
+  margin: 0 !important;
+  min-width: 0;
+  background: var(--poster-paper);
+  padding: 18px 18px 20px;
+  border-top: 6px solid #14171A;
+  box-shadow: 0 1px 0 rgb(0 0 0 / 0.35), 0 8px 22px rgb(0 0 0 / 0.45);
+}
+
+/* ── The LED countdown board (the navigation) ── */
+.board {
+  position: fixed; left: 0; top: 0; z-index: 3;
+  box-sizing: border-box;
+  display: flex; align-items: center;
+  padding: calc(var(--ph) * 0.06) calc(var(--ph) * 0.09);
+  background: #0D0803;
+  container-type: size;
+}
+.board[hidden] { display: none; }
+.rows { list-style: none; margin: 0; padding: 0; width: 100%; display: grid; gap: calc(var(--ph) * 0.02); }
+.row {
+  display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 0.55em;
+  font-family: var(--font-mono, "JetBrains Mono"), ui-monospace, monospace;
+  font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em;
+  font-size: clamp(11px, calc(var(--ph) * 0.105), 26px);
+  line-height: 1.25;
+  color: #FFB43C;
+  text-decoration: none;
+  outline-offset: 2px;
+}
+.row:hover .dest, .row:focus-visible .dest { color: #FFE2A8; }
+.row:focus-visible { outline: 2px solid #FFB43C; }
+.bullet { --bullet-size: 1.25em; font-size: 0.8em; letter-spacing: 0; }
+.dest { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.min { font-variant-numeric: tabular-nums; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* ── The Exit sign: a real link over the 3D sign (its own words are in the scene) ── */
+.exit {
+  position: fixed; left: 0; top: 0; z-index: 3;
+  display: block;
+  border-radius: 2px;
+}
+.exit[hidden] { display: none; }
+.exit:hover { box-shadow: inset 0 0 0 2px rgb(255 255 255 / 0.55); }
+.exit:focus-visible { outline: 2px solid #FFFFFF; outline-offset: 3px; }

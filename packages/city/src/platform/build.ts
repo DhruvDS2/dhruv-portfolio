@@ -98,7 +98,9 @@ export interface PlatformBuild {
 }
 
 const TUNNEL = 40          // the trackway continues this far beyond each end, fading to black
-const COL_GREEN = "#2E5C43"
+const COL_GREEN = "#2C5A43"
+const CEIL = lin("#5A5048", 0.42)   // the low, dark, warm ceiling (W 4 St reference)
+const BEAM = lin("#4A423B", 0.36)
 const YELLOW = "#E3B21C"
 
 export function buildPlatform(def: PlatformRecord, lay: WallLayout): PlatformBuild {
@@ -194,7 +196,7 @@ export function buildPlatform(def: PlatformRecord, lay: WallLayout): PlatformBui
     // ceiling: over the track + platform, minus the stair opening
     const ceil = (xa: number, xb: number, za: number, zb: number) => {
       if (xb - xa < 0.01 || zb - za < 0.01) return
-      concrete.quad([xa, L.ceilY, za], [xb - xa, 0, 0], [0, 0, zb - za], [0, -1, 0], grey(0.42), { uvOrigin: [xa, za] })
+      concrete.quad([xa, L.ceilY, za], [xb - xa, 0, 0], [0, 0, zb - za], [0, -1, 0], CEIL, { uvOrigin: [xa, za] })
     }
     ceil(-H, H, L.farZ, opZ0)
     ceil(-H, opMin, opZ0, L.backZ)
@@ -282,23 +284,33 @@ export function buildPlatform(def: PlatformRecord, lay: WallLayout): PlatformBui
     }
   }
 
-  // ── Columns (green steel, yellow/black bases), longitudinal girder, transverse beams ──────────────────
+  // ── Columns (green steel H-columns, yellow base over a black kick band, as at W 4 St); the ceiling's exposed
+  // beams (transverse, every bay) and the girder over the column line, painted dark ──────────────────────────
   {
-    const green = lin(COL_GREEN), cz = L.columnZ, top = L.ceilY - 0.38
+    const green = lin(COL_GREEN), cz = L.columnZ, top = L.ceilY - 0.42
     const first = vx - Math.floor((vx + H - 2) / bay) * bay - bay / 2
-    const stripes = (k: number): UVRect => ({ u0: 0.5 + (k % 2) * 0.25, u1: 0.75 + (k % 2) * 0.25, v0: 0, v1: 1 })
-    for (let x = first, k = 0; x < H - 1; x += bay, k++) {
+    const W1 = { u0: 0.1, u1: 0.4, v0: 0.1, v1: 0.9 }
+    const yellow = lin(YELLOW, 1.05), kick = grey(0.015)
+    for (let x = first; x < H - 1; x += bay) {
       if (x < -H + 1) continue
-      // H-column: two flanges facing along the track + a web; base 0.9 m striped (uv1 → the stripe atlas)
       for (const [za, zb] of [[cz - 0.16, cz - 0.13], [cz + 0.13, cz + 0.16]]) {
-        column.box([x - 0.15, 0.9, za], [x + 0.15, top, zb], green, { rect: { u0: 0.1, u1: 0.4, v0: 0.1, v1: 0.9 } })
-        column.box([x - 0.15, 0, za], [x + 0.15, 0.9, zb], grey(1), { skip: "py", rect: stripes(k) })
+        column.box([x - 0.15, 0.82, za], [x + 0.15, top, zb], green, { rect: W1 })
+        column.box([x - 0.15, 0.14, za], [x + 0.15, 0.82, zb], yellow, { skip: "pyny", rect: W1 })
+        column.box([x - 0.15, 0, za], [x + 0.15, 0.14, zb], kick, { skip: "pyny", rect: W1 })
       }
-      column.box([x - 0.012, 0, cz - 0.13], [x + 0.012, top, cz + 0.13], green, { skip: "pzny", rect: { u0: 0.1, u1: 0.4, v0: 0.1, v1: 0.9 } })
-      // transverse beam across the station at this bay
-      column.box([x - 0.11, L.ceilY - 0.28, L.farZ], [x + 0.11, L.ceilY, L.backZ], scale(green, 0.8), { skip: "py", rect: { u0: 0.1, u1: 0.4, v0: 0.1, v1: 0.9 } })
+      column.box([x - 0.012, 0.82, cz - 0.13], [x + 0.012, top, cz + 0.13], green, { skip: "pzny", rect: W1 })
+      column.box([x - 0.012, 0.14, cz - 0.13], [x + 0.012, 0.82, cz + 0.13], yellow, { skip: "pznypy", rect: W1 })
+      column.box([x - 0.012, 0, cz - 0.13], [x + 0.012, 0.14, cz + 0.13], kick, { skip: "pznypy", rect: W1 })
+      // the cap plate where the column meets the girder
+      column.box([x - 0.2, top - 0.04, cz - 0.2], [x + 0.2, top, cz + 0.2], scale(green, 0.8), { skip: "py", rect: W1 })
     }
-    column.box([-H, top, cz - 0.17], [H, L.ceilY, cz + 0.17], scale(green, 0.85), { skip: "pynxpx", rect: { u0: 0.1, u1: 0.4, v0: 0.1, v1: 0.9 } })
+    // exposed beams across the station (each bay, over the columns and halfway between), 0.42 m deep
+    for (let x = first - bay / 2; x < H; x += bay / 2) {
+      if (x < -H + 0.3) continue
+      concrete.box([x - 0.1, L.ceilY - 0.42, L.farZ], [x + 0.1, L.ceilY, L.backZ], BEAM, { skip: "py" })
+    }
+    concrete.box([-H, top, cz - 0.2], [H, L.ceilY, cz + 0.2], BEAM, { skip: "pynxpx" })
+    concrete.box([-H, L.ceilY - 0.3, L.farZ + 0.4], [H, L.ceilY, L.farZ + 0.7], BEAM, { skip: "pynxpx" })
   }
 
   // ── Signs: hanging station sign, far-wall station signs, LED board housing, Exit sign, poster backing ──
@@ -319,6 +331,13 @@ export function buildPlatform(def: PlatformRecord, lay: WallLayout): PlatformBui
     }
     const S = lay.sign
     stationSign(vx + S.x0, vx + S.x1, S.y0, S.y1, lay.hangZ + 0.02)
+    // and every 13.8 m (3 bays) down the platform, over the edge, between columns
+    for (let k = -5; k <= 5; k++) {
+      const x = vx + k * bay * 3
+      if (k === 0 || Math.abs(x) > H - 3) continue
+      stationSign(x - 1.5, x + 1.5, 2.62, 3.08, lay.hangZ + 0.02)
+      for (const rx of [x - 1.35, x + 1.35]) steel.box([rx - 0.012, 3.08, lay.hangZ - 0.012], [rx + 0.012, L.ceilY, lay.hangZ + 0.012], grey(0.35), { skip: "pyny" })
+    }
     // black signs along the far wall, every 15 m, clear of the poster wall
     for (let x = vx - 15 * 6; x <= vx + 15 * 6; x += 15) {
       if (Math.abs(x - vx) < 6 || Math.abs(x) > H - 3) continue
@@ -328,13 +347,18 @@ export function buildPlatform(def: PlatformRecord, lay: WallLayout): PlatformBui
     const B = lay.board
     sign.box([vx + B.x0 - 0.06, B.y0 - 0.06, lay.hangZ - 0.1], [vx + B.x1 + 0.06, B.y1 + 0.06, lay.hangZ + 0.07], grey(0.02), { rect: WHITE })
     sign.quad([vx + B.x0, B.y0, lay.hangZ + 0.071], [B.x1 - B.x0, 0, 0], [0, B.y1 - B.y0, 0], [0, 0, 1], lin("#140A02"), { rect: WHITE })
-    // Exit sign: black panel, white up arrow + "Exit" (the DOM link sits over it)
+    // Exit sign (as at W 4 St): black panel, white up arrow, a red panel with "Exit", the street it leads to
+    // (the real MTA entrance's street, platforms.json entrance.street). The DOM link sits over all of it.
     const E = lay.exit, ez = lay.hangZ + 0.02, eh = E.y1 - E.y0
     sign.box([vx + E.x0, E.y0, ez - 0.035], [vx + E.x1, E.y1, ez], black, { rect: WHITE })
-    const ax = vx + E.x0 + 0.08 + eh * 0.3, ay = E.y0 + eh * 0.18, ah = eh * 0.64
-    sign.quad([ax - eh * 0.05, ay, ez + 0.002], [eh * 0.1, 0, 0], [0, ah * 0.6, 0], [0, 0, 1], grey(0.9), { rect: WHITE })
-    arrowHead(sign, ax, ay + ah * 0.55, eh * 0.2, ah * 0.45, ez + 0.002, WHITE)
-    texts.push({ text: "Exit", position: [ax + eh * 0.35, E.y0 + eh / 2, ez + 0.003], fontSize: eh * 0.5, anchorX: "left", color: "#FFFFFF" })
+    const ax = vx + E.x0 + 0.06 + eh * 0.28, ay = E.y0 + eh * 0.14, ah = eh * 0.72
+    sign.quad([ax - eh * 0.045, ay, ez + 0.002], [eh * 0.09, 0, 0], [0, ah * 0.62, 0], [0, 0, 1], grey(0.92), { rect: WHITE })
+    arrowHead(sign, ax, ay + ah * 0.58, eh * 0.2, ah * 0.42, ez + 0.002, WHITE)
+    const rx0 = ax + eh * 0.32, rw = eh * 1.55
+    sign.quad([rx0, E.y0 + 0.02, ez + 0.0015], [rw, 0, 0], [0, eh - 0.04, 0], [0, 0, 1], lin("#C8202A"), { rect: WHITE })
+    texts.push({ text: "Exit", position: [rx0 + rw / 2, E.y0 + eh / 2, ez + 0.003], fontSize: eh * 0.62, anchorX: "center", color: "#FFFFFF" })
+    const street = signStreet(def.entrance.street)
+    if (street) texts.push({ text: street, position: [rx0 + rw + 0.08, E.y0 + eh / 2, ez + 0.003], fontSize: eh * 0.36, anchorX: "left", color: "#FFFFFF", maxWidth: vx + E.x1 - (rx0 + rw + 0.12) })
     // poster backing (under the DOM posters)
     const P = lay.poster
     sign.quad([vx + P.x0, P.y0, L.farZ + 0.02], [P.x1 - P.x0, 0, 0], [0, P.y1 - P.y0, 0], [0, 0, 1], grey(0.03), { rect: WHITE })
@@ -363,6 +387,13 @@ export function buildPlatform(def: PlatformRecord, lay: WallLayout): PlatformBui
 // One band period (32 cells × 8 px = 256 px of the 2048 px atlas).
 const MOSAIC_PERIOD_PX = 256
 const PERIOD_U = MOSAIC_PERIOD_PX / 2048
+
+/** NYC Street Centerline label → MTA sign style: "LEXINGTON AVE" → "Lexington Av", "7 AVE" → "7 Av". */
+export function signStreet(label: string | null | undefined): string | null {
+  if (!label) return null
+  const abbr: Record<string, string> = { AVE: "Av", ST: "St", PL: "Pl", BLVD: "Blvd", SQ: "Sq", DR: "Dr" }
+  return label.split(/\s+/).map(w => abbr[w] ?? (w.length === 1 || /\d/.test(w) ? w : w[0] + w.slice(1).toLowerCase())).join(" ")
+}
 
 function tunnelFade(x: number): number {
   const out = Math.abs(x) - L.halfLen
