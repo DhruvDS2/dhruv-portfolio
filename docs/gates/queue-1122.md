@@ -55,3 +55,4 @@ Saved verbatim from Dhruv's message, so a crash can't lose it (the Nov 21 queue 
 - 20:45 C2 merged (+ streets.mjs in npm run data; labels fog:false). Running: C3, P3.
 - 21:00 P3 merged (verify all passed). Running: C3 only. Then the CITY-FINAL gate.
 - 21:04 C3 merged. All city lanes in. Running the CITY-FINAL gate captures.
+- 21:15 CITY-FINAL gate report written: docs/gates/city-final.md (all checks pass; Lighthouse / 92 → 94).
