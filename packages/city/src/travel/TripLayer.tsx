@@ -9,23 +9,23 @@
 //   RouteDraw     the route drawing itself on the subway slab in each leg's line colour (walk bridges in
 //                 grey), with the lead train light as its bright head: the ambient trains' look (route
 //                 colour 40% toward white, hard-edged, no halo), in the same mesh. Lanes as the ribbons
-//                 (geometry.ts snaps the route onto them). Plus its x-ray: the same mesh again, drawn only
+//                 (geometry.ts snaps the route onto them). The same mesh carries the amber dashed SHAFTS at
+//                 the origin and destination stations (the entrances' dashed style, decision 51), from the
+//                 slab up to the lifted street layer. Plus its x-ray: the same geometry again, drawn only
 //                 where the lifted street layer's buildings stand in front of it (depthFunc GREATER), at
 //                 XRAY_ROUTE / XRAY_LIGHT, so the trip is never lost under Midtown. 2 draw calls, only
 //                 during a trip.
 //   TripLines     the slab edges (1 px, THEME slabEdge, both slabs: the lower one at rest, the upper one
-//                 lifted) and the amber dashed shafts at the origin and destination stations (the
-//                 entrances' dashed style, decision 51), from the slab up to the street layer. ONE draw
-//                 call, only during a trip. The slab edge is Manhattan's own coastline (boroughs.json,
-//                 borough 1: the scope C1 crops to), so the island reads as lifting off its subway slab;
-//                 the plane rect is the fallback until boroughs.json is in.
+//                 lifted). ONE draw call, only during a trip. The slab edge is Manhattan's own coastline
+//                 (boroughs.json, borough 1: the scope C1 crops to), so the island reads as lifting off its
+//                 subway slab; the plane rect is the fallback until boroughs.json is in.
 //   CityRenderer  useFrame 1 (r3f's render, taken over): ONE gl.render per frame, scissored to the page's
 //                 header band while a page is open (S1's render region, dive.ts); nothing while the band
 //                 is off-screen. Post-processing hook: setCityRender(scene, fn) (see below).
 //
 //   Draw calls: at rest the subway layer costs 0 (ribbons, trains, route, lines all visible = false).
-//   During a trip: the network (ribbons 1 + ambient trains 1) + the trip's own (route/light 1 + its x-ray 1
-//   + edges/shafts 1) = 5.
+//   During a trip: the network (ribbons 1 + ambient trains 1) + the trip's own (route/light/shafts 1 + its
+//   x-ray 1 + slab edges 1) = 5.
 import { useEffect, useMemo, type RefObject } from "react"
 import { useFrame, useThree } from "@react-three/fiber"
 import * as THREE from "three"
@@ -163,36 +163,44 @@ const WALK_COLOR = COLORS.ink2 // a transfer walk is not a line: grey
 const ROUTE_LIFT = RIBBON_MAX_LIFT + 3.0e-5 // just above every ribbon band and the ambient trains
 const ROUTE_ORDER = RENDER_ORDER + 0.05
 const XRAY_ROUTE = 0.4      // the route's opacity where buildings stand in front of it
-const XRAY_LIGHT = 0.85     // the light's
+const XRAY_LIGHT = 0.85     // the light's and the shafts'
+const SHAFT_PX = 1          // the shafts' width (the entrances' 1 px dash)
+const { dashPx: DASH_PX, gapPx: GAP_PX } = ENTRANCE_DASH // the entrances' dashed style (decision 51)
 
 const routeVertex = /* glsl */ `
   attribute vec2 aTan;        // the ribbon's own direction at this sample (lane offsets are along its right-hand normal)
   attribute float aLane;
   attribute float aSide;      // −1 / +1
-  attribute float aS;         // arc length on the ride polyline (m)
+  attribute float aS;         // arc length on the ride polyline (m); −1 on a shaft
   attribute vec3 aColor;      // the leg's line colour, sRGB
   attribute vec3 aLight;      // the lead light's colour, sRGB (the line colour 40% toward white)
+  attribute float aUp;        // shafts: 1 at the street end (+uLift)
   uniform vec2 uViewport;
-  uniform float uHalf;        // px: half the ribbon core
+  uniform float uHalf;        // px: half the route's width
   uniform float uSpacing;     // px: lane spacing
   uniform float uHead;        // m: drawn up to here
   uniform float uLightLen;    // m: the light's length behind the head
+  uniform float uLift;        // the street layer's lift (the shafts' height)
   varying float vS;
+  varying float vDown;
   varying vec3 vColor;
   varying vec3 vLight;
   void main() {
     mat4 mvp = projectionMatrix * modelViewMatrix;
-    vec4 c = mvp * vec4(position, 1.0);
-    vec2 d = (mvp * vec4(aTan.x, 0.0, aTan.y, 0.0)).xy * uViewport;
+    bool shaft = aS < 0.0;
+    vec3 p = position + vec3(0.0, aUp * uLift, 0.0);
+    vec4 c = mvp * vec4(p, 1.0);
+    vec2 d = (mvp * (shaft ? vec4(0.0, 1.0, 0.0, 0.0) : vec4(aTan.x, 0.0, aTan.y, 0.0))).xy * uViewport;
     float l = length(d);
     d = l > 1e-6 ? d / l : vec2(1.0, 0.0);
     vec2 n = vec2(d.y, -d.x);
     float inLight = smoothstep(uHead - uLightLen - 6.0, uHead - uLightLen, aS);
-    float hw = uHalf * mix(1.0, ${LEAD_WIDTH.toFixed(2)}, inLight);
-    c.xy += n * (aLane * uSpacing + aSide * hw) / (0.5 * uViewport) * c.w;
+    float hw = shaft ? ${(SHAFT_PX / 2).toFixed(2)} : uHalf * mix(1.0, ${LEAD_WIDTH.toFixed(2)}, inLight);
+    c.xy += n * ((shaft ? 0.0 : aLane * uSpacing) + aSide * hw) / (0.5 * uViewport) * c.w;
     c.z -= ${ROUTE_LIFT.toExponential(4)} * c.w;
     gl_Position = c;
     vS = aS; vColor = aColor; vLight = aLight;
+    vDown = (1.0 - aUp) * uLift;
   }
 `
 const routeFragment = /* glsl */ `
@@ -202,10 +210,24 @@ const routeFragment = /* glsl */ `
   uniform float uLightAlpha;
   uniform float uDay;
   uniform vec3 uInk;          // light theme: the light reads darker than its line on the pale slab
+  uniform float uShaft;       // shafts' opacity (the trip's lines: TripFrame.lines)
+  uniform float uPxPerUnit;   // screen px per world unit along a vertical (screen-space dashes)
   varying float vS;
+  varying float vDown;
   varying vec3 vColor;
   varying vec3 vLight;
   void main() {
+    if (vS < 0.0) {
+      // A shaft: the entrances' amber dash, from the street layer down to the slab.
+      if (mod(vDown * uPxPerUnit, ${(DASH_PX + GAP_PX).toFixed(1)}) > ${DASH_PX.toFixed(1)}) discard;
+      float sa = ${COLORS.entranceOpacity.toFixed(2)} * uShaft;
+      #ifdef XRAY
+        sa *= ${XRAY_LIGHT.toFixed(2)};
+      #endif
+      if (sa < 0.004) discard;
+      gl_FragColor = vec4(vColor, sa);
+      return;
+    }
     if (vS > uHead) discard;
     bool lit = vS > uHead - uLightLen && uLightAlpha > 0.004;
     vec3 light = mix(vLight, mix(vColor, uInk, 0.4), uDay);
@@ -246,19 +268,32 @@ function buildRouteGeometry(path: TravelPath, g: RideGeometry): THREE.BufferGeom
   }
   const idx: number[] = []
   for (let i = 0; i < n - 1; i++) { const a = i * 2; idx.push(a, a + 1, a + 3, a, a + 3, a + 2) }
+  // The two shafts (origin, destination): a 1 px quad each, from the slab (aUp 0) to the street layer (aUp 1).
+  const up = new Float32Array(n * 2 + 8)
+  const sh = { pos: [] as number[], side: [] as number[], up: [] as number[] }
+  const ends = [path.legs[0].points[0], path.legs[path.legs.length - 1].points.at(-1)!]
+  ends.forEach(([x, z], k) => {
+    const v = n * 2 + k * 4
+    for (const [sd, u] of [[-1, 0], [1, 0], [-1, 1], [1, 1]]) { sh.pos.push(x, 0, z); sh.side.push(sd); sh.up.push(u) }
+    idx.push(v, v + 1, v + 3, v, v + 3, v + 2)
+  })
+  const amber = srgbOf(COLORS.entrance)
+  const grow = (a: Float32Array, extra: number[]) => { const b = new Float32Array(a.length + extra.length); b.set(a); b.set(extra, a.length); return b }
+  up.set(sh.up, n * 2)
   const geo = new THREE.BufferGeometry()
-  geo.setAttribute("position", new THREE.BufferAttribute(pos, 3))
-  geo.setAttribute("aTan", new THREE.BufferAttribute(tan, 2))
-  geo.setAttribute("aLane", new THREE.BufferAttribute(lane, 1))
-  geo.setAttribute("aSide", new THREE.BufferAttribute(side, 1))
-  geo.setAttribute("aS", new THREE.BufferAttribute(arc, 1))
-  geo.setAttribute("aColor", new THREE.BufferAttribute(col, 3))
-  geo.setAttribute("aLight", new THREE.BufferAttribute(light, 3))
+  geo.setAttribute("position", new THREE.BufferAttribute(grow(pos, sh.pos), 3))
+  geo.setAttribute("aTan", new THREE.BufferAttribute(grow(tan, new Array(16).fill(0)), 2))
+  geo.setAttribute("aLane", new THREE.BufferAttribute(grow(lane, new Array(8).fill(0)), 1))
+  geo.setAttribute("aSide", new THREE.BufferAttribute(grow(side, sh.side), 1))
+  geo.setAttribute("aS", new THREE.BufferAttribute(grow(arc, new Array(8).fill(-1)), 1))
+  geo.setAttribute("aColor", new THREE.BufferAttribute(grow(col, new Array(8).fill(amber).flat()), 3))
+  geo.setAttribute("aLight", new THREE.BufferAttribute(grow(light, new Array(8).fill(amber).flat()), 3))
+  geo.setAttribute("aUp", new THREE.BufferAttribute(up, 1))
   geo.setIndex(idx)
   return geo
 }
 
-const _right = new THREE.Vector3(), _up = new THREE.Vector3()
+const _right = new THREE.Vector3(), _up = new THREE.Vector3(), _a = new THREE.Vector3(), _b = new THREE.Vector3()
 /** The drawn route and its lead light. Mount inside the subway (L1) group. */
 export function RouteDraw({ state }: { state: TripState }) {
   const { mesh, xray, material, xrayMaterial } = useMemo(() => {
@@ -266,6 +301,7 @@ export function RouteDraw({ state }: { state: TripState }) {
       uViewport: { value: new THREE.Vector2(1, 1) }, uHalf: { value: 1 }, uSpacing: { value: 1 },
       uHead: { value: 0 }, uLightLen: { value: 0 }, uOpacity: { value: 0 }, uLightAlpha: { value: 0 },
       uDay: themeUniforms.uDay, uInk: { value: new THREE.Vector3(...srgbOf(THEME.light.ink)) },
+      uLift: { value: 0 }, uShaft: { value: 0 }, uPxPerUnit: { value: 1 },
     }
     const opts = { vertexShader: routeVertex, fragmentShader: routeFragment, transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms }
     const material = new THREE.ShaderMaterial(opts)
@@ -283,7 +319,7 @@ export function RouteDraw({ state }: { state: TripState }) {
 
   useFrame(({ camera, size }) => {
     const f = state.frame, g = state.geom, path = state.path
-    if (!f.active || !g || !path || (f.route <= 0.002 && f.light.alpha <= 0.002)) { mesh.visible = xray.visible = false; return }
+    if (!f.active || !g || !path || (f.route <= 0.002 && f.light.alpha <= 0.002 && f.lines <= 0.002)) { mesh.visible = xray.visible = false; return }
     if (built.geom !== g) {
       mesh.geometry.dispose()
       mesh.geometry = xray.geometry = buildRouteGeometry(path, g)
@@ -299,6 +335,12 @@ export function RouteDraw({ state }: { state: TripState }) {
     u.uSpacing.value = w.spacing
     u.uOpacity.value = f.route
     u.uLightAlpha.value = f.light.alpha
+    u.uLift.value = f.lift
+    u.uShaft.value = f.lines
+    // Screen-space dash on the shafts: px per world unit along a vertical (zoom and pitch change it).
+    _a.set(0, 0, 0).project(camera)
+    _b.set(0, 100, 0).project(camera)
+    u.uPxPerUnit.value = Math.hypot(((_b.x - _a.x) * size.width) / 2, ((_b.y - _a.y) * size.height) / 2) / 100
     // The light's length: an ambient train's × LEAD_LENGTH, never under LEAD_MIN_PX on screen along the track.
     sampleRide(g, f.head, sample)
     _right.set(1, 0, 0).applyQuaternion(camera.quaternion)
@@ -312,19 +354,13 @@ export function RouteDraw({ state }: { state: TripState }) {
   return <><primitive object={mesh} /><primitive object={xray} /></>
 }
 
-// ── TripLines: slab edges + origin/destination shafts, one mesh ─────────────
-const { dashPx: DASH_PX, gapPx: GAP_PX } = ENTRANCE_DASH // the entrances' dashed style (decision 51)
+// ── TripLines: both slabs' edges, one mesh ──────────────────────────────────
 const linesVertex = /* glsl */ `
   attribute float aUp;        // 1: rides with the street layer (+uLift)
-  attribute float aShaft;     // 1: an amber dashed shaft, 0: a slab edge
   uniform float uLift;
-  varying float vDown;        // world units below the street layer (the dash runs down from it)
-  varying float vShaft;
   void main() {
     vec3 p = position;
     p.y += aUp * uLift;
-    vDown = (1.0 - aUp) * uLift;
-    vShaft = aShaft;
     gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
   }
 `
@@ -332,21 +368,9 @@ const linesFragment = /* glsl */ `
   uniform vec3 uEdgeDark;     // sRGB
   uniform vec3 uEdgeLight;
   uniform vec2 uEdgeAlpha;    // dark, light (THEME slabEdge)
-  uniform vec3 uShaft;        // sRGB amber
-  uniform float uShaftAlpha;
   uniform float uDay;
   uniform float uOpacity;
-  uniform float uPxPerUnit;
-  varying float vDown;
-  varying float vShaft;
-  void main() {
-    if (vShaft > 0.5) {
-      if (mod(vDown * uPxPerUnit, ${(DASH_PX + GAP_PX).toFixed(1)}) > ${DASH_PX.toFixed(1)}) discard;
-      gl_FragColor = vec4(uShaft, uShaftAlpha * uOpacity);
-    } else {
-      gl_FragColor = vec4(mix(uEdgeDark, uEdgeLight, uDay), mix(uEdgeAlpha.x, uEdgeAlpha.y, uDay) * uOpacity);
-    }
-  }
+  void main() { gl_FragColor = vec4(mix(uEdgeDark, uEdgeLight, uDay), mix(uEdgeAlpha.x, uEdgeAlpha.y, uDay) * uOpacity); }
 `
 const EDGE_Y = -1 // the land outlines' y on both layers (City: Boroughs y −1)
 /** Manhattan's rings (borough 1), or every ring when the data holds one borough (C1's scope crop). */
@@ -356,31 +380,28 @@ function slabRings(b: BoroughData | null): [number, number][][] | null {
   return mn?.rings.length ? mn.rings : null
 }
 
-/** Slab edges (Manhattan's coastline, else `rect`) on both layers + the two shafts of the trip. Mount at the scene root. */
+/** Slab edges (Manhattan's coastline, else `rect`) on both layers. Mount at the scene root (not in a layer group). */
 export function TripLines({ state, rect, boroughs = null }: { state: TripState; rect: PlaneRect; boroughs?: BoroughData | null }) {
   const geometry = useMemo(() => {
-    const pos: number[] = [], up: number[] = [], shaft: number[] = []
+    const pos: number[] = [], up: number[] = []
     const { minX, maxX, minZ, maxZ } = rect
     const rings = slabRings(boroughs) ?? [[[minX, minZ], [maxX, minZ], [maxX, maxZ], [minX, maxZ]]]
     for (const lifted of [0, 1]) for (const ring of rings) for (let i = 0; i < ring.length; i++) {
       const a = ring[i], b = ring[(i + 1) % ring.length]
       if (a[0] === b[0] && a[1] === b[1]) continue
-      pos.push(a[0], EDGE_Y, a[1], b[0], EDGE_Y, b[1]); up.push(lifted, lifted); shaft.push(0, 0)
+      pos.push(a[0], EDGE_Y, a[1], b[0], EDGE_Y, b[1]); up.push(lifted, lifted)
     }
-    for (let k = 0; k < 2; k++) { pos.push(0, 0, 0, 0, 0, 0); up.push(0, 1); shaft.push(1, 1) } // filled per trip
     const g = new THREE.BufferGeometry()
     g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3))
     g.setAttribute("aUp", new THREE.Float32BufferAttribute(up, 1))
-    g.setAttribute("aShaft", new THREE.Float32BufferAttribute(shaft, 1))
     return g
   }, [rect, boroughs])
   const material = useMemo(() => new THREE.ShaderMaterial({
     vertexShader: linesVertex, fragmentShader: linesFragment, transparent: true, depthWrite: false,
     uniforms: {
-      uLift: { value: 0 }, uOpacity: { value: 0 }, uPxPerUnit: { value: 1 }, uDay: themeUniforms.uDay,
+      uLift: { value: 0 }, uOpacity: { value: 0 }, uDay: themeUniforms.uDay,
       uEdgeDark: { value: new THREE.Vector3(1, 1, 1) }, uEdgeLight: { value: new THREE.Vector3(...srgbOf(THEME.light.ink)) },
       uEdgeAlpha: { value: new THREE.Vector2(THEME.dark.slabEdge, THEME.light.slabEdge) },
-      uShaft: { value: new THREE.Vector3(...srgbOf(COLORS.entrance)) }, uShaftAlpha: { value: COLORS.entranceOpacity },
     },
   }), [])
   const lines = useMemo(() => {
@@ -392,30 +413,13 @@ export function TripLines({ state, rect, boroughs = null }: { state: TripState; 
   }, [geometry, material])
   useEffect(() => () => geometry.dispose(), [geometry])
   useEffect(() => () => material.dispose(), [material])
-  const shaftsOf = useMemo(() => ({ path: null as TravelPath | null }), [geometry]) // eslint-disable-line react-hooks/exhaustive-deps
-  const a = useMemo(() => new THREE.Vector3(), [])
-  const b = useMemo(() => new THREE.Vector3(), [])
 
-  useFrame(({ camera, size }) => {
-    const f = state.frame, path = state.path
-    if (!f.active || f.lines <= 0.002 || !path) { lines.visible = false; return }
+  useFrame(() => {
+    const f = state.frame
+    if (!f.active || f.lines <= 0.002) { lines.visible = false; return }
     lines.visible = true
-    if (shaftsOf.path !== path) {
-      shaftsOf.path = path
-      const o = path.legs[0].points[0], d = path.legs[path.legs.length - 1].points.at(-1)!
-      const p = geometry.getAttribute("position") as THREE.BufferAttribute
-      const base = p.count - 4 // the shafts are the last two segments
-      p.setXYZ(base, o[0], 0, o[1]); p.setXYZ(base + 1, o[0], 0, o[1])
-      p.setXYZ(base + 2, d[0], 0, d[1]); p.setXYZ(base + 3, d[0], 0, d[1])
-      p.needsUpdate = true
-    }
-    const u = material.uniforms
-    u.uLift.value = f.lift
-    u.uOpacity.value = f.lines
-    // Screen-space dash: px per world unit along a vertical (zoom and pitch change it).
-    a.set(0, 0, 0).project(camera)
-    b.set(0, 100, 0).project(camera)
-    u.uPxPerUnit.value = Math.hypot(((b.x - a.x) * size.width) / 2, ((b.y - a.y) * size.height) / 2) / 100
+    material.uniforms.uLift.value = f.lift
+    material.uniforms.uOpacity.value = f.lines
   })
   return <primitive object={lines} />
 }

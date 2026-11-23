@@ -32,7 +32,7 @@ export const SIDE = {
 } as const
 /** Close street view (local tuning, C4). */
 export const CLOSE = {
-  phoneZoom: 2.2,     // × on phones, as SIDE.phoneZoom
+  phoneZoom: 1.2,     // × on phones, as SIDE.phoneZoom (their fit is closer than the side view's reference)
 } as const
 const EYE_M = 3000    // eye distance for the swoop's bezier (orthographic: only the direction it gives matters)
 
