@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
- * streets.mjs — street lights + car-light runs (city final run, decision 5; lane C2)
- *   → apps/web/public/data/streets.bin (STR1, below).
+ * streets.mjs — street lights + car-light runs (city final run, decision 5; lane C2) + the night street glow
+ * with a road class (REALISM RUN, lane R1) → apps/web/public/data/streets.bin (STR2, below).
  *
  *   node scripts/data/streets.mjs           # build from data-raw/ (fetches the raw file if it's missing)
  *   node scripts/data/streets.mjs --fetch   # re-download data-raw/streets.geojson first (fetch.mjs --only streets)
@@ -42,21 +42,33 @@
  *      within the half width (+ setback) of a junction's widest street (it would stand in the crossing
  *      roadway); poles closer than MIN_POLE_GAP_M to one already placed are dropped (complex junctions,
  *      divided roads). Kept only strictly inside the scope clip (bounds.json).
+ *   3. Street glow (R1): every street/highway piece, clipped to the scope and simplified (GLOW_SIMPLIFY_M)
+ *      into straight pieces, each with a ROAD CLASS for how bright it glows at night (scene/StreetLights.tsx
+ *      StreetGlow) and its paved width:
+ *        3 highway   rw_type 2 (highway), or carto_display_level 30 (FDR Dr, West St, HH Pkwy, 12 Av, …)
+ *        2 avenue    post_type AVE, an ARTERIALS label (Broadway, Bowery, …), or carto_display_level 10/20
+ *                    (the city's emphasised streets: Houston, Canal, 14th, 34th, 42nd, 57th/59th, 86th, …)
+ *        1 major     on the truck route network (truck_route_type non-null), or paved ≥ MAJOR_WIDTH_FT
+ *        0 street    everything else (the cross streets: dimmer)
  *   2. Car runs: the avenues (post_type AVE, plus ARTERIALS) with a vehicular trafdir, turned into the
  *      direction cars drive (FT as digitized, TF reversed, TW both ways, each on its own right-hand half),
  *      chained end to end per street and direction, clipped to the scope, simplified (RUN_SIMPLIFY_M) into
  *      straight runs ≥ MIN_RUN_M. The client puts sparse car lights on the runs and animates them in the
  *      shader (scene/CarLights.tsx).
  *
- * ── Output: streets.bin (STR1), little-endian, column layout (like haze.bin) ─────────────────────────
- *   0  "STR1"            4 bytes
+ * ── Output: streets.bin (STR2), little-endian, column layout (like haze.bin) ─────────────────────────
+ *   0  "STR2"            4 bytes
  *   4  u32 nLights
  *   8  u32 nRuns
- *   12 i16 lightX[nLights], i16 lightZ[nLights]       scene metres (shared projection, 1 unit = 1 m), rounded
+ *   12 u32 nGlow
+ *   16 i16 lightX[nLights], i16 lightZ[nLights]       scene metres (shared projection, 1 unit = 1 m), rounded
  *      i16 ax[nRuns], az[nRuns], bx[nRuns], bz[nRuns] a run from a to b = the driving direction, metres
  *      u8  lanes[nRuns]                               travel lanes the run's cars spread over (1–6)
  *      u8  flags[nRuns]                               bit 0: two-way (cars on the right-hand half only)
- *   Lights sorted by z then x, runs by street label then position: rebuilds are byte-identical.
+ *      i16 glow[nGlow × 4]                            per piece, interleaved: ax, az, bx, bz (metres)
+ *      u8  glowMeta[nGlow × 2]                        per piece: road class (0–3), paved width (m, rounded)
+ *   Lights sorted by z then x, runs by street label then position, glow pieces by class then position:
+ *   rebuilds are byte-identical.
  */
 import { readFile, writeFile, mkdir } from "fs/promises"
 import { existsSync } from "fs"
@@ -74,6 +86,7 @@ export const STREETS_OUT = path.join(ROOT, "apps/web/public/data/streets.bin")
 export const STREETS_FIELDS = {
   the_geom: "multiline", physicalid: "number", stname_label: "text", post_type: "text", boroughcode: "text",
   status: "text", rw_type: "number", trafdir: "text", number_travel_lanes: "number", streetwidth: "number",
+  truck_route_type: "text", carto_display_level: "text", // R1: the road class
 }
 const FT_M = 0.3048
 
@@ -87,6 +100,10 @@ const JUNCTION_PAD_M = 2
 const ARTERIALS = new Set(["BROADWAY", "AVE OF THE AMERICAS", "W BROADWAY", "BOWERY", "AVE A", "AVE B", "AVE C", "AVE D",
   "CENTRAL PARK W", "FRANKLIN D ROOSEVELT DR", "WEST ST", "HENRY HUDSON PKWY"])
 const RUN_SIMPLIFY_M = 3
+// Street glow (R1 tuning).
+const GLOW_SIMPLIFY_M = 1.5
+const MIN_GLOW_M = 3
+const MAJOR_WIDTH_FT = 50 // paved width (the 100 ft crosstown streets are paved ~60–70 ft; ordinary ones 30–34)
 const MIN_RUN_M = 40
 const CHAIN_SNAP_M = 1.5
 
@@ -110,7 +127,8 @@ export async function fetchStreets() {
   }
   if (!features.length) throw new Error("no centerline features")
   await mkdir(path.dirname(STREETS_RAW), { recursive: true })
-  await writeFile(STREETS_RAW, JSON.stringify({ type: "FeatureCollection", features }))
+  // `fields` stamps which columns were downloaded, so a build from an older raw file fails clearly.
+  await writeFile(STREETS_RAW, JSON.stringify({ type: "FeatureCollection", fields: Object.keys(STREETS_FIELDS), features }))
   console.log(`  saved ${features.length} centerline segments → ${path.relative(ROOT, STREETS_RAW)}`)
 }
 
@@ -155,7 +173,10 @@ function clipPolyline(pl, inside) {
 export async function buildStreets({ log = console.log } = {}) {
   if (!existsSync(STREETS_RAW)) throw new Error(`${path.relative(ROOT, STREETS_RAW)} missing: run node scripts/data/streets.mjs --fetch`)
   if (!existsSync(BOUNDS)) throw new Error(`${path.relative(ROOT, BOUNDS)} missing: run build-boroughs.mjs first`)
-  const raw = JSON.parse(await readFile(STREETS_RAW, "utf8")).features
+  const rawFile = JSON.parse(await readFile(STREETS_RAW, "utf8"))
+  const missingFields = Object.keys(STREETS_FIELDS).filter(f => !(rawFile.fields ?? []).includes(f))
+  if (missingFields.length) throw new Error(`${path.relative(ROOT, STREETS_RAW)} predates the road class (no ${missingFields.join(", ")}): run node scripts/data/streets.mjs --fetch`)
+  const raw = rawFile.features
   const { clip, bbox } = JSON.parse(await readFile(BOUNDS, "utf8"))
   const inside = (x, z) => x > bbox.minX && x < bbox.maxX && z > bbox.minZ && z < bbox.maxZ && pointInRing(x, z, clip)
 
@@ -174,7 +195,8 @@ export async function buildStreets({ log = console.log } = {}) {
       const pl = line.map(([lon, lat]) => project(lon, lat))
       if (pl.length < 2 || lenOf(pl) < 0.5) continue
       segs.push({ id: Number(p.physicalid), label: p.stname_label ?? "", post: p.post_type ?? "", rw, dir: p.trafdir ?? "NV",
-        lanes: Number(p.number_travel_lanes) || 0, widthM: wFt > 0 ? wFt * FT_M : DEFAULT_WIDTH_FT * FT_M, pl })
+        lanes: Number(p.number_travel_lanes) || 0, widthM: wFt > 0 ? wFt * FT_M : DEFAULT_WIDTH_FT * FT_M, pl,
+        truck: p.truck_route_type ?? null, carto: p.carto_display_level ?? null, wideFt: wFt })
     }
   }
   segs.sort((a, b) => a.id - b.id || a.pl[0][0] - b.pl[0][0] || a.pl[0][1] - b.pl[0][1])
@@ -289,40 +311,69 @@ export async function buildStreets({ log = console.log } = {}) {
   const missing = [...ARTERIALS].filter(l => !labels.has(l))
   if (missing.length) log(`  (arterial labels with no vehicular segment in the download: ${missing.join(", ")})`)
 
+  // ── 3. street glow (R1) ──
+  const roadClass = (s) => {
+    if (s.rw === 2 || s.carto === "30") return 3
+    if (s.post === "AVE" || ARTERIALS.has(s.label) || s.carto === "10" || s.carto === "20") return 2
+    if (s.truck !== null || s.wideFt >= MAJOR_WIDTH_FT) return 1
+    return 0
+  }
+  const glow = []
+  const classCount = [0, 0, 0, 0], classKm = [0, 0, 0, 0]
+  for (const s of segs) {
+    const cls = roadClass(s)
+    const w = Math.max(1, Math.min(255, Math.round(s.widthM)))
+    for (const piece of clipPolyline(s.pl, inside)) {
+      const sp = simplify(piece, GLOW_SIMPLIFY_M)
+      for (let i = 1; i < sp.length; i++) {
+        const a = [r0(sp[i - 1][0]), r0(sp[i - 1][1])], b = [r0(sp[i][0]), r0(sp[i][1])]
+        const l = Math.hypot(b[0] - a[0], b[1] - a[1])
+        if (l < MIN_GLOW_M) continue
+        glow.push({ cls, w, a, b })
+        classCount[cls]++; classKm[cls] += l / 1000
+      }
+    }
+  }
+  glow.sort((p, q) => p.cls - q.cls || p.a[1] - q.a[1] || p.a[0] - q.a[0] || p.b[1] - q.b[1] || p.b[0] - q.b[0] || p.w - q.w)
+  log(`  street glow: ${glow.length} pieces; by class (street, major, avenue, highway): ${classCount.join(" / ")} pieces, ${classKm.map(k => k.toFixed(1)).join(" / ")} km`)
+
   // ── pack ──
-  const n = lights.length, m = runs.length
-  const buf = Buffer.alloc(12 + 4 * n + 8 * m + 2 * m)
-  buf.write("STR1", 0, "ascii")
-  buf.writeUInt32LE(n, 4); buf.writeUInt32LE(m, 8)
-  let o = 12
+  const n = lights.length, m = runs.length, g = glow.length
+  const buf = Buffer.alloc(16 + 4 * n + 8 * m + 2 * m + 8 * g + 2 * g)
+  buf.write("STR2", 0, "ascii")
+  buf.writeUInt32LE(n, 4); buf.writeUInt32LE(m, 8); buf.writeUInt32LE(g, 12)
+  let o = 16
   for (const [x] of lights) { buf.writeInt16LE(x, o); o += 2 }
   for (const [, z] of lights) { buf.writeInt16LE(z, o); o += 2 }
   for (const k of [["a", 0], ["a", 1], ["b", 0], ["b", 1]]) for (const r of runs) { buf.writeInt16LE(r[k[0]][k[1]], o); o += 2 }
   for (const r of runs) buf.writeUInt8(r.lanes, o++)
   for (const r of runs) buf.writeUInt8(r.half ? 1 : 0, o++)
-  if (o !== buf.length) throw new Error("STR1 size mismatch")
+  if (o % 2) throw new Error("STR2: glow section misaligned")
+  for (const p of glow) for (const v of [p.a[0], p.a[1], p.b[0], p.b[1]]) { buf.writeInt16LE(v, o); o += 2 }
+  for (const p of glow) { buf.writeUInt8(p.cls, o++); buf.writeUInt8(p.w, o++) }
+  if (o !== buf.length) throw new Error("STR2 size mismatch")
 
   // Checks: every light inside the scope, every run end inside, the coordinates fit int16, the size.
   for (const [x, z] of lights) if (!inside(x, z) && !inside(x + 0.5, z) && !inside(x - 0.5, z)) throw new Error(`light outside the scope at ${x}, ${z}`)
   for (const r of runs) for (const [x, z] of [r.a, r.b]) if (Math.abs(x) > 32767 || Math.abs(z) > 32767) throw new Error("run outside int16")
   const gz = gzipSync(buf).length
   if (gz > 300 * 1024) throw new Error(`streets.bin is ${(gz / 1024).toFixed(0)} KB gzip (> 300 KB)`)
-  return { buf, gz, lights: n, runs: m }
+  return { buf, gz, lights: n, runs: m, glow: g }
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
   try {
     if (process.argv.includes("--fetch") || !existsSync(STREETS_RAW)) { console.log("Fetching the street centerline (NYC Open Data inkn-q76z)"); await fetchStreets() }
-    const { buf, gz, lights, runs } = await buildStreets()
+    const { buf, gz, lights, runs, glow } = await buildStreets()
     const rel = path.relative(ROOT, STREETS_OUT)
     if (process.argv.includes("--check")) {
       const old = existsSync(STREETS_OUT) ? await readFile(STREETS_OUT) : null
       if (!old || !old.equals(buf)) { console.error(`${rel} is stale: run node scripts/data/streets.mjs`); process.exit(1) }
-      console.log(`✓ ${rel} matches a fresh build (${lights} lights, ${runs} runs)`)
+      console.log(`✓ ${rel} matches a fresh build (${lights} lights, ${runs} runs, ${glow} glow pieces)`)
     } else {
       await mkdir(path.dirname(STREETS_OUT), { recursive: true })
       await writeFile(STREETS_OUT, buf)
-      console.log(`Wrote ${rel}: ${lights} lights, ${runs} runs, ${(buf.length / 1024).toFixed(1)} KB raw / ${(gz / 1024).toFixed(1)} KB gzip`)
+      console.log(`Wrote ${rel}: ${lights} lights, ${runs} runs, ${glow} glow pieces, ${(buf.length / 1024).toFixed(1)} KB raw / ${(gz / 1024).toFixed(1)} KB gzip`)
     }
   } catch (e) { console.error(`streets.mjs failed: ${e.message}`); process.exit(1) }
 }

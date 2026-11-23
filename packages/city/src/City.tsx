@@ -12,11 +12,16 @@ import { Trains } from "./scene/Trains"
 import { CityBuildings } from "./scene/Buildings"
 import { StreetLights } from "./scene/StreetLights"
 import { CarLights } from "./scene/CarLights"
+import { StreetGlow } from "./scene/StreetGlow"
+import { Water } from "./scene/Water"
+import { Parks } from "./scene/Parks"
 import { SceneFog } from "./scene/shaders/fog"
 import { AdaptiveResolution } from "./scene/AdaptiveResolution"
 import { LandmarkModels } from "./scene/landmarks/LandmarkModels"
 import { Boroughs } from "./scene/Boroughs"
 import { Haze } from "./scene/Haze"
+import { NightBloom } from "./scene/NightBloom"
+import { NightSky } from "./scene/NightSky"
 import { SectionSlabs } from "./scene/SectionSlabs"
 import { Zones } from "./zones"
 import { ProjectLine } from "./projectLine"
@@ -367,6 +372,8 @@ export function City({
               single render pass (band region, post-processing hook) after. */}
           <TripDriver state={trip} subway={subwayData} travel={travelRef} lift={lift} street={l2Ref} />
           <CityRenderer dive={dive} />
+          <NightBloom />{/* R1: the night threshold bloom, through CityRenderer's frame hook (off by day / ?bloom=0) */}
+          <NightSky />{/* R1: night sky + horizon haze, perspective cameras only (decision 77) */}
           {region === "on" && !paused && <RegionClock fps={DIVE_REGION_FPS} />}
           {/* L1 — the subway slab. Plane and outlines sit just below the ribbons (y −2/−1). The network,
               trains and the trip's route are hidden at rest (decision 3: 0 draw calls) and fade in only
@@ -393,6 +400,9 @@ export function City({
             {dayUsed && stage >= 1 && <OrthoGround />}{/* lane R2: the 2018 orthoimagery under the buildings, by day */}
             {stage >= 1 && <Haze verticalScale={vs} />}{/* the "more city" beyond the scope edge (C1), never interactive */}
             {cityData && stage >= 1 && <CityBuildings city={cityData} reducedMotion={reducedMotion} verticalScale={vs} />}
+            {stage >= 2 && <StreetGlow reducedMotion={reducedMotion} />}{/* R1: avenues glow amber at night */}
+            {stage >= 2 && <Water reducedMotion={reducedMotion} fade={trip.planeFade} />}{/* R1: night water + park ground (one quad) */}
+            {stage >= 2 && <Parks verticalScale={vs} />}{/* R1: park trees + path lamps (one draw) */}
             {stage >= 2 && <StreetLights verticalScale={vs} reducedMotion={reducedMotion} />}
             {stage >= 2 && <CarLights verticalScale={vs} reducedMotion={reducedMotion} />}
             {cityData && stage >= 2 && <LandmarkModels city={cityData} reducedMotion={reducedMotion} verticalScale={vs} />}
