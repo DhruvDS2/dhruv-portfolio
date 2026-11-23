@@ -33,6 +33,7 @@ import { CityRenderer, RouteDraw, TripDriver, TripLines, createTripState } from 
 import { createCityApi } from "./travel/cityApi"
 import { DIVE_REGION_FPS, createDiveState, regionMode, type DiveState, type RegionMode } from "./travel/dive"
 import { palette, setTheme } from "./theme"
+import { DayLights, OrthoGround } from "./scene/day" // lane R2: the day look (sun, sky, shadows, orthoimagery)
 
 // The Leva panel (and leva itself) is a separate chunk, only in development and only
 // rendered with ?tune. `process.env.NODE_ENV` is inlined at build time, so the
@@ -286,12 +287,17 @@ export function City({
   const yawDeg = tune?.yawDeg ?? CAMERA.yawDeg
   // Light theme (C5, provisional until C4 themes the slabs): the planes are the day water, the grid ink.
   const day = theme === "light"
+  // Lane R2: the orthoimagery ground mounts the first time the day look is shown (then stays, hidden by night).
+  const [dayUsed, setDayUsed] = useState(day)
+  useEffect(() => { if (day) setDayUsed(true) }, [day])
+  // Lane R2 (day = "Google Earth morning"): by day the planes are the fog's haze, no grid and no slab edge,
+  // so where the orthoimagery fades out the ground melts into the atmosphere instead of a gridded slab.
   const look = {
-    planeColor: tune?.planeColor ?? (day ? THEME.light.water : COLORS.planeFill),
-    planeOpacity: tune?.planeOpacity ?? (day ? 0.85 : COLORS.planeFillOpacity),
+    planeColor: tune?.planeColor ?? (day ? THEME.light.haze : COLORS.planeFill),
+    planeOpacity: tune?.planeOpacity ?? (day ? 1 : COLORS.planeFillOpacity),
     gridColor: tune?.gridColor ?? (day ? THEME.light.ink : "#ffffff"),
-    gridL1: tune?.gridL1 ?? COLORS.gridL1,
-    gridL2: tune?.gridL2 ?? COLORS.gridL2,
+    gridL1: tune?.gridL1 ?? (day ? 0 : COLORS.gridL1),
+    gridL2: tune?.gridL2 ?? (day ? 0 : COLORS.gridL2),
     boroughLineL1: tune?.boroughLineL1 ?? COLORS.boroughLineL1,
     boroughLine: tune?.boroughLine ?? COLORS.boroughLine,
   }
@@ -331,12 +337,17 @@ export function City({
         gl={{ antialias: true, alpha: false }}
         style={{ background: palette(theme).bg, width: "100%", height: "100%" }}
       >
-        {/* Clear to the page background (r3f's default clear is pure black); follows the theme (C5). */}
-        <color attach="background" args={[palette(theme).bg]} />
+        {/* Clear to the page background (r3f's default clear is pure black); follows the theme (C5). By day
+            lane R2's DayLights draws the sky gradient instead. */}
+        {!day && <color attach="background" args={[palette(theme).bg]} />}
         <Suspense fallback={null}>
-          <ambientLight intensity={0.5} />
-          <directionalLight position={[300, 500, 300]} intensity={0.9} />
-          <directionalLight position={[0, -200, 0]} intensity={0.15} color={COLORS.top} />
+          {!day && <>
+            <ambientLight intensity={0.5} />
+            <directionalLight position={[300, 500, 300]} intensity={0.9} />
+            <directionalLight position={[0, -200, 0]} intensity={0.15} color={COLORS.top} />
+          </>}
+          {/* Lane R2: the morning sun (fitted soft shadows), the sky fill and the sky gradient, by day only. */}
+          <DayLights maxHeightM={cityData?.meta?.bounds.maxHM ?? 472} verticalScale={vs} nightBackground={palette(theme).bg} />
           <CameraRig
             reducedMotion={reducedMotion}
             pitchDeg={pitchDeg}
@@ -362,7 +373,7 @@ export function City({
           <group position={[0, 0, 0]}>
             <GridPlane rect={plane} step={GRID_STEP} y={-2} order={-10}
               fillColor={look.planeColor} fillOpacity={look.planeOpacity}
-              gridColor={look.gridColor} gridOpacity={look.gridL1} edgeOpacity={PLANE_EDGE_L1} />
+              gridColor={look.gridColor} gridOpacity={look.gridL1} edgeOpacity={day ? 0 : PLANE_EDGE_L1} />
             {boroughData && <Boroughs data={boroughData} rect={plane} y={-1} order={-8} lineOpacity={look.boroughLineL1} />}
             {subwayData && <SubwayLines routes={subwayData.routes} opacity={trip.network} />}
             {subwayData && <Trains subway={subwayData} reducedMotion={reducedMotion} opacity={trip.network} />}
@@ -375,9 +386,10 @@ export function City({
           <group ref={l2Ref}>
             <GridPlane rect={plane} step={GRID_STEP} y={-2} order={-6}
               fillColor={look.planeColor} fillOpacity={look.planeOpacity}
-              gridColor={look.gridColor} gridOpacity={look.gridL2} edgeOpacity={PLANE_EDGE_L2} fade={trip.planeFade} />
+              gridColor={look.gridColor} gridOpacity={look.gridL2} edgeOpacity={day ? 0 : PLANE_EDGE_L2} fade={trip.planeFade} />
             {boroughData && <Boroughs data={boroughData} rect={plane} y={-1} order={-4}
               lineOpacity={look.boroughLine} fillOpacity={COLORS.boroughFill} />}
+            {dayUsed && stage >= 1 && <OrthoGround />}{/* lane R2: the 2018 orthoimagery under the buildings, by day */}
             {stage >= 1 && <Haze verticalScale={vs} />}{/* the "more city" beyond the scope edge (C1), never interactive */}
             {cityData && stage >= 1 && <CityBuildings city={cityData} reducedMotion={reducedMotion} verticalScale={vs} />}
             {stage >= 2 && <StreetLights verticalScale={vs} reducedMotion={reducedMotion} />}
