@@ -8,22 +8,28 @@
 //                 then builds the camera from it (travel/camera.ts).
 //   RouteDraw     the route drawing itself on the subway slab in each leg's line colour (walk bridges in
 //                 grey), with the lead train light as its bright head: the ambient trains' look (route
-//                 colour 40% toward white, hard-edged, no halo), in the same mesh. ONE draw call, only
-//                 during a trip. Lanes as the ribbons (geometry.ts snaps the route onto them).
+//                 colour 40% toward white, hard-edged, no halo), in the same mesh. Lanes as the ribbons
+//                 (geometry.ts snaps the route onto them). Plus its x-ray: the same mesh again, drawn only
+//                 where the lifted street layer's buildings stand in front of it (depthFunc GREATER), at
+//                 XRAY_ROUTE / XRAY_LIGHT, so the trip is never lost under Midtown. 2 draw calls, only
+//                 during a trip.
 //   TripLines     the slab edges (1 px, THEME slabEdge, both slabs: the lower one at rest, the upper one
 //                 lifted) and the amber dashed shafts at the origin and destination stations (the
 //                 entrances' dashed style, decision 51), from the slab up to the street layer. ONE draw
-//                 call, only during a trip.
+//                 call, only during a trip. The slab edge is Manhattan's own coastline (boroughs.json,
+//                 borough 1: the scope C1 crops to), so the island reads as lifting off its subway slab;
+//                 the plane rect is the fallback until boroughs.json is in.
 //   CityRenderer  useFrame 1 (r3f's render, taken over): ONE gl.render per frame, scissored to the page's
 //                 header band while a page is open (S1's render region, dive.ts); nothing while the band
 //                 is off-screen. Post-processing hook: setCityRender(scene, fn) (see below).
 //
 //   Draw calls: at rest the subway layer costs 0 (ribbons, trains, route, lines all visible = false).
-//   During a trip: ribbons 1 + ambient trains 1 + route/light 1 + edges/shafts 1 = 4.
+//   During a trip: the network (ribbons 1 + ambient trains 1) + the trip's own (route/light 1 + its x-ray 1
+//   + edges/shafts 1) = 5.
 import { useEffect, useMemo, type RefObject } from "react"
 import { useFrame, useThree } from "@react-three/fiber"
 import * as THREE from "three"
-import type { SubwayData, TravelPath } from "../types"
+import type { BoroughData, SubwayData, TravelPath } from "../types"
 import { COLORS, THEME, TRANSITION } from "../constants"
 import { themeUniforms } from "../theme"
 import { RIBBON_MAX_LIFT, ROUTE_ALIAS, buildRoutePaths, ribbonWidth, useDefaultZoom, type RibbonWidth } from "../scene/SubwayLines"
@@ -151,10 +157,13 @@ export function TripDriver({ state, subway, travel, lift, street }: {
 // ── RouteDraw: the route + the lead light, one mesh ─────────────────────────
 const LEAD_LENGTH = 1.3     // × an ambient train's length
 const LEAD_MIN_PX = 26      // … and never shorter than this on screen
-const LEAD_WIDTH = 1.35     // × the ribbon's colour core
+const ROUTE_WIDTH = 1.6     // × the ribbon's colour core: the trip's route reads over the 45% network
+const LEAD_WIDTH = 1.35     // × the route's width
 const WALK_COLOR = COLORS.ink2 // a transfer walk is not a line: grey
 const ROUTE_LIFT = RIBBON_MAX_LIFT + 3.0e-5 // just above every ribbon band and the ambient trains
 const ROUTE_ORDER = RENDER_ORDER + 0.05
+const XRAY_ROUTE = 0.4      // the route's opacity where buildings stand in front of it
+const XRAY_LIGHT = 0.85     // the light's
 
 const routeVertex = /* glsl */ `
   attribute vec2 aTan;        // the ribbon's own direction at this sample (lane offsets are along its right-hand normal)
@@ -202,6 +211,9 @@ const routeFragment = /* glsl */ `
     vec3 light = mix(vLight, mix(vColor, uInk, 0.4), uDay);
     vec3 col = lit ? mix(vColor, light, uLightAlpha) : vColor;
     float a = lit ? max(uOpacity, uLightAlpha) : uOpacity;
+    #ifdef XRAY
+      a *= lit ? ${XRAY_LIGHT.toFixed(2)} : ${XRAY_ROUTE.toFixed(2)};
+    #endif
     if (a < 0.004) discard;
     gl_FragColor = vec4(col, a);
   }
@@ -249,22 +261,21 @@ function buildRouteGeometry(path: TravelPath, g: RideGeometry): THREE.BufferGeom
 const _right = new THREE.Vector3(), _up = new THREE.Vector3()
 /** The drawn route and its lead light. Mount inside the subway (L1) group. */
 export function RouteDraw({ state }: { state: TripState }) {
-  const { mesh, material } = useMemo(() => {
-    const material = new THREE.ShaderMaterial({
-      vertexShader: routeVertex, fragmentShader: routeFragment, transparent: true, depthWrite: false, side: THREE.DoubleSide,
-      uniforms: {
-        uViewport: { value: new THREE.Vector2(1, 1) }, uHalf: { value: 1 }, uSpacing: { value: 1 },
-        uHead: { value: 0 }, uLightLen: { value: 0 }, uOpacity: { value: 0 }, uLightAlpha: { value: 0 },
-        uDay: themeUniforms.uDay, uInk: { value: new THREE.Vector3(...srgbOf(THEME.light.ink)) },
-      },
-    })
+  const { mesh, xray, material, xrayMaterial } = useMemo(() => {
+    const uniforms = {
+      uViewport: { value: new THREE.Vector2(1, 1) }, uHalf: { value: 1 }, uSpacing: { value: 1 },
+      uHead: { value: 0 }, uLightLen: { value: 0 }, uOpacity: { value: 0 }, uLightAlpha: { value: 0 },
+      uDay: themeUniforms.uDay, uInk: { value: new THREE.Vector3(...srgbOf(THEME.light.ink)) },
+    }
+    const opts = { vertexShader: routeVertex, fragmentShader: routeFragment, transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms }
+    const material = new THREE.ShaderMaterial(opts)
+    const xrayMaterial = new THREE.ShaderMaterial({ ...opts, defines: { XRAY: 1 }, depthFunc: THREE.GreaterDepth })
     const mesh = new THREE.Mesh(new THREE.BufferGeometry(), material)
-    mesh.frustumCulled = false
-    mesh.renderOrder = ROUTE_ORDER
-    mesh.visible = false
-    return { mesh, material }
+    const xray = new THREE.Mesh(mesh.geometry, xrayMaterial)
+    for (const m of [mesh, xray]) { m.frustumCulled = false; m.renderOrder = ROUTE_ORDER; m.visible = false }
+    return { mesh, xray, material, xrayMaterial }
   }, [])
-  useEffect(() => () => { mesh.geometry.dispose(); material.dispose() }, [mesh, material])
+  useEffect(() => () => { mesh.geometry.dispose(); material.dispose(); xrayMaterial.dispose() }, [mesh, material, xrayMaterial])
   const built = useMemo(() => ({ geom: null as RideGeometry | null }), [])
   const defaultZoom = useDefaultZoom()
   const width = useMemo<RibbonWidth>(() => ribbonWidth(1, 1440), [])
@@ -272,19 +283,19 @@ export function RouteDraw({ state }: { state: TripState }) {
 
   useFrame(({ camera, size }) => {
     const f = state.frame, g = state.geom, path = state.path
-    if (!f.active || !g || !path || (f.route <= 0.002 && f.light.alpha <= 0.002)) { mesh.visible = false; return }
+    if (!f.active || !g || !path || (f.route <= 0.002 && f.light.alpha <= 0.002)) { mesh.visible = xray.visible = false; return }
     if (built.geom !== g) {
       mesh.geometry.dispose()
-      mesh.geometry = buildRouteGeometry(path, g)
+      mesh.geometry = xray.geometry = buildRouteGeometry(path, g)
       built.geom = g
     }
-    mesh.visible = true
+    mesh.visible = xray.visible = true
     const u = material.uniforms
     const zoom = (camera as THREE.OrthographicCamera).zoom || 1
     const zf = zoom / defaultZoom(camera)
     const w = ribbonWidth(zf, size.width, width)
     u.uViewport.value.set(size.width, size.height)
-    u.uHalf.value = 0.5 * w.core * w.scale
+    u.uHalf.value = 0.5 * w.core * w.scale * ROUTE_WIDTH
     u.uSpacing.value = w.spacing
     u.uOpacity.value = f.route
     u.uLightAlpha.value = f.light.alpha
@@ -298,7 +309,7 @@ export function RouteDraw({ state }: { state: TripState }) {
     // The train occupies [head − len, head]: on the platform at the start, at the buffer stop at the end.
     u.uHead.value = Math.min(g.length, f.head + len * (1 - f.head / Math.max(1, g.length)))
   })
-  return <primitive object={mesh} />
+  return <><primitive object={mesh} /><primitive object={xray} /></>
 }
 
 // ── TripLines: slab edges + origin/destination shafts, one mesh ─────────────
@@ -337,16 +348,23 @@ const linesFragment = /* glsl */ `
     }
   }
 `
-const EDGE_Y = -2 // the planes' y (City: GridPlane y −2 on both layers)
+const EDGE_Y = -1 // the land outlines' y on both layers (City: Boroughs y −1)
+/** Manhattan's rings (borough 1), or every ring when the data holds one borough (C1's scope crop). */
+function slabRings(b: BoroughData | null): [number, number][][] | null {
+  if (!b?.boroughs.length) return null
+  const mn = b.boroughs.find(x => x.id === "1" || x.name === "Manhattan") ?? (b.boroughs.length === 1 ? b.boroughs[0] : null)
+  return mn?.rings.length ? mn.rings : null
+}
 
-/** Slab edges for `rect` on both layers + the two shafts of the trip. Mount at the scene root (not in a layer group). */
-export function TripLines({ state, rect }: { state: TripState; rect: PlaneRect }) {
+/** Slab edges (Manhattan's coastline, else `rect`) on both layers + the two shafts of the trip. Mount at the scene root. */
+export function TripLines({ state, rect, boroughs = null }: { state: TripState; rect: PlaneRect; boroughs?: BoroughData | null }) {
   const geometry = useMemo(() => {
     const pos: number[] = [], up: number[] = [], shaft: number[] = []
     const { minX, maxX, minZ, maxZ } = rect
-    const corners = [[minX, minZ], [maxX, minZ], [maxX, maxZ], [minX, maxZ]]
-    for (const lifted of [0, 1]) for (let i = 0; i < 4; i++) {
-      const a = corners[i], b = corners[(i + 1) % 4]
+    const rings = slabRings(boroughs) ?? [[[minX, minZ], [maxX, minZ], [maxX, maxZ], [minX, maxZ]]]
+    for (const lifted of [0, 1]) for (const ring of rings) for (let i = 0; i < ring.length; i++) {
+      const a = ring[i], b = ring[(i + 1) % ring.length]
+      if (a[0] === b[0] && a[1] === b[1]) continue
       pos.push(a[0], EDGE_Y, a[1], b[0], EDGE_Y, b[1]); up.push(lifted, lifted); shaft.push(0, 0)
     }
     for (let k = 0; k < 2; k++) { pos.push(0, 0, 0, 0, 0, 0); up.push(0, 1); shaft.push(1, 1) } // filled per trip
@@ -355,7 +373,7 @@ export function TripLines({ state, rect }: { state: TripState; rect: PlaneRect }
     g.setAttribute("aUp", new THREE.Float32BufferAttribute(up, 1))
     g.setAttribute("aShaft", new THREE.Float32BufferAttribute(shaft, 1))
     return g
-  }, [rect])
+  }, [rect, boroughs])
   const material = useMemo(() => new THREE.ShaderMaterial({
     vertexShader: linesVertex, fragmentShader: linesFragment, transparent: true, depthWrite: false,
     uniforms: {
@@ -374,7 +392,7 @@ export function TripLines({ state, rect }: { state: TripState; rect: PlaneRect }
   }, [geometry, material])
   useEffect(() => () => geometry.dispose(), [geometry])
   useEffect(() => () => material.dispose(), [material])
-  const shaftsOf = useMemo(() => ({ path: null as TravelPath | null }), [])
+  const shaftsOf = useMemo(() => ({ path: null as TravelPath | null }), [geometry]) // eslint-disable-line react-hooks/exhaustive-deps
   const a = useMemo(() => new THREE.Vector3(), [])
   const b = useMemo(() => new THREE.Vector3(), [])
 
@@ -386,7 +404,7 @@ export function TripLines({ state, rect }: { state: TripState; rect: PlaneRect }
       shaftsOf.path = path
       const o = path.legs[0].points[0], d = path.legs[path.legs.length - 1].points.at(-1)!
       const p = geometry.getAttribute("position") as THREE.BufferAttribute
-      const base = 16 // 2 rects × 4 edges × 2 vertices
+      const base = p.count - 4 // the shafts are the last two segments
       p.setXYZ(base, o[0], 0, o[1]); p.setXYZ(base + 1, o[0], 0, o[1])
       p.setXYZ(base + 2, d[0], 0, d[1]); p.setXYZ(base + 3, d[0], 0, d[1])
       p.needsUpdate = true

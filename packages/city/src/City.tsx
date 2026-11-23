@@ -356,7 +356,7 @@ export function City({
             <RouteDraw state={trip} />
           </group>
           {/* Both slabs' 1 px edges + the trip's amber shafts (one mesh, only during a trip). */}
-          <TripLines state={trip} rect={plane} />
+          <TripLines state={trip} rect={plane} boroughs={boroughData} />
           {/* L2 — the street layer: rests on the slab (y 0), lifted as one group during a trip (TripDriver).
               Everything that belongs to the streets mounts here so it lifts with them. */}
           <group ref={l2Ref}>

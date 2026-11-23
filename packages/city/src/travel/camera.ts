@@ -3,11 +3,11 @@
 // track, QuadraticBezierCurve3 for the swoop), so this module stays out of the pure @dhruv/city/travel
 // barrel (the app's travel chunk never pulls three.js).
 //
-//   side    TRAVEL.sideCam: a fixed yaw per trip, TRAVEL.sideCam.yawOffsetDeg off the trip's direction
-//           (origin → destination), on the shore side the route is nearest (hullExit), pitch
-//           TRAVEL.sideCam.pitchDeg, so the camera looks in between the layers from over the water. The
-//           focus follows the train along a CatmullRom spline through the route (smoothed), the train
-//           held at SIDE.trainX / trainY of the canvas.
+//   side    TRAVEL.sideCam: a fixed yaw per trip, TRAVEL.sideCam.yawOffsetDeg off the map's yaw (which
+//           looks up the island), so the camera looks ACROSS Manhattan from over the water and sees the
+//           stack edge-on: the subway slab, the gap, the lifted streets. Of the two shores, the one the
+//           route is nearest (hullExit); pitch TRAVEL.sideCam.pitchDeg. The focus follows the train along
+//           a CatmullRom spline through the route (smoothed), the train held at SIDE.trainX / trainY.
 //   swoop   REJOIN: ONE quadratic bezier in world space for the eye (position) and a straight line for
 //           the target, from the side view at the destination to TRAVEL.closeCam over the destination
 //           station: map yaw (as a deep link frames it), the station at the viewport centre (where the
@@ -15,10 +15,10 @@
 //   blend   SEPARATE (and an interrupted trip): from-camera → trip camera by `away`, S1's blendDive
 //           (geometric zoom, focus blended in screen space, pitch/yaw/anchor lerped).
 import * as THREE from "three"
-import { TRAVEL } from "../constants"
+import { CAMERA, TRAVEL } from "../constants"
 import { hullExit } from "../scene/hull"
 import type { RideGeometry } from "./geometry"
-import { angleDelta, lerp, yawForHeading, type CamParams, type TripFrame } from "./pose"
+import { angleDelta, lerp, type CamParams, type TripFrame } from "./pose"
 import { blendDive } from "./dive"
 
 const DEG = Math.PI / 180
@@ -72,26 +72,27 @@ export function tripCurves(g: RideGeometry): TripCurves {
 }
 
 /**
- * The side view's yaw: TRAVEL.sideCam.yawOffsetDeg off the trip's direction (origin → destination), so the
- * train runs across the screen. Of the two sides, the one whose shore is nearer the route (the mean distance
- * from the route back toward the camera to the island's edge): the camera looks in between the layers from
- * over the water, where nothing on the street layer stands in the way. Ties: the train runs left → right.
+ * The side view's yaw: TRAVEL.sideCam.yawOffsetDeg either side of the map's yaw (CAMERA.yawDeg looks up the
+ * island, so ±70° looks across it). Of the two, the shore the route is nearer (the mean distance from the
+ * route back toward the camera to the island's edge, hullExit): the camera looks in between the layers from
+ * over the water, where the least of the street layer stands in the way. Near-ties (within NEAR_M): the side
+ * where the train runs left → right on screen.
  */
+const NEAR_M = 150
 export function sideYaw(g: RideGeometry): number {
   const n = g.n
+  const off = TRAVEL.sideCam.yawOffsetDeg * DEG, map = CAMERA.yawDeg * DEG
   const dx = g.x[n - 1] - g.x[0], dz = g.z[n - 1] - g.z[0]
-  const h = Math.hypot(dx, dz) > 1 ? Math.atan2(dz, dx) : g.heading[0] ?? 0
-  const base = yawForHeading(h), off = TRAVEL.sideCam.yawOffsetDeg * DEG
-  let best = base + off, bestD = Infinity
-  for (const yaw of [base + off, base - off]) {
-    // Back toward the camera = −forward = (sin yaw, cos yaw).
+  const cand = [map + off, map - off].map(yaw => {
+    // Back toward the camera = −forward = (sin yaw, cos yaw); screen right = (cos yaw, −sin yaw).
     const bx = Math.sin(yaw), bz = Math.cos(yaw)
     let sum = 0, k = 0
     for (let i = 0; i < n; i += Math.max(1, Math.floor(n / 80))) { sum += hullExit(g.x[i], g.z[i], bx, bz); k++ }
-    const d = k ? sum / k : 0
-    if (d < bestD - 50) { bestD = d; best = yaw }
-  }
-  return best
+    return { yaw, exit: k ? sum / k : 0, right: dx * Math.cos(yaw) - dz * Math.sin(yaw) }
+  })
+  const [a, b] = cand
+  if (Math.abs(a.exit - b.exit) > NEAR_M) return a.exit < b.exit ? a.yaw : b.yaw
+  return a.right >= b.right ? a.yaw : b.yaw
 }
 
 const _p = new THREE.Vector3()

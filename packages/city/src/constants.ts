@@ -170,7 +170,7 @@ export const TRAVEL = {
   liftFrac: 0.5,          // lift = liftFrac × LAYERS.gapDefault ("about half the earlier gap"); tuning (C4)
   networkOpacity: 0.45,   // lines on the lower slab during a trip; 0 at rest (decision 3)
   slabEdgePx: 1,
-  sideCam: { yawOffsetDeg: 70, pitchDeg: -10, zoomFactor: 1.4 },  // tuning (C4): side-oblique, see between the layers
+  sideCam: { yawOffsetDeg: 70, pitchDeg: -12, zoomFactor: 2.4 },  // tuning (C4): side-oblique, see between the layers
   closeCam: { pitchDeg: -30, zoomFactor: 5 },                      // tuning (C4): close oblique street view at the destination
   phoneScale: 0.7,        // as RIDE.mobileScale
 } as const
