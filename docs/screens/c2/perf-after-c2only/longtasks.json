@@ -1,0 +1,767 @@
+{
+ "suite": "longtasks",
+ "base": "http://localhost:3152",
+ "gpu": "ANGLE (Apple, ANGLE Metal Renderer: Apple M2, Unspecified Version)",
+ "when": "2026-11-23T02:13:05.512Z",
+ "viewports": {
+  "desktop": {
+   "throttle": 4,
+   "fcp": 228,
+   "profileAligned": true,
+   "longTaskCount": 7,
+   "tbt": 333,
+   "tbtFirst3s": 333,
+   "tasks": [
+    {
+     "start": 48,
+     "duration": 56,
+     "blocking": 6,
+     "samplesMs": 13,
+     "outer": [
+      [
+       "(program)",
+       13
+      ]
+     ],
+     "inner": [
+      [
+       "(program)",
+       13
+      ]
+     ],
+     "kinds": [
+      [
+       "(program)",
+       13
+      ]
+     ]
+    },
+    {
+     "start": 106,
+     "duration": 84,
+     "blocking": 34,
+     "samplesMs": 19,
+     "outer": [
+      [
+       "(program)",
+       19
+      ],
+      [
+       "(idle)",
+       0
+      ]
+     ],
+     "inner": [
+      [
+       "(program)",
+       19
+      ],
+      [
+       "(idle)",
+       0
+      ]
+     ],
+     "kinds": [
+      [
+       "(program)",
+       19
+      ],
+      [
+       "(idle)",
+       0
+      ]
+     ]
+    },
+    {
+     "start": 198,
+     "duration": 68,
+     "blocking": 18,
+     "samplesMs": 16,
+     "outer": [
+      [
+       "(program)",
+       16
+      ]
+     ],
+     "inner": [
+      [
+       "(program)",
+       16
+      ]
+     ],
+     "kinds": [
+      [
+       "(program)",
+       16
+      ]
+     ]
+    },
+    {
+     "start": 272,
+     "duration": 66,
+     "blocking": 16,
+     "samplesMs": 18,
+     "outer": [
+      [
+       "registerChunk turbopack-2u1d16houkiyo.js:0:9378",
+       13
+      ],
+      [
+       "U 39_j1bdzreq0m.js:0:5192",
+       2
+      ],
+      [
+       "t 0oa99p2hfidqb.js:1:88483",
+       1
+      ],
+      [
+       "fq 39_j1bdzreq0m.js:0:214776",
+       0
+      ],
+      [
+       "value 0oa99p2hfidqb.js:1:77244",
+       0
+      ],
+      [
+       "(anon) 39_j1bdzreq0m.js:0:171016",
+       0
+      ]
+     ],
+     "inner": [
+      [
+       "I turbopack-2u1d16houkiyo.js:0:6194",
+       9
+      ],
+      [
+       "(anon) 39_j1bdzreq0m.js:0:20887",
+       1
+      ],
+      [
+       "U 39_j1bdzreq0m.js:0:5192",
+       0
+      ],
+      [
+       "(anon) 39_j1bdzreq0m.js:0:224513",
+       0
+      ],
+      [
+       "(anon) 3y705tc4v-41-.js:30:2448",
+       0
+      ],
+      [
+       "ct 39_j1bdzreq0m.js:0:175850",
+       0
+      ],
+      [
+       "(anon) 39_j1bdzreq0m.js:0:2644",
+       0
+      ],
+      [
+       "(anon) 39_j1bdzreq0m.js:0:3903",
+       0
+      ]
+     ],
+     "kinds": [
+      [
+       "js",
+       17
+      ],
+      [
+       "native:addEventListener",
+       0
+      ]
+     ]
+    },
+    {
+     "start": 470,
+     "duration": 104,
+     "blocking": 54,
+     "samplesMs": 26,
+     "outer": [
+      [
+       "(anon) 310kl-t12jore.js:0:14274",
+       26
+      ],
+      [
+       "(garbage collector)",
+       0
+      ],
+      [
+       "(program)",
+       0
+      ]
+     ],
+     "inner": [
+      [
+       "I turbopack-2u1d16houkiyo.js:0:6194",
+       19
+      ],
+      [
+       "(anon) 2dgadcjiv5hfb.js:0:153",
+       3
+      ],
+      [
+       "c turbopack-2u1d16houkiyo.js:0:524",
+       1
+      ],
+      [
+       "hE.exports 2dgadcjiv5hfb.js:346:66959",
+       0
+      ],
+      [
+       "(garbage collector)",
+       0
+      ],
+      [
+       "(anon) 2dgadcjiv5hfb.js:0:89783",
+       0
+      ],
+      [
+       "tl 2dgadcjiv5hfb.js:0:56974",
+       0
+      ],
+      [
+       "aA 2dgadcjiv5hfb.js:0:239517",
+       0
+      ]
+     ],
+     "kinds": [
+      [
+       "js",
+       26
+      ],
+      [
+       "(garbage collector)",
+       0
+      ],
+      [
+       "(program)",
+       0
+      ]
+     ]
+    },
+    {
+     "start": 665,
+     "duration": 133,
+     "blocking": 83,
+     "samplesMs": 37,
+     "outer": [
+      [
+       "z 39_j1bdzreq0m.js:0:225801",
+       32
+      ],
+      [
+       "(anon) 2dgadcjiv5hfb.js:388:56973",
+       4
+      ],
+      [
+       "(garbage collector)",
+       0
+      ],
+      [
+       "(program)",
+       0
+      ],
+      [
+       "(anon) 2dgadcjiv5hfb.js:353:4809",
+       0
+      ]
+     ],
+     "inner": [
+      [
+       "eF 2dgadcjiv5hfb.js:346:23757",
+       2
+      ],
+      [
+       "eO 2dgadcjiv5hfb.js:346:22924",
+       2
+      ],
+      [
+       "s 2dgadcjiv5hfb.js:357:52109",
+       2
+      ],
+      [
+       "transaction 2dgadcjiv5hfb.js:357:52847",
+       2
+      ],
+      [
+       "setSize 2dgadcjiv5hfb.js:346:25766",
+       1
+      ],
+      [
+       "e8 2dgadcjiv5hfb.js:353:19400",
+       1
+      ],
+      [
+       "(anon) 01dn-dmxs_0te.js:859:272",
+       1
+      ],
+      [
+       "Q 2dgadcjiv5hfb.js:0:1539",
+       1
+      ]
+     ],
+     "kinds": [
+      [
+       "js",
+       33
+      ],
+      [
+       "native:useProgram",
+       2
+      ],
+      [
+       "native:fetch",
+       1
+      ],
+      [
+       "native:getExtension",
+       1
+      ]
+     ]
+    },
+    {
+     "start": 919,
+     "duration": 230,
+     "blocking": 180,
+     "samplesMs": 83,
+     "outer": [
+      [
+       "P 2dgadcjiv5hfb.js:600:3406",
+       77
+      ],
+      [
+       "(program)",
+       4
+      ],
+      [
+       "(garbage collector)",
+       2
+      ],
+      [
+       "(anon) 2dgadcjiv5hfb.js:0:218867",
+       0
+      ]
+     ],
+     "inner": [
+      [
+       "(anon) 01dn-dmxs_0te.js:859:2412",
+       52
+      ],
+      [
+       "(anon) 2dgadcjiv5hfb.js:0:218518",
+       20
+      ],
+      [
+       "(program)",
+       4
+      ],
+      [
+       "i 01dn-dmxs_0te.js:859:2381",
+       2
+      ],
+      [
+       "(garbage collector)",
+       2
+      ],
+      [
+       "(anon) 2dgadcjiv5hfb.js:0:218373",
+       1
+      ],
+      [
+       "o 01dn-dmxs_0te.js:859:2251",
+       1
+      ],
+      [
+       "(anon) 01dn-dmxs_0te.js:859:2219",
+       0
+      ]
+     ],
+     "kinds": [
+      [
+       "js",
+       77
+      ],
+      [
+       "(program)",
+       4
+      ],
+      [
+       "(garbage collector)",
+       2
+      ],
+      [
+       "native:addEventListener",
+       0
+      ]
+     ]
+    }
+   ],
+   "errors": [
+    "THREE.BufferGeometry.computeBoundingSphere(): Computed radius is NaN. The \"position\" attribute is likely to have NaN values. np"
+   ],
+   "warnings": [
+    "THREE.Clock: This module has been deprecated. Please use THREE.Timer instead."
+   ],
+   "pageErrors": [],
+   "external": [],
+   "failed": []
+  },
+  "mobile": {
+   "throttle": 4,
+   "fcp": 284,
+   "profileAligned": true,
+   "longTaskCount": 5,
+   "tbt": 307,
+   "tbtFirst3s": 307,
+   "tasks": [
+    {
+     "start": 95,
+     "duration": 59,
+     "blocking": 9,
+     "samplesMs": 15,
+     "outer": [
+      [
+       "registerChunk turbopack-2u1d16houkiyo.js:0:9378",
+       13
+      ],
+      [
+       "(anon) turbopack-2u1d16houkiyo.js:0:0",
+       1
+      ],
+      [
+       "t 0oa99p2hfidqb.js:1:88483",
+       1
+      ],
+      [
+       "(program)",
+       0
+      ],
+      [
+       "(garbage collector)",
+       0
+      ],
+      [
+       "value 0oa99p2hfidqb.js:1:77244",
+       0
+      ]
+     ],
+     "inner": [
+      [
+       "I turbopack-2u1d16houkiyo.js:0:6194",
+       10
+      ],
+      [
+       "(anon) 39_j1bdzreq0m.js:0:20887",
+       1
+      ],
+      [
+       "(anon) turbopack-2u1d16houkiyo.js:0:1",
+       0
+      ],
+      [
+       "(anon) 3y705tc4v-41-.js:30:2448",
+       0
+      ],
+      [
+       "(program)",
+       0
+      ],
+      [
+       "(garbage collector)",
+       0
+      ],
+      [
+       "w turbopack-2u1d16houkiyo.js:0:3130",
+       0
+      ],
+      [
+       "tl 39_j1bdzreq0m.js:0:31524",
+       0
+      ]
+     ],
+     "kinds": [
+      [
+       "js",
+       15
+      ],
+      [
+       "(program)",
+       0
+      ],
+      [
+       "(garbage collector)",
+       0
+      ],
+      [
+       "native:set webkitSpeechRecognitionEvent",
+       0
+      ]
+     ]
+    },
+    {
+     "start": 156,
+     "duration": 117,
+     "blocking": 67,
+     "samplesMs": 32,
+     "outer": [
+      [
+       "(program)",
+       32
+      ],
+      [
+       "(idle)",
+       0
+      ]
+     ],
+     "inner": [
+      [
+       "(program)",
+       32
+      ],
+      [
+       "(idle)",
+       0
+      ]
+     ],
+     "kinds": [
+      [
+       "(program)",
+       32
+      ],
+      [
+       "(idle)",
+       0
+      ]
+     ]
+    },
+    {
+     "start": 400,
+     "duration": 107,
+     "blocking": 57,
+     "samplesMs": 29,
+     "outer": [
+      [
+       "(anon) 310kl-t12jore.js:0:14274",
+       28
+      ],
+      [
+       "(garbage collector)",
+       0
+      ],
+      [
+       "(program)",
+       0
+      ]
+     ],
+     "inner": [
+      [
+       "I turbopack-2u1d16houkiyo.js:0:6194",
+       21
+      ],
+      [
+       "(anon) 2dgadcjiv5hfb.js:0:153",
+       3
+      ],
+      [
+       "c turbopack-2u1d16houkiyo.js:0:524",
+       2
+      ],
+      [
+       "(garbage collector)",
+       0
+      ],
+      [
+       "aE 2dgadcjiv5hfb.js:0:239114",
+       0
+      ],
+      [
+       "(program)",
+       0
+      ],
+      [
+       "eF 2dgadcjiv5hfb.js:0:29884",
+       0
+      ],
+      [
+       "hE.exports 2dgadcjiv5hfb.js:346:66959",
+       0
+      ]
+     ],
+     "kinds": [
+      [
+       "js",
+       28
+      ],
+      [
+       "(garbage collector)",
+       0
+      ],
+      [
+       "(program)",
+       0
+      ]
+     ]
+    },
+    {
+     "start": 601,
+     "duration": 120,
+     "blocking": 70,
+     "samplesMs": 34,
+     "outer": [
+      [
+       "z 39_j1bdzreq0m.js:0:225801",
+       31
+      ],
+      [
+       "(anon) 2dgadcjiv5hfb.js:388:56973",
+       2
+      ],
+      [
+       "(garbage collector)",
+       0
+      ],
+      [
+       "(idle)",
+       0
+      ]
+     ],
+     "inner": [
+      [
+       "setSize 2dgadcjiv5hfb.js:346:25766",
+       2
+      ],
+      [
+       "eF 2dgadcjiv5hfb.js:346:23757",
+       2
+      ],
+      [
+       "e8 2dgadcjiv5hfb.js:353:19400",
+       2
+      ],
+      [
+       "s 2dgadcjiv5hfb.js:357:52109",
+       1
+      ],
+      [
+       "n 2dgadcjiv5hfb.js:254:1536",
+       1
+      ],
+      [
+       "eO 2dgadcjiv5hfb.js:346:22924",
+       1
+      ],
+      [
+       "h 2dgadcjiv5hfb.js:357:42538",
+       1
+      ],
+      [
+       "cx 2dgadcjiv5hfb.js:322:32451",
+       1
+      ]
+     ],
+     "kinds": [
+      [
+       "js",
+       31
+      ],
+      [
+       "native:getExtension",
+       1
+      ],
+      [
+       "(garbage collector)",
+       0
+      ],
+      [
+       "native:fetch",
+       0
+      ]
+     ]
+    },
+    {
+     "start": 853,
+     "duration": 230,
+     "blocking": 180,
+     "samplesMs": 65,
+     "outer": [
+      [
+       "P 2dgadcjiv5hfb.js:600:3406",
+       59
+      ],
+      [
+       "(program)",
+       4
+      ],
+      [
+       "(garbage collector)",
+       2
+      ],
+      [
+       "h2 2dgadcjiv5hfb.js:357:13113",
+       0
+      ]
+     ],
+     "inner": [
+      [
+       "(anon) 01dn-dmxs_0te.js:859:2412",
+       56
+      ],
+      [
+       "(program)",
+       4
+      ],
+      [
+       "(garbage collector)",
+       2
+      ],
+      [
+       "i 01dn-dmxs_0te.js:859:2381",
+       1
+      ],
+      [
+       "(anon) 2dgadcjiv5hfb.js:0:218518",
+       0
+      ],
+      [
+       "(anon) 01dn-dmxs_0te.js:859:1383",
+       0
+      ],
+      [
+       "o 01dn-dmxs_0te.js:859:2251",
+       0
+      ],
+      [
+       "(anon) 01dn-dmxs_0te.js:859:2219",
+       0
+      ]
+     ],
+     "kinds": [
+      [
+       "js",
+       59
+      ],
+      [
+       "(program)",
+       4
+      ],
+      [
+       "(garbage collector)",
+       2
+      ]
+     ]
+    }
+   ],
+   "errors": [
+    "THREE.BufferGeometry.computeBoundingSphere(): Computed radius is NaN. The \"position\" attribute is likely to have NaN values. np"
+   ],
+   "warnings": [
+    "THREE.Clock: This module has been deprecated. Please use THREE.Timer instead."
+   ],
+   "pageErrors": [],
+   "external": [],
+   "failed": []
+  }
+ },
+ "seconds": 24.5
+}

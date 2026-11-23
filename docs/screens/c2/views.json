@@ -1,0 +1,165 @@
+{
+ "suite": "views",
+ "base": "http://localhost:3152",
+ "gpu": "ANGLE (Apple, ANGLE Metal Renderer: Apple M2, Unspecified Version)",
+ "when": "2026-11-23T02:24:23.481Z",
+ "captures": {
+  "overview dark desktop": {
+   "q": "",
+   "png": "overview-dark-desktop.png",
+   "frames": 121,
+   "drawCallsMedian": 21,
+   "drawCallsMax": 21,
+   "fps": 60,
+   "worstFrameMs": 17,
+   "errors": [
+    "THREE.BufferGeometry.computeBoundingSphere(): Computed radius is NaN. The \"position\" attribute is likely to have NaN values. np"
+   ],
+   "pageErrors": []
+  },
+  "about-times-sq dark desktop": {
+   "q": "cam=-73.9855,40.7580,5",
+   "png": "about-times-sq-dark-desktop.png",
+   "frames": 121,
+   "drawCallsMedian": 34,
+   "drawCallsMax": 34,
+   "fps": 60,
+   "worstFrameMs": 17,
+   "errors": [
+    "THREE.BufferGeometry.computeBoundingSphere(): Computed radius is NaN. The \"position\" attribute is likely to have NaN values. np"
+   ],
+   "pageErrors": []
+  },
+  "experience-wall-st dark desktop": {
+   "q": "cam=-74.0091,40.7068,5",
+   "png": "experience-wall-st-dark-desktop.png",
+   "frames": 120,
+   "drawCallsMedian": 29,
+   "drawCallsMax": 29,
+   "fps": 59.5,
+   "worstFrameMs": 33,
+   "errors": [
+    "THREE.BufferGeometry.computeBoundingSphere(): Computed radius is NaN. The \"position\" attribute is likely to have NaN values. np"
+   ],
+   "pageErrors": []
+  },
+  "overview dark mobile": {
+   "q": "",
+   "png": "overview-dark-mobile.png",
+   "frames": 121,
+   "drawCallsMedian": 21,
+   "drawCallsMax": 21,
+   "fps": 60,
+   "worstFrameMs": 17,
+   "errors": [
+    "THREE.BufferGeometry.computeBoundingSphere(): Computed radius is NaN. The \"position\" attribute is likely to have NaN values. np"
+   ],
+   "pageErrors": []
+  },
+  "about-times-sq dark mobile": {
+   "q": "cam=-73.9855,40.7580,5",
+   "png": "about-times-sq-dark-mobile.png",
+   "frames": 121,
+   "drawCallsMedian": 34,
+   "drawCallsMax": 34,
+   "fps": 60,
+   "worstFrameMs": 17,
+   "errors": [
+    "THREE.BufferGeometry.computeBoundingSphere(): Computed radius is NaN. The \"position\" attribute is likely to have NaN values. np"
+   ],
+   "pageErrors": []
+  },
+  "experience-wall-st dark mobile": {
+   "q": "cam=-74.0091,40.7068,5",
+   "png": "experience-wall-st-dark-mobile.png",
+   "frames": 121,
+   "drawCallsMedian": 28,
+   "drawCallsMax": 28,
+   "fps": 60,
+   "worstFrameMs": 17,
+   "errors": [
+    "THREE.BufferGeometry.computeBoundingSphere(): Computed radius is NaN. The \"position\" attribute is likely to have NaN values. np"
+   ],
+   "pageErrors": []
+  },
+  "overview light desktop": {
+   "q": "theme=light",
+   "png": "overview-light-desktop.png",
+   "frames": 121,
+   "drawCallsMedian": 21,
+   "drawCallsMax": 21,
+   "fps": 60,
+   "worstFrameMs": 17,
+   "errors": [
+    "THREE.BufferGeometry.computeBoundingSphere(): Computed radius is NaN. The \"position\" attribute is likely to have NaN values. np"
+   ],
+   "pageErrors": []
+  },
+  "about-times-sq light desktop": {
+   "q": "cam=-73.9855,40.7580,5&theme=light",
+   "png": "about-times-sq-light-desktop.png",
+   "frames": 121,
+   "drawCallsMedian": 34,
+   "drawCallsMax": 34,
+   "fps": 60,
+   "worstFrameMs": 17,
+   "errors": [
+    "THREE.BufferGeometry.computeBoundingSphere(): Computed radius is NaN. The \"position\" attribute is likely to have NaN values. np"
+   ],
+   "pageErrors": []
+  },
+  "experience-wall-st light desktop": {
+   "q": "cam=-74.0091,40.7068,5&theme=light",
+   "png": "experience-wall-st-light-desktop.png",
+   "frames": 121,
+   "drawCallsMedian": 29,
+   "drawCallsMax": 29,
+   "fps": 60,
+   "worstFrameMs": 17,
+   "errors": [
+    "THREE.BufferGeometry.computeBoundingSphere(): Computed radius is NaN. The \"position\" attribute is likely to have NaN values. np"
+   ],
+   "pageErrors": []
+  },
+  "overview light mobile": {
+   "q": "theme=light",
+   "png": "overview-light-mobile.png",
+   "frames": 121,
+   "drawCallsMedian": 21,
+   "drawCallsMax": 21,
+   "fps": 60,
+   "worstFrameMs": 17,
+   "errors": [
+    "THREE.BufferGeometry.computeBoundingSphere(): Computed radius is NaN. The \"position\" attribute is likely to have NaN values. np"
+   ],
+   "pageErrors": []
+  },
+  "about-times-sq light mobile": {
+   "q": "cam=-73.9855,40.7580,5&theme=light",
+   "png": "about-times-sq-light-mobile.png",
+   "frames": 121,
+   "drawCallsMedian": 34,
+   "drawCallsMax": 34,
+   "fps": 60,
+   "worstFrameMs": 17,
+   "errors": [
+    "THREE.BufferGeometry.computeBoundingSphere(): Computed radius is NaN. The \"position\" attribute is likely to have NaN values. np"
+   ],
+   "pageErrors": []
+  },
+  "experience-wall-st light mobile": {
+   "q": "cam=-74.0091,40.7068,5&theme=light",
+   "png": "experience-wall-st-light-mobile.png",
+   "frames": 121,
+   "drawCallsMedian": 28,
+   "drawCallsMax": 28,
+   "fps": 60,
+   "worstFrameMs": 17,
+   "errors": [
+    "THREE.BufferGeometry.computeBoundingSphere(): Computed radius is NaN. The \"position\" attribute is likely to have NaN values. np"
+   ],
+   "pageErrors": []
+  }
+ },
+ "seconds": 79.7
+}

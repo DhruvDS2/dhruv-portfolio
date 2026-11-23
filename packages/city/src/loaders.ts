@@ -5,6 +5,7 @@ import { BOROUGH_CODE, CTY2_FIELD, parseCity, readWithProgress, type FetchProgre
 import { primeSubwayCaches, type RibbonBuffers, type RoutePaths } from "./scene/subwayBundle"
 import { primeTrainLines, type Line } from "./scene/trainLines"
 import { entranceStations } from "./scene/Entrances"
+import type { CityTiles } from "./scene/tiles"
 export { BOROUGH_CODE, CTY2_FIELD, parseCity, readWithProgress, type FetchProgress }
 
 
@@ -42,6 +43,8 @@ export interface CityDerived {
   landmarks: LandmarkSceneData
   /** Roof height (m) under each LANDMARKS entry, as labels/anchors.ts `roofAt` computes it. */
   roofs: Record<string, { lat: number; lon: number; roofM: number }>
+  /** The records grouped into building tiles (scene/tiles.ts, lane C2); Buildings.tsx builds them itself if absent. */
+  tiles?: CityTiles
 }
 
 /** Plain-data form of landmarks/sites.ts LandmarkScene (no functions, so it can cross a worker). */

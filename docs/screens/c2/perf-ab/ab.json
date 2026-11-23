@@ -1,0 +1,69 @@
+{
+ "note": "Interleaved Lighthouse runs, same lock session 20:37–20:40, Nov 22 (c2, base, c2, base, …). The base runs all wrote perf-ab/base-2 (a shell variable clash), so this file is the record of all eight.",
+ "runs": [
+  {
+   "build": "c2 (this branch, merged)",
+   "performance": 83,
+   "tbt": "680 ms",
+   "si": "2.1 s",
+   "tti": "6.0 s",
+   "longTasks": "13 tasks, Σ 1611 ms"
+  },
+  {
+   "build": "base (next @b907f98)",
+   "performance": 83,
+   "tbt": "670 ms",
+   "si": "2.3 s",
+   "tti": "6.1 s",
+   "longTasks": "11 tasks, Σ 1492 ms"
+  },
+  {
+   "build": "c2 (this branch, merged)",
+   "performance": 81,
+   "tbt": "790 ms",
+   "si": "2.4 s",
+   "tti": "6.2 s",
+   "longTasks": "13 tasks, Σ 1706 ms"
+  },
+  {
+   "build": "base (next @b907f98)",
+   "performance": 80,
+   "tbt": "820 ms",
+   "si": "2.3 s",
+   "tti": "6.2 s",
+   "longTasks": "11 tasks, Σ 1612 ms"
+  },
+  {
+   "build": "c2 (this branch, merged)",
+   "performance": 78,
+   "tbt": "1,010 ms",
+   "si": "2.6 s",
+   "tti": "6.6 s",
+   "longTasks": "13 tasks, Σ 1970 ms"
+  },
+  {
+   "build": "base (next @b907f98)",
+   "performance": 79,
+   "tbt": "930 ms",
+   "si": "2.2 s",
+   "tti": "6.4 s",
+   "longTasks": "12 tasks, Σ 1807 ms"
+  },
+  {
+   "build": "c2 (this branch, merged)",
+   "performance": 80,
+   "tbt": "870 ms",
+   "si": "2.4 s",
+   "tti": "6.1 s",
+   "longTasks": "11 tasks, Σ 1698 ms"
+  },
+  {
+   "build": "base (next @b907f98)",
+   "performance": 83,
+   "tbt": "680 ms",
+   "si": "2.4 s",
+   "tti": "6.1 s",
+   "longTasks": "10 tasks, Σ 1470 ms"
+  }
+ ]
+}

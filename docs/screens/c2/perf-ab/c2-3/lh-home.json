@@ -1,0 +1,149 @@
+{
+ "url": "/",
+ "lighthouse": "13.6.0",
+ "formFactor": "mobile",
+ "throttling": "simulate",
+ "cpuSlowdown": 4,
+ "performance": 78,
+ "fcp": "0.9 s",
+ "lcp": "0.9 s",
+ "tbt": "1,010 ms",
+ "si": "2.6 s",
+ "cls": "0",
+ "tti": "6.6 s",
+ "longTasks": [
+  {
+   "url": "/_next/static/chunks/39_j1bdzreq0m.js",
+   "start": 5527,
+   "duration": 516
+  },
+  {
+   "url": "/_next/static/chunks/2dgadcjiv5hfb.js",
+   "start": 5214,
+   "duration": 269
+  },
+  {
+   "url": "/_next/static/chunks/2dgadcjiv5hfb.js",
+   "start": 6118,
+   "duration": 244
+  },
+  {
+   "url": "/",
+   "start": 826,
+   "duration": 146
+  },
+  {
+   "url": "/_next/static/chunks/turbopack-2u1d16houkiyo.js",
+   "start": 2496,
+   "duration": 123
+  },
+  {
+   "url": "/",
+   "start": 709,
+   "duration": 117
+  },
+  {
+   "url": "/_next/static/chunks/17s2sxopx61_b.js",
+   "start": 6466,
+   "duration": 113
+  },
+  {
+   "url": "/_next/static/chunks/17s2sxopx61_b.js",
+   "start": 6763,
+   "duration": 91
+  },
+  {
+   "url": "Unattributable",
+   "start": 606,
+   "duration": 84
+  },
+  {
+   "url": "/_next/static/chunks/17s2sxopx61_b.js",
+   "start": 6628,
+   "duration": 76
+  },
+  {
+   "url": "/_next/static/chunks/17s2sxopx61_b.js",
+   "start": 6043,
+   "duration": 75
+  },
+  {
+   "url": "/_next/static/chunks/17s2sxopx61_b.js",
+   "start": 6704,
+   "duration": 59
+  },
+  {
+   "url": "/_next/static/chunks/2dgadcjiv5hfb.js",
+   "start": 6409,
+   "duration": 57
+  }
+ ],
+ "mainThread": [
+  [
+   "Script Evaluation",
+   3651
+  ],
+  [
+   "Other",
+   711
+  ],
+  [
+   "Style & Layout",
+   295
+  ],
+  [
+   "Script Parsing & Compilation",
+   142
+  ],
+  [
+   "Garbage Collection",
+   86
+  ],
+  [
+   "Rendering",
+   56
+  ],
+  [
+   "Parse HTML & CSS",
+   34
+  ]
+ ],
+ "bootup": [
+  {
+   "url": "/_next/static/chunks/2dgadcjiv5hfb.js",
+   "total": 2827,
+   "scripting": 2481,
+   "parse": 76
+  },
+  {
+   "url": "/_next/static/chunks/39_j1bdzreq0m.js",
+   "total": 797,
+   "scripting": 738,
+   "parse": 16
+  },
+  {
+   "url": "/",
+   "total": 518,
+   "scripting": 139,
+   "parse": 5
+  },
+  {
+   "url": "Unattributable",
+   "total": 382,
+   "scripting": 15,
+   "parse": 0
+  },
+  {
+   "url": "/_next/static/chunks/17s2sxopx61_b.js",
+   "total": 139,
+   "scripting": 51,
+   "parse": 5
+  },
+  {
+   "url": "/_next/static/chunks/turbopack-2u1d16houkiyo.js",
+   "total": 125,
+   "scripting": 116,
+   "parse": 1
+  }
+ ]
+}

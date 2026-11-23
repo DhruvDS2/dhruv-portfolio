@@ -64,7 +64,7 @@ export function SectionSlabs({ sections }: SectionSlabsProps) {
   }, [sections])
 
   const { batch, material } = useMemo(() => {
-    const material = new THREE.MeshBasicMaterial({ transparent: true, depthTest: false, depthWrite: false, toneMapped: false })
+    const material = new THREE.MeshBasicMaterial({ transparent: true, depthTest: false, depthWrite: false, toneMapped: false , fog: false})
     const batch = new BatchedText()
     batch.material = material
     batch.frustumCulled = false
