@@ -1,0 +1,81 @@
+{
+  "task": "e-rm",
+  "when": "2026-11-22T23:45:37.246Z",
+  "browser": "chromium new-headless (ANGLE/Metal GPU)",
+  "url": "http://localhost:3150/",
+  "app": {
+    "desktop": {
+      "files": [
+        {
+          "t": 0.5,
+          "file": "docs/screens/e-rm/app-desktop-t0.5s.png"
+        },
+        {
+          "t": 5,
+          "file": "docs/screens/e-rm/app-desktop-t5s.png"
+        }
+      ],
+      "perf": {
+        "drawCallsMedian": 22,
+        "drawCallsMax": 22,
+        "trianglesMedian": 693107,
+        "fps": 60,
+        "renderedFrames": 119,
+        "offscreenDrawCallsMax": 0,
+        "gpu": "ANGLE (Apple, ANGLE Metal Renderer: Apple M2, Unspecified Version)",
+        "cityPerf": null
+      },
+      "errors": []
+    },
+    "mobile": {
+      "files": [
+        {
+          "t": 0.5,
+          "file": "docs/screens/e-rm/app-mobile-t0.5s.png"
+        },
+        {
+          "t": 5,
+          "file": "docs/screens/e-rm/app-mobile-t5s.png"
+        }
+      ],
+      "perf": {
+        "drawCallsMedian": 22,
+        "drawCallsMax": 22,
+        "trianglesMedian": 693107,
+        "fps": 60,
+        "renderedFrames": 120,
+        "offscreenDrawCallsMax": 0,
+        "gpu": "ANGLE (Apple, ANGLE Metal Renderer: Apple M2, Unspecified Version)",
+        "cityPerf": null
+      },
+      "errors": []
+    }
+  },
+  "preview": {},
+  "variants": {
+    "zoneHover=about": {
+      "files": [
+        {
+          "t": 5,
+          "file": "docs/screens/e-rm/variant-zoneHover=about-desktop-t5s.png"
+        }
+      ],
+      "perf": {
+        "drawCallsMedian": 22,
+        "drawCallsMax": 22,
+        "trianglesMedian": 693107,
+        "fps": 60,
+        "renderedFrames": 119,
+        "offscreenDrawCallsMax": 0,
+        "gpu": "ANGLE (Apple, ANGLE Metal Renderer: Apple M2, Unspecified Version)",
+        "cityPerf": null
+      },
+      "errors": []
+    }
+  },
+  "reducedMotion": true,
+  "data": {
+    "cityBinRawBytes": 1388524,
+    "cityBinGzipBytes": 1120203
+  }
+}

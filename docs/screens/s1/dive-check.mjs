@@ -212,11 +212,13 @@ for (const [name, v] of Object.entries(VIEWS)) {
   const during = D.labelRect(s, "experience")
   check(before && during && JSON.stringify(before) === JSON.stringify(during), "getLabelRect while dived = the map-pose rect")
   check(before.width > 10 && before.width < 200 && before.height > 5 && before.height < 120, `slab rect is slab-sized (${before.width.toFixed(1)} × ${before.height.toFixed(1)} px)`)
-  // It is the projected top face at the ZONES anchor.
-  const z = ZONES.find(z => z.id === "experience")
-  const [ax, az] = (await import(pathToFileURL(path.join(SRC, "projection.ts")).href)).project(z.anchorLatLon[1], z.anchorLatLon[0])
-  const c = D.projectPoint(map, v.width, v.height, ax, gap + D.LABEL_SLAB.topM, az, { x: 0, y: 0 })
-  check(near(c.x, before.x + before.width / 2, 1e-6) && near(c.y, before.y + before.height / 2, 1e-6), "slab rect is centred on the ZONES anchor's top")
+  // It is Lane E's label slab (zones/labelAnchor.ts): the rect the scene draws at the ZONES anchor,
+  // projected at street level (e-to-i.md #2; replaced the old 300 × 20 × 150 m box on Nov 22).
+  const LA = await import(pathToFileURL(path.join(SRC, "zones/labelAnchor.ts")).href)
+  const a = LA.zoneLabelAnchor("experience", gap)
+  const c = D.projectPoint(map, v.width, v.height, a[0], a[1], a[2], { x: 0, y: 0 })
+  const want = LA.zoneLabelRect("experience", c.x, c.y, v.width < 768)
+  check(want && JSON.stringify(want) === JSON.stringify(before), "slab rect = zoneLabelRect at the projected street-level ZONES anchor")
   const fresh = newState()
   check(D.labelRect(fresh, "about") === null, "getLabelRect before the first fitted frame → null")
 }
