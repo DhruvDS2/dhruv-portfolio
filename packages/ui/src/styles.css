@@ -220,7 +220,8 @@
   .ds-reveal { opacity: 1; transform: none; }
 }
 
-:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
+/* The signage ink (light/dark aware, also with no JS); the legacy --ink isn't (lane C5). */
+:focus-visible { outline: 2px solid var(--sg-ink); outline-offset: 3px; }
 
 /* ==========================================================================
    Signage (v1): DESIGN.md §2 tokens + §4 signage elements.
