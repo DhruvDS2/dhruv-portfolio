@@ -184,7 +184,7 @@ function Line({ path, stations, reducedMotion, onOpen, mountAt }: {
 
   // One BatchedText holds every station label: a single draw call, drawn over the buildings.
   const { batch, baseMaterial } = useMemo(() => {
-    const baseMaterial = new THREE.MeshBasicMaterial({ transparent: true, depthTest: false, depthWrite: false, toneMapped: false })
+    const baseMaterial = new THREE.MeshBasicMaterial({ transparent: true, depthTest: false, depthWrite: false, toneMapped: false, fog: false }) // crisp under the scene fog (decision 62)
     const batch = new BatchedText()
     batch.material = baseMaterial
     batch.frustumCulled = false

@@ -120,6 +120,7 @@ export function LandmarkLabels({
   const { batch, baseMaterial } = useMemo(() => {
     const baseMaterial = new THREE.MeshBasicMaterial({
       transparent: true, depthTest: false, depthWrite: false, toneMapped: false,
+      fog: false, // labels stay crisp under C2's scene fog (decision 62)
     })
     const batch = new BatchedText()
     batch.material = baseMaterial

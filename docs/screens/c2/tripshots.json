@@ -1,0 +1,49 @@
+{
+ "suite": "tripshots",
+ "base": "http://localhost:3152",
+ "gpu": "ANGLE (Apple, ANGLE Metal Renderer: Apple M2, Unspecified Version)",
+ "when": "2026-11-23T02:26:07.151Z",
+ "captures": {
+  "tripshots dark desktop": {
+   "pngs": [
+    "trip-split-dark-desktop.png",
+    "trip-ride-dark-desktop.png"
+   ],
+   "errors": [
+    "THREE.BufferGeometry.computeBoundingSphere(): Computed radius is NaN. The \"position\" attribute is likely to have NaN values. np"
+   ],
+   "pageErrors": []
+  },
+  "tripshots dark mobile": {
+   "pngs": [
+    "trip-split-dark-mobile.png",
+    "trip-ride-dark-mobile.png"
+   ],
+   "errors": [
+    "THREE.BufferGeometry.computeBoundingSphere(): Computed radius is NaN. The \"position\" attribute is likely to have NaN values. np"
+   ],
+   "pageErrors": []
+  },
+  "tripshots light desktop": {
+   "pngs": [
+    "trip-split-light-desktop.png",
+    "trip-ride-light-desktop.png"
+   ],
+   "errors": [
+    "THREE.BufferGeometry.computeBoundingSphere(): Computed radius is NaN. The \"position\" attribute is likely to have NaN values. np"
+   ],
+   "pageErrors": []
+  },
+  "tripshots light mobile": {
+   "pngs": [
+    "trip-split-light-mobile.png",
+    "trip-ride-light-mobile.png"
+   ],
+   "errors": [
+    "THREE.BufferGeometry.computeBoundingSphere(): Computed radius is NaN. The \"position\" attribute is likely to have NaN values. np"
+   ],
+   "pageErrors": []
+  }
+ },
+ "seconds": 24.6
+}
