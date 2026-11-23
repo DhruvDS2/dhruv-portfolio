@@ -24,7 +24,7 @@ function ChapterStop({ c, first, last }: { c: Chapter; first: boolean; last: boo
       id={`chapter-${c.id}`}
       data-chapter={c.id}
       aria-current={c.current ? "location" : undefined}
-      className="relative grid scroll-mt-28 grid-cols-[24px_20px_minmax(0,1fr)] gap-x-3 transition-colors duration-300 target:bg-[rgba(255,255,255,0.04)] data-[active]:bg-[rgba(255,255,255,0.04)] motion-reduce:transition-none md:grid-cols-[32px_24px_minmax(0,1fr)_128px] md:gap-x-5"
+      className="relative grid scroll-mt-28 grid-cols-[24px_20px_minmax(0,1fr)] gap-x-3 transition-colors duration-300 target:bg-[rgb(var(--sg-line-rgb)/0.04)] data-[active]:bg-[rgb(var(--sg-line-rgb)/0.04)] motion-reduce:transition-none md:grid-cols-[32px_24px_minmax(0,1fr)_128px] md:gap-x-5"
     >
       <span aria-hidden="true" className={`${LABEL} pt-[9px] text-right`}>{pad2(c.index)}</span>
 
@@ -43,7 +43,7 @@ function ChapterStop({ c, first, last }: { c: Chapter; first: boolean; last: boo
         <h3 className="m-0 flex flex-wrap items-center gap-x-3 gap-y-1 text-[20px] font-semibold leading-[1.2] tracking-[-0.01em] md:text-[22px]">
           {c.city}
           {c.current && (
-            <span className="border border-[rgba(255,255,255,0.28)] px-1.5 py-0.5 font-mono text-[11px] font-medium uppercase leading-none tracking-[0.08em] text-[var(--sg-ink)]">
+            <span className="border border-[rgb(var(--sg-line-rgb)/0.28)] px-1.5 py-0.5 font-mono text-[11px] font-medium uppercase leading-none tracking-[0.08em] text-[var(--sg-ink)]">
               {L.now}
             </span>
           )}

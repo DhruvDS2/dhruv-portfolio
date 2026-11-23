@@ -2,8 +2,8 @@
 // /dev/dive demo (lane S1). Its own live <City> (the persistent CityStage shows no map on dev routes
 // other than /dev/ride, and that file is lane T4's), S2's real StationLayer over it, and ONE paused
 // gsap timeline, scrubbable:
-//   ride   T2's rideSchedule() + setRidePose (DESCEND eased TRANSITION.easeInOut, RIDE ease "none"),
-//          nested at S2's "ride" label;
+//   ride   C4's tripSchedule() + setTripPose (SEPARATE and REJOIN eased TRANSITION.easeInOut, RIDE ease
+//          "none"; the layer split replaced T2's descend), nested at S2's "ride" label;
 //   dive   S2's DIVE: setDivePose(id, { dive, band: 0 }) with the eased number it writes to the clip;
 //          the clip grows from getStationRect (the arrival platform on screen, CityDiveExtras);
 //   fold   S2's FOLD: setDivePose(id, { dive: 1, band }); frameBand at its start, setRenderRegion
@@ -16,7 +16,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { gsap } from "gsap"
 import type { CityApi, CityProps, DivePose, ProjectStation, ScreenRect, SectionDef, SectionId, TravelPath, TravelTarget } from "@dhruv/city"
 import { TRANSITION, ZONES } from "@dhruv/city/constants"
-import { deepLinkDive, hasDiveExtras, loadTravel, rideSchedule, type RideSchedule, type TravelIndex } from "@dhruv/city/travel"
+import { deepLinkDive, hasDiveExtras, loadTravel, tripSchedule, type TripSchedule, type TravelIndex } from "@dhruv/city/travel"
 import { RouteBullet } from "@dhruv/ui"
 import {
   StationLayer, applyStationState, buildStationTimeline, easeInOut, type StationCamera, type StationLayerHandle,
@@ -48,7 +48,7 @@ const sectionOf = (t: TravelTarget): SectionId => (t.startsWith("project:") ? "p
 const zoneOf = (id: SectionId) => ZONES.find(z => z.id === id) ?? ZONES[0]!
 const ROWS = Array.from({ length: 8 }, (_, i) => i)
 
-interface Built { duration: number; labels: Record<string, number>; ride: { descend: number; ride: number; total: number } }
+interface Built { duration: number; labels: Record<string, number>; ride: { separate: number; ride: number; rejoin: number; total: number } }
 interface DiveDemoApi {
   ready(): boolean
   trips(): string[]
@@ -124,7 +124,7 @@ export function DiveDemo() {
     tlRef.current = backRef.current = null
     if (!api || !camera) return
     window.scrollTo({ top: 0, behavior: "instant" })
-    if (pathRef.current) api.setRidePose(pathRef.current, { descend: 0, ride: 0 })
+    if (pathRef.current) api.setTripPose(pathRef.current, { separate: 0, ride: 0, rejoin: 0 })
     camera.setDivePose(sectionOf(tripRef.current.to), { dive: 0, band: 0 })
     camera.setRenderRegion(null)
     const els = layer()
@@ -146,15 +146,16 @@ export function DiveDemo() {
     if (hasDiveExtras(api)) api.setDiveStation(trip.to.startsWith("project:") ? trip.to : null)
 
     const phone = window.innerWidth < TRANSITION.phoneBreakpointPx
-    const s: RideSchedule = rideSchedule(path, { phone, range: index.range })
-    const pose = { descend: 0, ride: 0 }
-    const set = () => api.setRidePose(path, pose)
+    const s: TripSchedule = tripSchedule(path, { phone, range: index.range })
+    const pose = { separate: 0, ride: 0, rejoin: 0 }
+    const set = () => api.setTripPose(path, pose)
     const ride = gsap.timeline()
-    ride.to(pose, { descend: 1, duration: s.descend, ease: easeInOut, onUpdate: set })
+    ride.to(pose, { separate: 1, duration: s.separate, ease: easeInOut, onUpdate: set })
     ride.to(pose, { ride: 1, duration: s.ride, ease: "none", onUpdate: set })
+    ride.to(pose, { rejoin: 1, duration: s.rejoin, ease: easeInOut, onUpdate: set })
     const tl = buildStationTimeline({
       gsap, phase: ["ride", "dive", "fold"], id: to, fromId: trip.from, label: zoneOf(to).label, camera,
-      // After a ride the slab's map-pose rect is off-screen: grow the clip from the arrival platform.
+      // After a trip: grow the clip from the arrival station (the close view's centre).
       fromRect: () => (hasDiveExtras(api) ? api.getStationRect(to) : null),
       layer, rows, ride, paused: true, onPhase,
     })
@@ -166,7 +167,7 @@ export function DiveDemo() {
       `${trip.label} · ${Math.round(path.lengthM)} m · ${path.legs.map(l => l.routeId).join(" > ")}${phone ? " · phone" : ""}`,
       `ride ${s.total.toFixed(2)} s + dive ${TRANSITION.dive} s + fold ${TRANSITION.fold} s (+ row tail) = ${tl.duration().toFixed(2)} s`,
     ].join("\n"))
-    return { duration: tl.duration(), labels: { ...tl.labels }, ride: { descend: s.descend, ride: s.ride, total: s.total } }
+    return { duration: tl.duration(), labels: { ...tl.labels }, ride: { separate: s.separate, ride: s.ride, rejoin: s.rejoin, total: s.total } }
   }, [api, index, camera, toMap, layer, rows, onPhase, readout])
 
   const buildBack = useCallback(() => {
@@ -176,7 +177,7 @@ export function DiveDemo() {
     const to = sectionOf(tripRef.current.to), path = pathRef.current
     const tl = buildStationTimeline({ gsap, phase: ["unfold", "undive"], id: to, camera, layer, rows, paused: true, onPhase })
     // Fully dived at unfold's start: reset the ride now (invisible), so UNDIVE returns to the map.
-    tl.call(() => { if (path) api.setRidePose(path, { descend: 0, ride: 0 }) }, [], 0)
+    tl.call(() => { if (path) api.setTripPose(path, { separate: 0, ride: 0, rejoin: 0 }) }, [], 0)
     tl.eventCallback("onUpdate", () => readout(tl))
     tl.eventCallback("onComplete", () => { setPlaying(false); tlRef.current?.kill(); tlRef.current = null; phaseRef.current = "map" })
     backRef.current = tl

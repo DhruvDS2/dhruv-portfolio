@@ -18,7 +18,7 @@ test.describe("smoke: every route", () => {
       if ((MAP_ROUTES as readonly string[]).includes(route) || route.startsWith("/projects/")) {
         await waitForDrawn(page).catch(() => failures.push(`${route}: the map never drew (html[data-city="drawn"])`))
       }
-      await page.waitForLoadState("networkidle").catch(() => {})
+      await page.waitForLoadState("networkidle", { timeout: 5_000 }).catch(() => {}) // a blob: request (worker) never "finishes": cap the wait (lane C5)
       const h1s = await page.locator("h1").count()
       if (status !== 200) failures.push(`${route}: HTTP ${status}`)
       if (h1s !== 1) failures.push(`${route}: ${h1s} <h1> elements`)

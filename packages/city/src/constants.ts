@@ -170,7 +170,7 @@ export const TRAVEL = {
   liftFrac: 0.5,          // lift = liftFrac × LAYERS.gapDefault ("about half the earlier gap"); tuning (C4)
   networkOpacity: 0.45,   // lines on the lower slab during a trip; 0 at rest (decision 3)
   slabEdgePx: 1,
-  sideCam: { yawOffsetDeg: 70, pitchDeg: -10, zoomFactor: 1.4 },  // tuning (C4): side-oblique, see between the layers
+  sideCam: { yawOffsetDeg: 70, pitchDeg: -12, zoomFactor: 2.4 },  // tuning (C4): side-oblique, see between the layers
   closeCam: { pitchDeg: -30, zoomFactor: 5 },                      // tuning (C4): close oblique street view at the destination
   phoneScale: 0.7,        // as RIDE.mobileScale
 } as const
@@ -183,10 +183,11 @@ export const THEME = {
     top: "#3A3F47", topTall: "#4A505A", roof: "#454B54", sideA: "#22262B", sideB: "#1A1D21",
     windowsLit: 0.38, ink: "#EDEDED", ink2: "#7C828C", slabEdge: 0.18,
   },
-  light: { // tuning (C5)
-    bg: "#E7EAEE", land: "#D9DEE3", water: "#C3CDD6", haze: "#B8C4D0",
+  light: { // tuning (C5, Nov 22): bg = the app's --sg-bg (clear colour + hero fade + pages); land lighter
+    // than the water (decision 7: "light land"); ink 14.6:1 and ink2 5.9:1 on bg (WCAG AA).
+    bg: "#E4E8EC", land: "#F1F3F5", water: "#D3DAE1", haze: "#C9D2DB",
     top: "#F4F5F7", topTall: "#FFFFFF", roof: "#ECEEF1", sideA: "#D5DAE0", sideB: "#C3C9D0",
-    windowsLit: 0.05, ink: "#14171A", ink2: "#5B636D", slabEdge: 0.28,
+    windowsLit: 0.05, ink: "#14171A", ink2: "#4F5862", slabEdge: 0.28,
   },
 } as const
 

@@ -20,6 +20,9 @@ export default defineConfig({
   outputDir: "node_modules/.cache/playwright-results", // git-ignored
   use: {
     baseURL: process.env.BASE_URL ?? "http://localhost:3000",
+    // The site follows prefers-color-scheme on a first visit (C5); headless Chromium reports "light".
+    // Tests run in the default (dark) look unless a spec sets colorScheme itself.
+    colorScheme: "dark",
     viewport: { width: 1440, height: 900 },
     channel: "chromium",
     launchOptions: { args: gpu },

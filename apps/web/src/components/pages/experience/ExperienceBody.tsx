@@ -36,12 +36,12 @@ export function ExperienceBody({ page }: { page: ExperiencePage }) {
               <h3 className="m-0 font-mono text-[12px] font-medium uppercase tracking-[0.08em] text-[var(--sg-ink-2)]">{g.label}</h3>
               <ul className="m-0 mt-4 flex list-none flex-col gap-5 p-0">
                 {g.items.map((it, i) => (
-                  <li key={`${it.title}-${i}`} className="border-t border-white/[0.12] pt-3">
+                  <li key={`${it.title}-${i}`} className="border-t border-[rgb(var(--sg-line-rgb)/0.12)] pt-3">
                     <p className="m-0 text-[17px] font-bold leading-snug"><Ph text={it.title} /></p>
                     <p className="m-0 mt-1 text-[15px] leading-snug text-[var(--sg-ink)]"><Ph text={it.detail} /></p>
                     <p className="m-0 mt-2 flex flex-wrap gap-x-4 font-mono text-[12px] text-[var(--sg-ink-2)]">
                       <Ph text={it.dates} />
-                      {it.link && <ContentLink link={it.link} className="text-[var(--sg-ink)] underline decoration-white/40 underline-offset-4 hover:decoration-[var(--sg-ink)]" />}
+                      {it.link && <ContentLink link={it.link} className="text-[var(--sg-ink)] underline decoration-[rgb(var(--sg-line-rgb)/0.4)] underline-offset-4 hover:decoration-[var(--sg-ink)]" />}
                     </p>
                   </li>
                 ))}

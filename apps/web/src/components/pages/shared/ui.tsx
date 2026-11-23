@@ -7,7 +7,7 @@ import type { Link, Photo } from "@/content/types"
 // route color. References: docs/INSPIRATION.md → "PA: section pages".
 
 /** Hairline used by every row and cell (DESIGN.md --layer-line, 0.16). */
-export const RULE = "border-[rgba(255,255,255,0.16)]"
+export const RULE = "border-[rgb(var(--sg-line-rgb)/0.16)]"
 /** Secondary ink, 5.3:1 on --sg-bg. */
 export const INK2 = "text-[var(--sg-ink-2)]"
 /** Mono label: JetBrains Mono, 11px minimum (DESIGN.md §3), tracked caps. */
@@ -51,7 +51,7 @@ export function PhotoFrame({ photo, label, className = "", sizes = "aspect-[4/3]
       role="img"
       aria-label={`${label}: ${PLACEHOLDER}`}
       data-placeholder=""
-      className={`flex flex-col items-center justify-center gap-1 border border-dashed border-[rgba(255,255,255,0.22)] p-2 text-center ${sizes} ${className}`}
+      className={`flex flex-col items-center justify-center gap-1 border border-dashed border-[rgb(var(--sg-line-rgb)/0.22)] p-2 text-center ${sizes} ${className}`}
     >
       <span aria-hidden="true" className={LABEL}>{label}</span>
       <span aria-hidden="true" className={`${LABEL} normal-case tracking-[0.02em]`}>{PLACEHOLDER}</span>
@@ -115,7 +115,7 @@ export function LinkList({ links }: { links: Link[] }) {
           ) : (
             <a
               href={l.href}
-              className="group inline-flex min-h-11 items-center gap-1.5 font-mono text-[13px] uppercase tracking-[0.06em] text-[var(--sg-ink)] underline decoration-[rgba(255,255,255,0.28)] decoration-1 underline-offset-[6px] hover:decoration-[var(--sg-ink)] md:min-h-0"
+              className="group inline-flex min-h-11 items-center gap-1.5 font-mono text-[13px] uppercase tracking-[0.06em] text-[var(--sg-ink)] underline decoration-[rgb(var(--sg-line-rgb)/0.28)] decoration-1 underline-offset-[6px] hover:decoration-[var(--sg-ink)] md:min-h-0"
             >
               {l.label}
               <span aria-hidden="true" className={`${INK2} group-hover:text-[var(--sg-ink)]`}>

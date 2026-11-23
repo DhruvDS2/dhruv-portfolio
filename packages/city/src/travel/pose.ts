@@ -1,34 +1,27 @@
-// Ride pose (lane T2): RidePose { descend, ride } → camera, L2 opacity, line dimming, lead light.
-// Pure maths, no three.js and no time of its own: the master timeline (T4) owns time and easing.
+// Trip pose (lane C4, docs/CITY-FINAL-RUN.md decision 4): TripPose { separate, ride, rejoin } → the
+// layer split, the network, the route draw, the lead light and the camera weights. Pure maths, no
+// three.js and no time of its own: the master timeline (apps/web/src/lib/travel.ts) owns time and
+// easing. The camera itself is built from these numbers in travel/camera.ts (CameraRig, per frame).
 //
-// The camera is the CameraRig's orthographic camera, described by CamParams (focus point, screen
-// anchor, zoom, pitch, yaw). CameraRig computes its live map params every frame, then
-// blendRideCamera(map, frame) → the params it applies. At descend = ride = 0 the frame is inactive
-// and CameraRig applies its map params untouched: pose 0/0 IS the current map view.
+//   SEPARATE (separate 0 → 1) the street layer lifts TRAVEL.liftFrac × the layer gap off the subway
+//            slab; slab edges and the origin/destination shafts appear; the network fades in to
+//            TRAVEL.networkOpacity; the camera eases from the map (or wherever it was) to the side view.
+//   RIDE     (ride 0 → 1) the route draws itself to the train's position (rideCursor: T2's speed
+//            profile and transfer pauses), a lead train light at the head; the camera tracks it.
+//   REJOIN   (rejoin 0 → 1) the street layer lowers, the lines, shafts and edges fade out, the camera
+//            follows ONE bezier to the close street view over the destination station.
 //
-//   DESCEND  (descend 0 → 1) the focus flies to the boarding platform (legs[0].points[0], snapped
-//            to its ribbon) at street level, then drops through the station's amber entrance to L1;
-//            zoom, pitch (→ RIDE.ridePitch) and yaw (→ the direction of travel) follow, staggered.
-//            L2 fades to RIDE.l2Opacity, every line but the first leg's dims to RIDE.otherLines, the
-//            origin entrance brightens, the lead light appears on the platform.
-//   RIDE     (ride 0 → 1, descend 1) the camera rides with the lead light: the light at the framing
-//            rect's centre, LIGHT_Y down it ("slightly behind and above"), looking along the smoothed
-//            heading at RIDE.ridePitch. Transfers: the light fades out and in as the next train, the
-//            camera glides across the walk, the active line crossfades.
+//   `separate` is the overall weight away from the map: with rejoin = 1, separate 1 → 0 pulls the
+//   close view back out to the map with no split (an interrupted trip going home). Pose 0/0/0 (and no
+//   interrupted trip parked) is inactive: CameraRig applies its map view untouched.
 import type { TravelPath } from "../types"
-import { RIDE } from "../constants"
-import type { RideCursor, RideSchedule } from "./schedule"
+import { TRAVEL } from "../constants"
+import type { RideCursor, TripSchedule } from "./schedule"
 import { legSpeed, rideCursor } from "./schedule"
-import { sampleRide, type RideGeometry, type RideSample } from "./geometry"
+import type { RideGeometry } from "./geometry"
 
-const DEG = Math.PI / 180
-
-/** Ride framing (local to T2; candidates for RIDE in constants.ts, see docs/handoffs/t2-to-i.md). */
-export const RIDE_VIEW = {
-  spanM: 2600,        // desktop: metres of ground across the framing rect's width while riding
-  spanMPhone: 1500,   // phones
-  lightY: 0.62,       // the lead light sits this far down the framing rect
-} as const
+/** The dive's zoom reference (S1, dive.ts diveZoomFor): TRANSITION.diveZoom × a view this many metres wide. */
+export const RIDE_VIEW = { spanM: 2600, spanMPhone: 1500 } as const
 
 /** The orthographic camera, as CameraRig builds it (scene/CameraRig.tsx). */
 export interface CamParams {
@@ -39,43 +32,12 @@ export interface CamParams {
 }
 export const camParams = (): CamParams => ({ fx: 0, fy: 0, fz: 0, ax: 0, ay: 0, zoom: 1, pitch: 0, yaw: 0 })
 
-export interface FrameRectLike { x0: number; x1: number; y0: number; y1: number }
-export interface RideView {
-  width: number; height: number        // canvas, CSS px
-  rect: FrameRectLike                  // CameraRig framingRect(width, height)
-  phone: boolean
-  gap: number                          // layer gap (L2's y)
-}
-
-export interface RideFrame {
-  active: boolean
-  descend: number; ride: number
-  cursor: RideCursor | null
-  /** Ride camera at the current ride position (the descend's target; exact at descend = 1). */
-  cam: CamParams
-  /** Street level, for the descend's drop. */
-  gap: number
-  /** L2 opacity: 1 … RIDE.l2Opacity. */
-  l2: number
-  /** Dim level of every line not riding now (1 … RIDE.otherLines). */
-  others: number
-  /** Ribbon rank(s) at full strength: `rankA`, crossfading to `rankB` by `mix` during a transfer. */
-  rankA: number; rankB: number; mix: number
-  /** Lead light: arc length on the ride polyline, opacity, speed (0..1 of peak), and its leg. */
-  light: { s: number; alpha: number; speed: number; leg: number }
-  /** Origin entrance brightening (0..1) during the drop. */
-  entrance: number
-}
-export const rideFrame = (): RideFrame => ({
-  active: false, descend: 0, ride: 0, cursor: null, cam: camParams(), gap: 0,
-  l2: 1, others: 1, rankA: -1, rankB: -1, mix: 0,
-  light: { s: 0, alpha: 0, speed: 0, leg: 0 }, entrance: 0,
-})
-
-const clamp01 = (v: number) => (v < 0 ? 0 : v > 1 ? 1 : v)
+export const clamp01 = (v: number) => (v < 0 ? 0 : v > 1 ? 1 : v)
 /** smoothstep of d over [a, b]. */
 export const ss = (a: number, b: number, d: number) => { const t = clamp01((d - a) / (b - a)); return t * t * (3 - 2 * t) }
-const lerp = (a: number, b: number, t: number) => a + (b - a) * t
+/** Linear window of d over [a, b] (for numbers the timeline has already eased). */
+export const win = (a: number, b: number, d: number) => clamp01((d - a) / (b - a))
+export const lerp = (a: number, b: number, t: number) => a + (b - a) * t
 /** a − b wrapped into (−π, π]. */
 export function angleDelta(a: number, b: number): number {
   let d = (a - b) % (2 * Math.PI)
@@ -86,87 +48,88 @@ export function angleDelta(a: number, b: number): number {
 /** Camera yaw that looks along heading h (atan2(dz, dx)): CameraRig's forward is (−sin yaw, −cos yaw). */
 export const yawForHeading = (h: number) => Math.atan2(-Math.cos(h), -Math.sin(h))
 
-/** Arc length on the ride polyline at a cursor. Transfers glide across the walk (smoothstep). */
+/** Where the layers, lines and lights were when a new trip took over mid-trip (travel/TripLayer.tsx park). */
+export interface TripFrom { lift: number; network: number; lines: number }
+export const tripFrom = (): TripFrom => ({ lift: 0, network: 0, lines: 0 })
+
+export interface TripFrame {
+  active: boolean
+  separate: number; ride: number; rejoin: number
+  /** At the destination with the layers rejoined (rejoin = 1): the dive latches `cam`'s focus (S1). */
+  arrived: boolean
+  cursor: RideCursor | null
+  /** Arc length on the ride polyline (geometry.ts) the route is drawn to: the lead light's front. */
+  head: number
+  /** The street layer's lift above its rest position, world units. */
+  lift: number
+  /** Network (ribbons + ambient trains) opacity: 0 … TRAVEL.networkOpacity. */
+  network: number
+  /** The drawn route's opacity (0..1). */
+  route: number
+  /** Slab edges + origin/destination shafts (0..1); the street layer's plane fill fades by the same amount. */
+  lines: number
+  /** Lead light: opacity, speed (0..1 of peak, for nothing but QA), and its leg (colour). */
+  light: { alpha: number; speed: number; leg: number }
+  /** Camera weights: `away` 0 → the from-camera (map / parked), 1 → the trip camera; `swoop` 0 side → 1 close. */
+  away: number
+  swoop: number
+  /** The trip camera this frame (CameraRig fills it, travel/camera.ts): side view, swoop, close view. */
+  cam: CamParams
+}
+export const tripFrame = (): TripFrame => ({
+  active: false, separate: 0, ride: 0, rejoin: 0, arrived: false, cursor: null, head: 0,
+  lift: 0, network: 0, route: 0, lines: 0, light: { alpha: 0, speed: 0, leg: 0 }, away: 0, swoop: 0, cam: camParams(),
+})
+
+const EPS = 1e-6
+const lerpS = (a: number, b: number, t: number) => a + (b - a) * t
+
+/** Arc length on the ride polyline at a cursor. Transfers glide across the walk bridge. */
 export function cursorS(g: RideGeometry, c: RideCursor): number {
   const w = g.legs[c.leg]
   if (!w) return 0
   if (c.kind === "leg") return w.s0 + c.dist * (w.s1 - w.s0)
   const next = g.legs[c.leg + 1]
-  return next ? lerp(w.s1, next.s0, ss(0, 1, c.u)) : w.s1
-}
-
-const _sample: RideSample = { x: 0, z: 0, heading: 0, lane: 0, tx: 1, tz: 0 }
-
-/** The ride camera at arc length `at` (light at the anchor, looking along the smoothed heading). */
-export function rideCamera(g: RideGeometry, at: number, view: RideView, out: CamParams): CamParams {
-  const p = sampleRide(g, at, _sample)
-  const r = view.rect
-  out.fx = p.x; out.fy = 0; out.fz = p.z
-  out.ax = (r.x0 + r.x1) / 2 - view.width / 2
-  out.ay = r.y0 + RIDE_VIEW.lightY * (r.y1 - r.y0) - view.height / 2
-  out.zoom = Math.max(1e-4, (r.x1 - r.x0) / (view.phone ? RIDE_VIEW.spanMPhone : RIDE_VIEW.spanM))
-  out.pitch = RIDE.ridePitch * DEG
-  out.yaw = yawForHeading(p.heading)
-  return out
-}
-
-/** Evaluate a pose. `pose` 0/0 (or no path) → inactive: the map view, untouched. */
-export function evalRide(path: TravelPath | null, g: RideGeometry | null, sched: RideSchedule | null,
-  descend: number, ride: number, view: RideView, out: RideFrame): RideFrame {
-  const d = clamp01(descend), r = clamp01(ride)
-  out.descend = d; out.ride = r; out.gap = view.gap
-  if (!path || !g || !sched || !g.n || (d <= 0 && r <= 0)) {
-    out.active = false; out.cursor = null; out.l2 = 1; out.others = 1; out.rankA = out.rankB = -1; out.mix = 0
-    out.light.alpha = 0; out.entrance = 0
-    return out
-  }
-  out.active = true
-  const c = rideCursor(sched, r, path)
-  out.cursor = c
-  const at = cursorS(g, c)
-  rideCamera(g, at, view, out.cam)
-
-  // Layers and lines: ramp in during the descend, held through the ride.
-  out.l2 = lerp(1, RIDE.l2Opacity, ss(0.4, 1, d))
-  out.others = lerp(1, RIDE.otherLines, ss(0.3, 1, d))
-  const leg = g.legs[c.leg]
-  out.rankA = leg ? leg.rank : -1
-  if (c.kind === "transfer") {
-    out.rankB = g.legs[c.leg + 1]?.rank ?? out.rankA
-    out.mix = ss(0, 1, c.u)
-  } else { out.rankB = out.rankA; out.mix = 0 }
-
-  // Lead light: on the platform late in the descend; a transfer swaps trains (out, then in).
-  const transferDip = c.kind === "transfer" ? Math.abs(Math.cos(Math.PI * c.u)) : 1
-  out.light.s = at
-  out.light.alpha = ss(0.65, 1, d) * transferDip
-  out.light.speed = c.kind === "leg" ? legSpeed(c.u) : 0
-  out.light.leg = c.kind === "transfer" && c.u > 0.5 ? c.leg + 1 : c.leg
-  out.entrance = ss(0.02, 0.3, d) * (1 - ss(0.75, 1, d))
-  return out
+  return next ? lerpS(w.s1, next.s0, ss(0, 1, c.u)) : w.s1
 }
 
 /**
- * Camera params for this frame: the map params blended toward the ride camera by the descend.
- * descend ≥ 1 → exactly the ride camera. The drop: focus to the platform at street level first
- * (screen-space, so the platform glides toward the anchor while the zoom grows), then down to L1.
+ * Evaluate a pose into `out` (everything but `out.cam`, which needs the live map view: travel/camera.ts).
+ * `lift` = the full lift (TRAVEL.liftFrac × the layer gap); `from` = an interrupted trip's state, or null.
  */
-export function blendRideCamera(map: Readonly<CamParams>, f: Readonly<RideFrame>, out: CamParams): CamParams {
-  const c = f.cam, d = f.descend
-  if (!f.active) { Object.assign(out, map); return out }
-  if (d >= 1) { Object.assign(out, c); return out }
-  const wz = ss(0.1, 0.85, d)
-  out.zoom = Math.exp(lerp(Math.log(map.zoom), Math.log(c.zoom), wz))
-  // xz: the platform's screen offset from the anchor shrinks with w (and with the zoom growth).
-  const w = ss(0, 0.6, d), k = (1 - w) * (map.zoom / out.zoom)
-  out.fx = c.fx - (c.fx - map.fx) * k
-  out.fz = c.fz - (c.fz - map.fz) * k
-  // y: up to street level over the platform, then down through the entrance to the tracks.
-  out.fy = lerp(lerp(map.fy, f.gap, ss(0, 0.45, d)), c.fy, ss(0.45, 1, d))
-  out.pitch = lerp(map.pitch, c.pitch, ss(0.35, 1, d))
-  out.yaw = map.yaw + angleDelta(c.yaw, map.yaw) * ss(0.15, 1, d)
-  const wa = ss(0, 0.8, d)
-  out.ax = lerp(map.ax, c.ax, wa)
-  out.ay = lerp(map.ay, c.ay, wa)
+export function evalTrip(path: TravelPath | null, g: RideGeometry | null, sched: Pick<TripSchedule, "legs" | "pauses"> | null,
+  pose: { separate: number; ride: number; rejoin: number }, lift: number, from: Readonly<TripFrom> | null, parked: boolean,
+  out: TripFrame): TripFrame {
+  const s = clamp01(pose.separate), r = clamp01(pose.ride), j = clamp01(pose.rejoin)
+  out.separate = s; out.ride = r; out.rejoin = j
+  if (!path || !g || !sched || !g.n || (s <= 0 && r <= 0 && j <= 0 && !parked)) {
+    out.active = false; out.arrived = false; out.cursor = null; out.head = 0
+    out.lift = 0; out.network = 0; out.route = 0; out.lines = 0
+    out.light.alpha = 0; out.light.speed = 0; out.light.leg = 0
+    out.away = 0; out.swoop = 0
+    return out
+  }
+  out.active = true
+  out.arrived = j >= 1 - EPS
+  const c = rideCursor(sched, r, path)
+  out.cursor = c
+  out.head = r > 0 ? cursorS(g, c) : 0
+  const f = from ?? { lift: 0, network: 0, lines: 0 }
+
+  // SEPARATE in, REJOIN out (the timeline has eased both: windows here are linear).
+  const back = (a: number, b: number) => 1 - win(a, b, j)
+  out.lift = lerp(f.lift, lift, win(0.05, 0.9, s)) * back(0, 0.8)
+  out.network = lerp(f.network, TRAVEL.networkOpacity, win(0.3, 1, s)) * back(0, 0.55)
+  out.lines = lerp(f.lines, 1, win(0.15, 0.7, s)) * back(0, 0.5)
+  out.route = (out.head > 0 ? 1 : 0) * win(0.6, 1, s) * back(0.15, 0.65)
+
+  // Lead light: on the platform as the split completes; a transfer swaps trains (out, then in).
+  const dip = c.kind === "transfer" ? Math.abs(Math.cos(Math.PI * c.u)) : 1
+  out.light.alpha = win(0.75, 1, s) * back(0, 0.3) * dip
+  out.light.speed = c.kind === "leg" ? legSpeed(c.u) : 0
+  out.light.leg = c.kind === "transfer" && c.u > 0.5 ? c.leg + 1 : c.leg
+
+  out.away = s
+  out.swoop = j
   return out
 }

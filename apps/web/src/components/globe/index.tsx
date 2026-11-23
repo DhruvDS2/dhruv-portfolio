@@ -259,10 +259,15 @@ export function AboutGlobe({ stops, activeId, onActiveChange, cards, labels }: {
   return (
     <div data-about-globe className="relative" onKeyDown={onKeyDown}>
       {showStage && (
+        // data-theme="dark": the globe keeps its night palette in both themes (lane C5). Its canvas
+        // colours (GLOBE_COLORS: land points, the label knockout, the ribbon casing) are tuned for the
+        // night background, so in light mode the stage is a night panel and its chips and hint use the
+        // night tokens with it.
         <div
           ref={stageRef}
           data-globe-stage
-          className="relative aspect-square w-full overflow-hidden md:aspect-auto md:h-[480px] lg:h-[520px]"
+          data-theme="dark"
+          className="relative aspect-square w-full overflow-hidden bg-[var(--sg-bg)] text-[var(--sg-ink)] md:aspect-auto md:h-[480px] lg:h-[520px]"
         >
           {mount && layout && (
             <Globe
@@ -285,7 +290,7 @@ export function AboutGlobe({ stops, activeId, onActiveChange, cards, labels }: {
                   type="button"
                   aria-pressed={preset === p}
                   onClick={() => flyPreset(p)}
-                  className={`${chip} ${preset === p ? "border-[var(--sg-ink)] text-[var(--sg-ink)]" : "border-[rgba(255,255,255,0.16)] text-[var(--sg-ink-2)] hover:text-[var(--sg-ink)]"}`}
+                  className={`${chip} ${preset === p ? "border-[var(--sg-ink)] text-[var(--sg-ink)]" : "border-[rgb(var(--sg-line-rgb)/0.16)] text-[var(--sg-ink-2)] hover:text-[var(--sg-ink)]"}`}
                 >
                   {p === "world" ? L.world : L.usa}
                 </button>
@@ -305,7 +310,7 @@ export function AboutGlobe({ stops, activeId, onActiveChange, cards, labels }: {
       <ol
         ref={stripRef}
         aria-label={L.list}
-        className="relative m-0 flex list-none snap-x snap-mandatory overflow-x-auto border-t border-[rgba(255,255,255,0.16)] p-0 [scrollbar-width:none] md:snap-none md:overflow-visible [&::-webkit-scrollbar]:hidden"
+        className="relative m-0 flex list-none snap-x snap-mandatory overflow-x-auto border-t border-[rgb(var(--sg-line-rgb)/0.16)] p-0 [scrollbar-width:none] md:snap-none md:overflow-visible [&::-webkit-scrollbar]:hidden"
       >
         {stops.map((s, i) => {
           const on = i === active

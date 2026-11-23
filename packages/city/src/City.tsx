@@ -1,6 +1,6 @@
 "use client"
 import { Canvas, useFrame, useThree } from "@react-three/fiber"
-import { Suspense, lazy, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState } from "react"
+import { Suspense, lazy, useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from "react"
 import type * as THREE from "three"
 import type { BoroughData, CityProps, CityBounds, ProjectStation, SectionDef, SubwayData } from "./types"
 import type { CityData } from "./loaders"
@@ -17,12 +17,11 @@ import { AdaptiveResolution } from "./scene/AdaptiveResolution"
 import { LandmarkModels } from "./scene/landmarks/LandmarkModels"
 import { Boroughs } from "./scene/Boroughs"
 import { Haze } from "./scene/Haze"
-import { Entrances } from "./scene/Entrances"
 import { SectionSlabs } from "./scene/SectionSlabs"
 import { Zones } from "./zones"
 import { ProjectLine } from "./projectLine"
 import { LandmarkLabels } from "./scene/LandmarkLabels"
-import { CAMERA, COLORS, CORE_BOUNDS_LATLON, LAYERS, UNITS_PER_METRE, VERTICAL } from "./constants"
+import { CAMERA, COLORS, CORE_BOUNDS_LATLON, LAYERS, THEME, TRAVEL, UNITS_PER_METRE, VERTICAL } from "./constants"
 import { useDevParams } from "./hooks/useDevParams"
 import { useCityData } from "./hooks/useCityData"
 import { whenIdle } from "./scene/landmarks/state"
@@ -30,9 +29,10 @@ import { useOnScreen } from "./hooks/useOnScreen"
 import { PerfOverlay, PerfProbe } from "./controls/Perf"
 import type { TuneValues } from "./controls/TunePanel"
 import { loadTravel, type TravelIndex } from "./travel/data"
-import { LayerRenderer, LeadLight, RideDriver, createRideState } from "./travel/RideLayer"
+import { CityRenderer, RouteDraw, TripDriver, TripLines, createTripState } from "./travel/TripLayer"
 import { createCityApi } from "./travel/cityApi"
 import { DIVE_REGION_FPS, createDiveState, regionMode, type DiveState, type RegionMode } from "./travel/dive"
+import { palette, setTheme } from "./theme"
 
 // The Leva panel (and leva itself) is a separate chunk, only in development and only
 // rendered with ?tune. `process.env.NODE_ENV` is inlined at build time, so the
@@ -149,8 +149,7 @@ function lifecycleLog() {
 // they stream in by distance with no per-building JS. Stage 2 mounts the iconic models, the
 // project line and the landmark labels. Each stage waits for an idle moment after the previous
 // one committed, so no single commit holds the main thread (trains, the models' geometry and
-// the label text defer themselves further). The ride/dive layering is untouched: every stage
-// mounts inside the same L1 / between / L2 groups as before.
+// the label text defer themselves further). Every stage mounts inside the same L1 / L2 groups.
 const LAST_STAGE = 2
 function useBuildStage(ready: boolean): number {
   const [stage, setStage] = useState(0)
@@ -233,7 +232,9 @@ export function City({
   paused: pausedProp,
   onReady,
   onProgress,
+  theme = "dark", // C5: the app's <html data-theme> → theme.ts (themeUniforms.uDay, palette, onTheme)
 }: CityProps) {
+  useLayoutEffect(() => { setTheme(theme) }, [theme])
   const dev = useDevParams()
   const [tune, setTune] = useState<TuneValues | null>(null)
   const wrapRef = useRef<HTMLDivElement>(null)
@@ -248,7 +249,7 @@ export function City({
   const { city: cityData, subway: subwayData, boroughs: boroughData, settled } = useCityData(data, progress)
   const stage = useBuildStage(settled)
 
-  // ── Subway ride (lane T2) + the CityApi ref ──────────────────────────────
+  // ── The trip (T2's data, C4's layer split) + the CityApi ref ─────────────
   // travel.json loads once the map's own data has settled (it never competes with city.bin).
   const travelRef = useRef<TravelIndex | null>(null)
   const travelUrl = data.travel ?? travelUrlFor(data.subway)
@@ -261,29 +262,34 @@ export function City({
   const subwayRef = useRef<SubwayData | null>(null)
   const projectsRef = useRef<readonly ProjectStation[] | undefined>(projects)
   useEffect(() => { subwayRef.current = subwayData; projectsRef.current = projects })
-  const ride = useMemo(() => createRideState(), [])
+  const trip = useMemo(() => createTripState(), [])
   // Station dive (lane S1): setDivePose / frameBand / setRenderRegion / getLabelRect state.
   const dive = useMemo(() => createDiveState({ subway: subwayRef, travel: travelRef, projects: projectsRef }), [])
   const region = useRegionMode(dive)
-  useImperativeHandle(ref, () => createCityApi({ ride, dive, travel: travelRef, subway: subwayRef, projects: projectsRef }), [ride, dive])
-  const l1Ref = useRef<THREE.Group>(null)
+  useImperativeHandle(ref, () => createCityApi({ trip, dive, travel: travelRef, subway: subwayRef, projects: projectsRef }), [trip, dive])
   const l2Ref = useRef<THREE.Group>(null)
-  const betweenRef = useRef<THREE.Group>(null)
 
   // Precedence: live ?tune panel > URL (?gap, ?vs) > props > defaults.
+  // City final run (decisions 3 + 4, lane C4): the street layer RESTS on the subway slab (rest gap 0:
+  // every street-level position below is y = 0) and lifts TRAVEL.liftFrac × the layer gap only during
+  // a trip's split (TripDriver moves its group). `gap` keeps its meaning, the earlier layer gap.
   const gap = tune?.layerGap ?? dev.gap ?? layerGap
+  const restGap = 0
+  const lift = TRAVEL.liftFrac * gap
   const vs = tune?.verticalScale ?? dev.vs ?? verticalScale
   const startView = useMemo(() => {
     if (!dev.cam) return null
     const [x, z] = project(dev.cam.lon, dev.cam.lat)
-    return { x, y: gap + dev.cam.heightM * vs * UNITS_PER_METRE, z, zoom: dev.cam.zoom }
-  }, [dev.cam, gap, vs])
+    return { x, y: restGap + dev.cam.heightM * vs * UNITS_PER_METRE, z, zoom: dev.cam.zoom }
+  }, [dev.cam, vs])
   const pitchDeg = tune?.pitchDeg ?? CAMERA.pitchDeg
   const yawDeg = tune?.yawDeg ?? CAMERA.yawDeg
+  // Light theme (C5, provisional until C4 themes the slabs): the planes are the day water, the grid ink.
+  const day = theme === "light"
   const look = {
-    planeColor: tune?.planeColor ?? COLORS.planeFill,
-    planeOpacity: tune?.planeOpacity ?? COLORS.planeFillOpacity,
-    gridColor: tune?.gridColor ?? "#ffffff",
+    planeColor: tune?.planeColor ?? (day ? THEME.light.water : COLORS.planeFill),
+    planeOpacity: tune?.planeOpacity ?? (day ? 0.85 : COLORS.planeFillOpacity),
+    gridColor: tune?.gridColor ?? (day ? THEME.light.ink : "#ffffff"),
     gridL1: tune?.gridL1 ?? COLORS.gridL1,
     gridL2: tune?.gridL2 ?? COLORS.gridL2,
     boroughLineL1: tune?.boroughLineL1 ?? COLORS.boroughLineL1,
@@ -291,13 +297,13 @@ export function City({
   }
 
   const land = useMemo(() => landRect(boroughData), [boroughData])
-  const bounds = useMemo(() => computeBounds(cityData, gap, vs, land), [cityData, gap, vs, land])
+  const bounds = useMemo(() => computeBounds(cityData, restGap, vs, land), [cityData, vs, land])
   const footprint = useMemo(() => land ?? computeBounds(cityData, 0, 0), [land, cityData])
   const plane = useMemo(() => planeRect(footprint, sections), [footprint, sections])
-  const fitPoints = useMemo(() => corePoints(cityData, gap, vs), [cityData, gap, vs])
+  const fitPoints = useMemo(() => corePoints(cityData, restGap, vs), [cityData, vs])
   const islandPoints = useMemo(() => (bounds ? boxPoints(bounds) : null), [bounds])
   const pivot = useMemo<[number, number, number]>(
-    () => [(CORE.minX + CORE.maxX) / 2, gap / 2, (CORE.minZ + CORE.maxZ) / 2], [gap])
+    () => [(CORE.minX + CORE.maxX) / 2, restGap / 2, (CORE.minZ + CORE.maxZ) / 2], [])
 
   // Lifecycle: onReady once per data set, after the first rendered frame with everything.
   const readyFired = useRef(false)
@@ -323,10 +329,10 @@ export function City({
         frameloop={paused || region === "hidden" ? "never" : region === "on" ? "demand" : "always"}
         dpr={[1, 2]}
         gl={{ antialias: true, alpha: false }}
-        style={{ background: COLORS.bg, width: "100%", height: "100%" }}
+        style={{ background: palette(theme).bg, width: "100%", height: "100%" }}
       >
-        {/* Clear to the page background (r3f's default clear is pure black). */}
-        <color attach="background" args={[COLORS.bg]} />
+        {/* Clear to the page background (r3f's default clear is pure black); follows the theme (C5). */}
+        <color attach="background" args={[palette(theme).bg]} />
         <Suspense fallback={null}>
           <ambientLight intensity={0.5} />
           <directionalLight position={[300, 500, 300]} intensity={0.9} />
@@ -339,35 +345,37 @@ export function City({
             islandPoints={islandPoints}
             pivot={pivot}
             startView={startView}
-            ride={ride}
+            trip={trip}
             dive={dive}
           />
           {/* C2: distance fog into the haze (after the rig: reads this frame's camera) + adaptive DPR */}
           <SceneFog />
           <AdaptiveResolution />
-          {/* The ride (lane T2): pose → frame before everything else; the render pass after. */}
-          <RideDriver state={ride} subway={subwayData} travel={travelRef} gap={gap} />
-          <LayerRenderer state={ride} l1={l1Ref} l2={l2Ref} between={betweenRef} dive={dive} />
+          {/* The trip (lane C4): pose → frame (and the street layer's lift) before everything else; the
+              single render pass (band region, post-processing hook) after. */}
+          <TripDriver state={trip} subway={subwayData} travel={travelRef} lift={lift} street={l2Ref} />
+          <CityRenderer dive={dive} />
           {region === "on" && !paused && <RegionClock fps={DIVE_REGION_FPS} />}
-          {/* L1 — underground. Plane and outlines sit just below the ribbons (y −2/−1). */}
-          <group ref={l1Ref} position={[0, 0, 0]}>
+          {/* L1 — the subway slab. Plane and outlines sit just below the ribbons (y −2/−1). The network,
+              trains and the trip's route are hidden at rest (decision 3: 0 draw calls) and fade in only
+              while the street layer is lifted. */}
+          <group position={[0, 0, 0]}>
             <GridPlane rect={plane} step={GRID_STEP} y={-2} order={-10}
               fillColor={look.planeColor} fillOpacity={look.planeOpacity}
               gridColor={look.gridColor} gridOpacity={look.gridL1} edgeOpacity={PLANE_EDGE_L1} />
             {boroughData && <Boroughs data={boroughData} rect={plane} y={-1} order={-8} lineOpacity={look.boroughLineL1} />}
-            {subwayData && <SubwayLines routes={subwayData.routes} dim={ride.dim} />}
-            {subwayData && <Trains subway={subwayData} reducedMotion={reducedMotion} dim={ride.dim} />}
-            <LeadLight state={ride} />
+            {subwayData && <SubwayLines routes={subwayData.routes} opacity={trip.network} />}
+            {subwayData && <Trains subway={subwayData} reducedMotion={reducedMotion} opacity={trip.network} />}
+            <RouteDraw state={trip} />
           </group>
-          {/* Between the layers; drawn with L2 while it fades (RideLayer LayerRenderer). */}
-          <group ref={betweenRef}>
-            {subwayData && <Entrances stations={subwayData.stations} layerGap={gap} />}
-          </group>
-          {/* L2 — street level */}
-          <group ref={l2Ref} position={[0, gap, 0]}>
+          {/* Both slabs' 1 px edges + the trip's amber shafts (one mesh, only during a trip). */}
+          <TripLines state={trip} rect={plane} boroughs={boroughData} />
+          {/* L2 — the street layer: rests on the slab (y 0), lifted as one group during a trip (TripDriver).
+              Everything that belongs to the streets mounts here so it lifts with them. */}
+          <group ref={l2Ref}>
             <GridPlane rect={plane} step={GRID_STEP} y={-2} order={-6}
               fillColor={look.planeColor} fillOpacity={look.planeOpacity}
-              gridColor={look.gridColor} gridOpacity={look.gridL2} edgeOpacity={PLANE_EDGE_L2} />
+              gridColor={look.gridColor} gridOpacity={look.gridL2} edgeOpacity={PLANE_EDGE_L2} fade={trip.planeFade} />
             {boroughData && <Boroughs data={boroughData} rect={plane} y={-1} order={-4}
               lineOpacity={look.boroughLine} fillOpacity={COLORS.boroughFill} />}
             {stage >= 1 && <Haze verticalScale={vs} />}{/* the "more city" beyond the scope edge (C1), never interactive */}

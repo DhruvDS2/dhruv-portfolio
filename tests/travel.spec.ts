@@ -1,6 +1,7 @@
-// travelTo QA (lane T4; docs/RIDE-RUN.md QA + the end-to-end loop, queue-1122 item 1): every entry
-// point is the same subway trip, and the whole loop runs on the real S1 dive camera:
-//   nav / zone click / keys → descend → ride → DIVE → FOLD → page → back (footer, Esc, browser) → map
+// travelTo QA (lane T4; docs/RIDE-RUN.md QA + the end-to-end loop, queue-1122 item 1; segments updated to
+// the city final run's layer split by lane C4, docs/CITY-FINAL-RUN.md decision 4): every entry point is
+// the same subway trip, and the whole loop runs on the real S1 dive camera:
+//   nav / zone click / keys → separate → ride → rejoin → DIVE → FOLD → page → back (footer, Esc, browser) → map
 //
 //   BASE_URL=http://localhost:3141 npx playwright test tests/travel.spec.ts
 //
@@ -76,6 +77,11 @@ async function pageOnScreen(page: Page, height: number) {
 
 const sectionsNav = (page: Page) => page.getByRole("navigation", { name: "Sections" })
 const names = (t: TripRecord) => t.segments.map((s) => s.name)
+/** A segment's planned seconds. */
+const seg = (t: TripRecord, name: string) => {
+  const s = t.segments.find((x) => x.name === name)
+  return s ? s.end - s.start : NaN
+}
 
 test.describe("travelTo end to end (desktop 1440×900)", () => {
   test("nav, the keyboard zone layer and a zone click: same path, duration and URL, on the real dive", async ({ page }) => {
@@ -107,8 +113,8 @@ test.describe("travelTo end to end (desktop 1440×900)", () => {
       expect(t.interrupted).toBeNull()
       expect(t.from).toBe("map:about")
       expect(t.url).toBe("/experience")
-      expect(names(t)).toEqual(["descend", "ride", "dive", "fold"])
-      // DIVE grew from S1's arrival platform in the ride camera (a 20px square on screen).
+      expect(names(t)).toEqual(["separate", "ride", "rejoin", "dive", "fold"])
+      // DIVE grew from the arrival station in the trip's close street view (S1's 20px square).
       expect(t.diveFrom).toBe("station")
       expect(t.diveRect?.width).toBe(20)
     }
@@ -117,10 +123,15 @@ test.describe("travelTo end to end (desktop 1440×900)", () => {
     expect(zone.path).toEqual(nav.path)
     expect(keys.duration).toBe(nav.duration)
     expect(zone.duration).toBe(nav.duration)
-    // About → Experience on the 2 (T1/T2): descend 0.5 + ride 1.75 + ENTER 2.24 s.
+    // About → Experience on the 2 (T1): separate 1.1 + ride 1.90 (TRAVEL 1.3–2.6 s by length) + rejoin 1.4
+    // + ENTER 2.24 s.
     expect(nav.path!.legs).toEqual(["2: Times Sq-42 St → Wall St"])
-    expect(nav.duration).toBeGreaterThan(4)
-    expect(nav.duration).toBeLessThan(5)
+    expect(seg(nav, "separate")).toBeCloseTo(1.1, 2)
+    expect(seg(nav, "rejoin")).toBeCloseTo(1.4, 2)
+    expect(seg(nav, "ride")).toBeGreaterThanOrEqual(1.3)
+    expect(seg(nav, "ride")).toBeLessThanOrEqual(2.6)
+    expect(nav.duration).toBeGreaterThan(6)
+    expect(nav.duration).toBeLessThan(7)
   })
 
   test("back (browser, Esc, footer), forward, page → page and an interrupt", async ({ page }) => {
@@ -146,10 +157,10 @@ test.describe("travelTo end to end (desktop 1440×900)", () => {
     await expect(page).toHaveURL(/\/experience$/)
     await stationInBand(page, "experience")
 
-    // Page → page: UNFOLD → descend from the parked dive → ride → DIVE → FOLD.
+    // Page → page: UNFOLD → separate from the parked dive → ride → rejoin → DIVE → FOLD.
     await sectionsNav(page).getByRole("link", { name: "Life" }).click()
     const p2p = await tripEnded(page, 4)
-    expect(names(p2p)).toEqual(["unfold", "leave", "ride", "dive", "fold"])
+    expect(names(p2p)).toEqual(["unfold", "separate", "ride", "rejoin", "dive", "fold"])
     expect(p2p.path?.from).toBe("experience")
     expect(p2p.diveFrom).toBe("station")
     await expect(page).toHaveURL(/\/life$/)
@@ -163,7 +174,8 @@ test.describe("travelTo end to end (desktop 1440×900)", () => {
     expect(names(esc)).toEqual(["unfold", "undive"])
     await expect(page).toHaveURL(/\/$/)
 
-    // Interrupt: a click during the ride finishes the current phase, then retargets from there.
+    // Interrupt: a click during the trip finishes the current segment, then retargets from there: a new
+    // trip that separates from the split (or rejoined) state as it is.
     await sectionsNav(page).getByRole("link", { name: "Say hi" }).click()
     await page.waitForFunction(() => (window as W).__travel!.trips()[5] !== undefined &&
       document.documentElement.getAttribute("data-station-phase") === "ride" &&
@@ -171,11 +183,11 @@ test.describe("travelTo end to end (desktop 1440×900)", () => {
     await sectionsNav(page).getByRole("link", { name: "About" }).click()
     const cut = await tripEnded(page, 6)
     expect(cut.to).toBe("/say-hi")
-    expect(["descend", "ride"]).toContain(cut.interrupted)
+    expect(["separate", "ride", "rejoin"]).toContain(cut.interrupted)
     const retarget = await tripEnded(page, 7)
     expect(retarget.to).toBe("/about")
-    expect(names(retarget)[0]).toBe("ride")
-    expect(retarget.path?.from).toBe(cut.interrupted === "ride" ? "say-hi" : "life")
+    expect(names(retarget)).toEqual(["separate", "ride", "rejoin", "dive", "fold"])
+    expect(retarget.path?.from).toBe(cut.interrupted === "separate" ? "life" : "say-hi")
     await expect(page).toHaveURL(/\/about$/)
     await stationInBand(page, "about")
 
@@ -233,8 +245,11 @@ test.describe("travelTo end to end (phone 390×844)", () => {
     const t = await tripEnded(page, 1)
     expect(t.source).toBe("chip")
     expect(t.phone).toBe(true)
-    expect(names(t)).toEqual(["descend", "ride", "dive", "fold"])
-    expect(t.duration).toBeCloseTo(3.967, 2) // the ride is ×0.7 (TRANSITION.phoneRideScale)
+    expect(names(t)).toEqual(["separate", "ride", "rejoin", "dive", "fold"])
+    // The ride is ×0.7 on phones (TRAVEL.phoneScale): 1.90 s → 1.33 s; separate and rejoin are not scaled.
+    expect(seg(t, "ride")).toBeCloseTo(1.329, 2)
+    expect(seg(t, "separate")).toBeCloseTo(1.1, 2)
+    expect(t.duration).toBeCloseTo(6.069, 1)
     expect(t.diveFrom).toBe("station")
     await expect(page).toHaveURL(/\/experience$/)
     await pageOnScreen(page, 844)

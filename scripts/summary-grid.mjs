@@ -39,7 +39,7 @@ const browser = await chromium.launch({ channel: "chromium", args: ["--use-angle
 const shots = []
 for (const v of views) {
   const vp = VP[v.vp ?? "desktop"]
-  const ctx = await browser.newContext({ viewport: { width: vp.width, height: vp.height }, deviceScaleFactor: vp.dsf })
+  const ctx = await browser.newContext({ colorScheme: "dark", viewport: { width: vp.width, height: vp.height }, deviceScaleFactor: vp.dsf })
   const page = await ctx.newPage()
   const errors = []
   page.on("pageerror", e => errors.push(String(e.message)))
@@ -64,7 +64,7 @@ const html = `<!doctype html><html><body style="margin:0;background:#111;color:#
 <div style="padding:12px 12px 4px">next · ${new Date().toISOString().slice(0, 16)}Z · ${BASE}</div>
 <div style="display:flex;flex-wrap:wrap;gap:10px;padding:8px 12px 14px;width:1900px">${cells}</div>
 <style>figure{margin:0}figcaption{padding-top:4px}img{display:block;object-fit:cover;border:1px solid #333}</style></body></html>`
-const ctx = await browser.newContext({ viewport: { width: 1924, height: 400 }, deviceScaleFactor: 1 })
+const ctx = await browser.newContext({ colorScheme: "dark", viewport: { width: 1924, height: 400 }, deviceScaleFactor: 1 })
 const page = await ctx.newPage()
 await page.setContent(html)
 await mkdir(path.dirname(OUT), { recursive: true })

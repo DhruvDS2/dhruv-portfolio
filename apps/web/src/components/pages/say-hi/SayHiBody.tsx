@@ -68,7 +68,7 @@ export function SayHiBody({ page }: { page: SayHiPage }) {
                     squeeze the big address). */}
                 {isEmail && (
                   <noscript className="sm:col-span-2 sm:col-start-2">
-                    <span className="inline-flex min-h-11 flex-wrap items-center gap-x-3 gap-y-1 border border-dashed border-[rgba(255,255,255,0.28)] px-4">
+                    <span className="inline-flex min-h-11 flex-wrap items-center gap-x-3 gap-y-1 border border-dashed border-[rgb(var(--sg-line-rgb)/0.28)] px-4">
                       <span className={LABEL}>{pageLabels.sayHi.copyFallback}</span>
                       <span className="select-all font-mono text-[13px] text-[var(--sg-ink)]">{email.address}</span>
                     </span>

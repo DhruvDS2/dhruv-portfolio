@@ -29,7 +29,7 @@ const log = (...a) => console.log("[og]", ...a)
 
 const browser = await chromium.launch()
 try {
-  const ctx = await browser.newContext({ viewport: { width: 1200, height: 630 }, deviceScaleFactor: 1, reducedMotion: "reduce" })
+  const ctx = await browser.newContext({ colorScheme: "dark", viewport: { width: 1200, height: 630 }, deviceScaleFactor: 1, reducedMotion: "reduce" })
   const page = await ctx.newPage()
   const errors = []
   page.on("pageerror", (e) => errors.push(String(e.message || e)))
