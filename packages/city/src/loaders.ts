@@ -22,6 +22,10 @@ export interface CityData {
   borough: Uint8Array | null
   /** CTY3's precomputed whole-city numbers; null for CTY2 files (readers then compute them). */
   meta: CityMeta | null
+  /** CTY3's optional ROOF chunk (lane R2, CITY-BUILD §2.4): count × [r, g, b, facade] uint8 in record order:
+   *  the roof colour (sRGB) sampled from the orthoimagery and the day wall class (ROOF_FACADE). null/absent
+   *  when the file has no ROOF chunk (the day material then uses neutral roofs). */
+  roof?: Uint8Array | null
   /** Filled by the loader worker (workers/city.worker.ts): the per-building work the scene used
    *  to do on the main thread at mount. Absent when the data was parsed on the main thread. */
   derived?: CityDerived
@@ -36,6 +40,9 @@ export interface CityMeta {
   gridAngleAll: number        // the same over every record (landmarks/sites.ts)
   bounds: { minX: number; maxX: number; minZ: number; maxZ: number; maxHM: number }
 }
+
+/** Facade classes in the ROOF chunk's 4th byte (scripts/data/roofs.mjs FACADE). */
+export const ROOF_FACADE = { brick: 0, stone: 1, panel: 2, glass: 3 } as const
 
 /** Per-record and per-landmark results computed off the main thread (transferable arrays). */
 export interface CityDerived {

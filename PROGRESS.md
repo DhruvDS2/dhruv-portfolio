@@ -2,6 +2,28 @@
 
 Newest first. One line per meaningful change; link PRs once the repo is on GitHub.
 
+## 2026-11-23: REALISM RUN, checkpoint (refreshed after every merge / JUDGE verdict; last refresh 00:40)
+- **Where things are:** `master` frozen at 0ae6e65 (changes only with Dhruv's approval). Everything is on the integration branch `next` (worktree `.worktrees/dp-int`; preview `npm run start -w @dhruv/web -- -p 3200` after `npm run check`). Brief: `docs/REALISM-RUN.md`; decisions #65–79 in `docs/gates/decisions.md`; run log `docs/gates/queue-1122.md`; previous gate `docs/gates/city-final.md`.
+- **On `next`:** the CITY-FINAL run; realism Phase 0 contracts (PlatformDef / PlatformPose / TrainPose, setPlatformPose / setTrainPose / getPlatformRect, NAV / PLATFORM / BLOOM / NIGHT / ASSET_BUDGET); `CAMERA.model = "perspective"`, `fovDeg 35` (decision 77, Dhruv: the map becomes a perspective aerial); `packages/city/src/view.ts`, the shared view scale (decision 78); R3's platform (decision 79); `platforms.mjs` + `platform-textures.mjs` in `npm run data`.
+- **R1 night** (`lane/r1-night`, 10 commits ahead, NOT merged): threshold NightBloom (replaces C3's CrownGlow), facade window atlas with a core/else lit share, street glow by road class (STR2), night parks + water (`parks.bin`, 199 KB gz), landmark lighting + facade accents, NightSky, sizing through view.ts. Round-1 captures `docs/screens/r1/round-1/`. Waiting on R1's final report → merge → JUDGE night round 1.
+- **R2 day** (`lane/r2-day`, 8 ahead, NOT merged): NYC 2018 orthoimagery (data.cityofnewyork.us hxws-3mbm, CC BY 4.0) as z14–17 webp tiles, 25.21 MB (budget 30), plus Brooklyn / Queens / Bronx shores; NIR water grade; Poly Haven CC0 textures + HDRI (256×128); OrthoGround (one texture array, one instanced draw); DayLights (SE morning sun, fitted PCF shadows); roof colours re-sampled. Capturing for JUDGE day round 1.
+- **R3 platform** (merged; round-2 fixes on `lane/r3-platform`, 2 ahead): the JUDGE's round 1 was FAIL, but close (13 of 20 parts pass). Fixed so far: warm ceiling, continuous tube rows, line-light falloff, analytic AO, the stairwell. Captures `docs/screens/r3/round-2/` → JUDGE platform round 2.
+- **R4 train + transitions** (`lane/r4-train`, 9 ahead, NOT merged): the perspective map camera, view.ts, the map ↔ platform camera (one monotone spline, the stairs walk), an R142/R160 subway car (4 draw calls), platform navigation in travelTo (dive → stairs → reveal → train arrives → doors → door clip; exit stairs → pull-out), arc-length timing (fixes the JUDGE's round-0 speed dips), map overlays fade in the dive, zone slabs hit-tested through the perspective camera. Owes: 60 fps MP4s, frame strips, frame-time + camera-speed logs.
+- **JUDGE** (`lane/judge`, read-only): round 0 = 11 of 11 FAIL on the pre-realism captures (`docs/gates/judge/round-0.md`, per-lane fixes); round 1 platform = FAIL, close (`round-1-platform.md`). Its side-by-sides are local-only (`docs/gates/judge/sbs/`, git-ignored). Up to 3 rounds per lane, then escalate to Dhruv.
+- **Reference photos:** `docs/reference/target/{night-aerial-fidi,night-aerial-midtown,platform,day-aerial}.png` in the main checkout. They're local-only and git-ignored (copyrighted; `platform.png` is a watermarked stock photo, never ship it).
+- **Next:**
+  1. Merge R1, then JUDGE night round 1.
+  2. JUDGE platform round 2.
+  3. Merge R2, then JUDGE day round 1.
+  4. Merge R4, then JUDGE motion round 1.
+  5. The realism gate:
+     - a side-by-side grid of ours vs the references (night overview + close-up, day overview + close-up, platform, mid-transition);
+     - night + day MP4s (home → About platform → train to Projects → Exit);
+     - perf + Lighthouse;
+     - the JUDGE's final checklist.
+- **Open for Dhruv:** content `[PLACEHOLDER]`s; the domain before launch; approving `next` → `master`.
+- **To resume:** `git log next` in dp-int, `git log next..lane/<lane>` for each lane, and `.worktrees/.devserver.lock/owner` (one dev server at a time, never port 3200). Then continue with **Next**.
+
 ## 2026-11-22 (single-session recovery + GO WIDE): integration branch `next`
 - **R3 platform (realism run):** each section's station platform in 3D under its real MTA entrance (i9wp-a4ja, data.ny.gov, decision 73): tile + mosaic band + name tablet, black signs with GTFS bullets, red Exit with the real street, green columns with yellow/black bases, fluorescent strips, the yellow edge, track bed (rails, ties, third rail); ambientCG CC0 textures 1.09 MB; posters (the page content), the LED board (other sections) and Exit as DOM over getPlatformRect; 9 draw calls when shown, 0 hidden; 60 fps.
 - **P3 QA:** a11y both themes, 52/52 tests, verify passes.
