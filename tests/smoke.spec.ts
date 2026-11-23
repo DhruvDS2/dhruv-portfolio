@@ -3,11 +3,12 @@
 // WebGL is on (GPU Chromium, playwright.config.ts), so map routes wait for the scene to draw: the
 // scene's own errors and data requests count too.
 import { expect, test } from "@playwright/test"
-import { MAP_ROUTES, publicRoutes, waitForDrawn, watchPage } from "./helpers"
+import { MAP_ROUTES, publicRoutes, trackRequests, waitForDrawn, watchPage } from "./helpers"
 
 test.describe("smoke: every route", () => {
   test("200, one h1, no console errors, no external requests", async ({ page, baseURL }) => {
     test.setTimeout(600_000)
+    const quiet = trackRequests(page)
     const routes = await publicRoutes(page)
     expect(routes).toEqual(expect.arrayContaining([...MAP_ROUTES]))
     const failures: string[] = []
@@ -18,7 +19,8 @@ test.describe("smoke: every route", () => {
       if ((MAP_ROUTES as readonly string[]).includes(route) || route.startsWith("/projects/")) {
         await waitForDrawn(page).catch(() => failures.push(`${route}: the map never drew (html[data-city="drawn"])`))
       }
-      await page.waitForLoadState("networkidle", { timeout: 5_000 }).catch(() => {}) // a blob: request (worker) never "finishes": cap the wait (lane C5)
+      const stuck = await quiet() // http(s) only: a blob: worker's script never "finishes" (helpers.ts)
+      for (const u of stuck) failures.push(`${route}: request never finished ${u}`)
       const h1s = await page.locator("h1").count()
       if (status !== 200) failures.push(`${route}: HTTP ${status}`)
       if (h1s !== 1) failures.push(`${route}: ${h1s} <h1> elements`)

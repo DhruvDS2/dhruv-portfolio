@@ -3,8 +3,9 @@
 // fractions of a phase over which secondary parts move (each derived from TRANSITION.fold).
 // Light/dark (lane C5): the panel and its rule are CSS variables (the --sg-* tokens in
 // ../styles.css, with the dark values as fallbacks), so the reveal flips with <html data-theme>.
-// The tint is the teal slab and the big name its light ink in both themes (the layer starts as
-// the zone's label slab, which is teal by day too).
+// The tint is the teal slab in both themes (the layer starts as the zone's label slab, which is
+// teal by day too); the big name takes the page ink (--sg-ink), so it stays legible as the tint
+// thins out over the light map (lane P3).
 import { COLORS, TRANSITION } from "@dhruv/city/constants"
 import type { ScreenRect } from "./types"
 
@@ -32,7 +33,10 @@ export const STATION_STYLE = {
   ruleWidthPx: 3,
   rule: "var(--sg-panel-rule, #FFFFFF)",
   panel: `var(--sg-bg, ${COLORS.bg})`,
-  ink: COLORS.ink,
+  /** The big section name. The page ink, not a fixed light: by day the tint falls to 25% over the
+   *  light map, where the night ink measured 1.3:1; --sg-ink stays ≥ 3.2:1 (large text) over the
+   *  whole dive in both themes (lane P3, docs/gates/a11y-1122.md §4). */
+  ink: `var(--sg-ink, ${COLORS.ink})`,
 } as const
 
 /** Band height in vh: 38, or 30 under TRANSITION.phoneBreakpointPx. */

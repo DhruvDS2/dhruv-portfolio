@@ -72,6 +72,33 @@ test.describe("reduced motion", () => {
     expect(await still(page, stage, 1000)).toBe(true)
   })
 
+  test("the theme switch is a cut: the new palette is on in the same frame, no transition", async ({ page }) => {
+    await page.goto("/about", { waitUntil: "load" })
+    await page.waitForFunction(() => "__travel" in window, null, { timeout: 60_000 })
+    const toggle = page.getByRole("banner").getByRole("button", { name: "Light mode" })
+    await toggle.focus()
+    const res = await page.evaluate(async () => {
+      const btn = document.activeElement as HTMLButtonElement
+      const before = getComputedStyle(document.body).backgroundColor
+      btn.click()
+      const sameTick = getComputedStyle(document.body).backgroundColor
+      await new Promise((r) => requestAnimationFrame(() => r(null)))
+      const panel = document.querySelector('[data-shell="panel"]')
+      return {
+        before, sameTick, theme: document.documentElement.getAttribute("data-theme"),
+        bodyTransition: getComputedStyle(document.body).transitionDuration,
+        panelTransition: panel ? getComputedStyle(panel).transitionDuration : "0s",
+        animations: document.getAnimations().filter((a) => a.playState === "running").length,
+      }
+    })
+    expect(res.theme).toBe("light")
+    expect(res.before).toBe("rgb(5, 6, 7)")
+    expect(res.sameTick).toBe("rgb(228, 232, 236)")
+    expect(res.bodyTransition).toMatch(/^0s/)
+    expect(res.panelTransition).toMatch(/^0s/)
+    expect(res.animations).toBe(0)
+  })
+
   test("phone: the sheet opens without a transition", async ({ page }) => {
     await page.setViewportSize(PHONE)
     await page.goto("/", { waitUntil: "load" })

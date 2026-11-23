@@ -18,18 +18,19 @@ import { readFileSync } from "node:fs"
 import path from "node:path"
 import { expect, test, type Page } from "@playwright/test"
 import { bulletInk, contrastRatio } from "../packages/ui/src/ink"
-import { DESKTOP, installAccName, MAP_ROUTES, PHONE, publicRoutes, tripEnded, waitForMap } from "./helpers"
+import { DESKTOP, installAccName, MAP_ROUTES, PHONE, publicRoutes, trackRequests, tripEnded, waitForMap } from "./helpers"
 
 const ROOT = path.resolve(__dirname, "..")
 
 interface Audit { route: string; size: string; problems: string[] }
 
 /** All the DOM checks for the current page; returns readable problems. */
-async function auditPage(page: Page): Promise<string[]> {
+async function auditPage(page: Page, scope?: string): Promise<string[]> {
   await installAccName(page)
-  return page.evaluate(() => {
+  return page.evaluate((scope) => {
     const accName = (window as Window & { __accName?: (e: Element) => string }).__accName!
     const out: string[] = []
+    const contrastOnly = !!scope
     const shown = (el: Element) => {
       const r = el.getBoundingClientRect()
       const cs = getComputedStyle(el)
@@ -42,6 +43,7 @@ async function auditPage(page: Page): Promise<string[]> {
       return `<${el.tagName.toLowerCase()}${id}${cls}> "${(el.textContent ?? "").replace(/\s+/g, " ").trim().slice(0, 40)}"`
     }
 
+    if (!contrastOnly) {
     // Landmarks.
     const mains = [...document.querySelectorAll("main, [role=main]")].filter((m) => !hiddenFromAT(m))
     if (mains.length !== 1) out.push(`landmarks: ${mains.length} visible <main>`)
@@ -104,6 +106,7 @@ async function auditPage(page: Page): Promise<string[]> {
     }
     if (!document.documentElement.lang) out.push("document: no lang")
     if (!document.title.trim()) out.push("document: no title")
+    }
 
     // Contrast: each visible text node vs the first opaque background up the tree.
     const parse = (c: string) => {
@@ -123,12 +126,15 @@ async function auditPage(page: Page): Promise<string[]> {
       return { r: 5, g: 6, b: 7, a: 1 } // html: #050607
     }
     const seen = new Set<Element>()
-    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT)
+    const root = scope ? document.querySelector(scope) : document.body
+    if (!root) return [`contrast: no ${scope}`]
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT)
     for (let n = walker.nextNode(); n; n = walker.nextNode()) {
       const el = n.parentElement
       if (!el || seen.has(el) || !(n.textContent ?? "").trim()) continue
       seen.add(el)
-      if (el.closest("script, style, noscript, .sr-only, [data-ride-hud]")) continue
+      if (el.closest("script, style, noscript, .sr-only")) continue
+      if (!scope && el.closest("[data-ride-hud]")) continue // checked mid-ride, below
       if (!el.checkVisibility?.({ checkVisibilityCSS: true, checkOpacity: true })) continue
       const r = el.getBoundingClientRect()
       if (r.width < 2 || r.height < 2) continue
@@ -149,37 +155,68 @@ async function auditPage(page: Page): Promise<string[]> {
       if (cr + 0.005 < need) out.push(`contrast: ${cr.toFixed(2)}:1 < ${need} ${desc(el)} (${cs.color} on rgb(${bg.r}, ${bg.g}, ${bg.b}), ${size}px/${cs.fontWeight})`)
     }
     return out
-  })
+  }, scope)
 }
 
-test.describe("a11y: focused checks", () => {
-  test("every route, desktop and phone", async ({ page }) => {
-    test.setTimeout(600_000)
-    const routes = await publicRoutes(page)
-    const audits: Audit[] = []
-    for (const [size, vp] of [["desktop", DESKTOP], ["phone", PHONE]] as const) {
-      await page.setViewportSize(vp)
-      for (const route of routes) {
-        await page.goto(route, { waitUntil: "load" })
-        await page.waitForLoadState("networkidle", { timeout: 5_000 }).catch(() => {}) // a blob: request (worker) never "finishes": cap the wait (lane C5)
-        await page.waitForTimeout(400) // let client islands hydrate (filter buttons, globe strip)
-        audits.push({ route, size, problems: await auditPage(page) })
-      }
-    }
-    const failing = audits.filter((a) => a.problems.length)
-    const report = failing.map((a) => `${a.size} ${a.route}\n  ${a.problems.join("\n  ")}`).join("\n")
-    expect(failing.length, report).toBe(0)
-  })
+const THEMES = ["dark", "light"] as const
 
-  test("phone sheet open: names, order and nothing else focusable behind the dim layer", async ({ page }) => {
-    await page.setViewportSize(PHONE)
+test.describe("a11y: focused checks", () => {
+  // Both palettes (city final run, decision 7): the first visit follows prefers-color-scheme.
+  for (const theme of THEMES) {
+    test(`every route, desktop and phone, ${theme} theme`, async ({ page }) => {
+      test.setTimeout(600_000)
+      await page.emulateMedia({ colorScheme: theme })
+      const quiet = trackRequests(page)
+      const routes = await publicRoutes(page)
+      const audits: Audit[] = []
+      for (const [size, vp] of [["desktop", DESKTOP], ["phone", PHONE]] as const) {
+        await page.setViewportSize(vp)
+        for (const route of routes) {
+          await page.goto(route, { waitUntil: "load" })
+          await quiet()
+          await page.waitForTimeout(300) // let client islands hydrate (theme toggle, globe strip)
+          expect(await page.evaluate(() => document.documentElement.getAttribute("data-theme")), `${route} theme`).toBe(theme)
+          audits.push({ route, size, problems: await auditPage(page) })
+        }
+      }
+      const failing = audits.filter((a) => a.problems.length)
+      const report = failing.map((a) => `${a.size} ${a.route}\n  ${a.problems.join("\n  ")}`).join("\n")
+      expect(failing.length, report).toBe(0)
+    })
+
+    test(`phone sheet open (${theme}): names, order, the theme row, nothing behind the dim layer`, async ({ page }) => {
+      await page.emulateMedia({ colorScheme: theme })
+      await page.setViewportSize(PHONE)
+      await page.goto("/about", { waitUntil: "load" })
+      await page.getByRole("button", { name: "Show all stations" }).click()
+      const problems = await auditPage(page)
+      expect(problems, problems.join("\n")).toEqual([])
+      const list = page.locator("#phone-stations a")
+      await expect(list).toHaveCount(6)
+      await expect(page.locator('#phone-stations a[aria-current="page"]')).toHaveCount(1)
+      const toggle = page.locator("#phone-stations").getByRole("button", { name: "Light mode" })
+      await expect(toggle).toHaveAttribute("aria-pressed", theme === "light" ? "true" : "false")
+    })
+  }
+
+  test("the theme toggle: one stable name, the state in aria-pressed, a visible ring in both themes", async ({ page }) => {
+    await page.emulateMedia({ colorScheme: "dark" })
     await page.goto("/about", { waitUntil: "load" })
-    await page.getByRole("button", { name: "Show all stations" }).click()
-    const problems = await auditPage(page)
-    expect(problems, problems.join("\n")).toEqual([])
-    const list = page.locator("#phone-stations a")
-    await expect(list).toHaveCount(6)
-    await expect(page.locator('#phone-stations a[aria-current="page"]')).toHaveCount(1)
+    const toggle = page.getByRole("banner").getByRole("button", { name: "Light mode" })
+    await expect(toggle).toHaveAttribute("aria-pressed", "false")
+    await toggle.focus()
+    await page.keyboard.press("Enter")
+    await expect(toggle).toHaveAttribute("aria-pressed", "true")
+    await expect(page.locator("html")).toHaveAttribute("data-theme", "light")
+    await expect(toggle).toBeFocused() // the switch never moves focus
+    const ring = await toggle.evaluate((el) => { const cs = getComputedStyle(el); return { style: cs.outlineStyle, width: parseFloat(cs.outlineWidth), color: cs.outlineColor } })
+    expect(ring.style).not.toBe("none")
+    expect(ring.width).toBeGreaterThanOrEqual(2)
+    expect(ring.color).toBe("rgb(20, 23, 26)") // --sg-ink by day: 14.6:1 on the band
+    await page.keyboard.press("Space")
+    await expect(toggle).toHaveAttribute("aria-pressed", "false")
+    await expect(page.locator("html")).toHaveAttribute("data-theme", "dark")
+    expect(await toggle.evaluate((el) => getComputedStyle(el).outlineColor)).toBe("rgb(237, 237, 237)")
   })
 
   test("route bullets: the letter reads at 4.5:1 or more on every GTFS colour and section accent", async () => {
@@ -192,6 +229,36 @@ test.describe("a11y: focused checks", () => {
     const low = rows.filter((r) => r.ratio < 4.5)
     expect(low, JSON.stringify(rows)).toEqual([])
   })
+})
+
+test.describe("a11y: the ride, both themes", () => {
+  for (const theme of THEMES) {
+    test(`mid-ride HUD text and the page reveal's big name read in the ${theme} theme`, async ({ page }) => {
+      await page.emulateMedia({ colorScheme: theme })
+      await page.goto("/", { waitUntil: "load" })
+      await waitForMap(page)
+      const rec = await page.evaluate(() => (window as unknown as { __travel: { start(p: string, o: object): Promise<{ segments: { name: string; start: number; end: number }[] } | null> } }).__travel.start("/experience", { paused: true, source: "a11y" }))
+      expect(rec).not.toBeNull()
+      const seg = (n: string) => rec!.segments.find((s) => s.name === n)!
+      const seek = (t: number) => page.evaluate((t) => (window as unknown as { __travel: { seek(s: number): void } }).__travel.seek(t), t)
+      const ride = seg("ride")
+      await seek((ride.start + ride.end) / 2)
+      await page.waitForTimeout(400) // the HUD's name swap (0.3 s) settles
+      const hud = await auditPage(page, "[data-ride-hud]")
+      expect(hud, hud.join("\n")).toEqual([])
+      // The reveal's big name: aria-hidden and transient, but it is read. It takes the page ink.
+      const dive = seg("dive")
+      await seek(dive.end)
+      await page.waitForTimeout(100)
+      const ink = await page.evaluate(() => {
+        const span = document.querySelector("[data-station-overlay] span[style]") as HTMLElement | null
+        return { name: span ? getComputedStyle(span).color : null, page: getComputedStyle(document.body).color }
+      })
+      expect(ink.name).toBe(ink.page)
+      await page.evaluate(() => (window as unknown as { __travel: { play(): void } }).__travel.play())
+      await tripEnded(page, 1)
+    })
+  }
 })
 
 test.describe("a11y: live regions", () => {
@@ -239,21 +306,23 @@ try { axePath = require.resolve("axe-core/axe.min.js") } catch { axePath = null 
 
 test.describe("a11y: axe-core (when available)", () => {
   test.skip(!axePath, "axe-core isn't resolvable; Lighthouse's a11y category covers it in verify.mjs")
-  test("WCAG 2.2 A/AA rules on the map and each section", async ({ page }) => {
-    test.setTimeout(300_000)
+  test("WCAG 2.2 A/AA rules on the map and each section, both themes", async ({ page }) => {
+    test.setTimeout(480_000)
     const failures: string[] = []
-    for (const [size, vp] of [["desktop", DESKTOP], ["phone", PHONE]] as const) {
+    const quiet = trackRequests(page)
+    for (const [size, vp, theme] of [["desktop", DESKTOP, "dark"], ["phone", PHONE, "dark"], ["desktop", DESKTOP, "light"], ["phone", PHONE, "light"]] as const) {
       await page.setViewportSize(vp)
+      await page.emulateMedia({ colorScheme: theme })
       for (const route of MAP_ROUTES) {
         await page.goto(route, { waitUntil: "load" })
-        await page.waitForLoadState("networkidle", { timeout: 5_000 }).catch(() => {}) // a blob: request (worker) never "finishes": cap the wait (lane C5)
+        await quiet()
         await page.addScriptTag({ path: axePath! })
         const res = await page.evaluate(async () => {
           const axe = (window as unknown as { axe: { run(ctx: unknown, opts: unknown): Promise<{ violations: { id: string; impact: string; nodes: { target: string[]; failureSummary: string }[] }[] }> } }).axe
           return axe.run(document, { runOnly: { type: "tag", values: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"] } })
         })
         for (const v of res.violations) {
-          for (const n of v.nodes.slice(0, 5)) failures.push(`${size} ${route} ${v.id} (${v.impact}) ${n.target.join(" ")}: ${n.failureSummary.split("\n").slice(1, 2).join(" ").trim()}`)
+          for (const n of v.nodes.slice(0, 5)) failures.push(`${size} ${theme} ${route} ${v.id} (${v.impact}) ${n.target.join(" ")}: ${n.failureSummary.split("\n").slice(1, 2).join(" ").trim()}`)
         }
       }
     }
