@@ -119,10 +119,11 @@ export function lightFromGrid(grid: number) {
 // verticalScale × UNITS_PER_METRE (contract §2.4: metres). The instance matrices carry no height, so a
 // future raycast against these meshes must scale by the same factor.
 //
-// Tiles (lane C2, decision 5): the records are grouped into ~1.2 km tiles on the street grid
+// Tiles (lane C2, decision 5): the records are grouped into ~1.5 km tiles on the street grid
 // (scene/tiles.ts, in the loader worker) and drawn either as ONE mesh over all of them (the overview,
-// below TILE_ZOOM: 1 draw call) or as one InstancedBufferGeometry mesh per tile with a real bounding
-// sphere (zoomed in: three's frustum culling skips the tiles off screen). Far tiles of a close-up
+// below TILE_ZOOM, or more than MAX_TILE_DRAWS tiles in view: 1 draw call) or as one
+// InstancedBufferGeometry mesh per tile in the frustum (box test + three's sphere culling on real
+// bounds: a zoomed-in view skips the tiles off screen). Far tiles of a close-up
 // (beyond the window fade, inside the fog) draw with the same program compiled without the window
 // shader (FAR_TILE). Window lights (shaders/windows.ts) are part of the shader: no extra draw call.
 export function CityBuildings({
