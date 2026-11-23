@@ -46,7 +46,9 @@
  *   4  u32 gridW, u32 gridH
  *   12 f32 minX, f32 minZ, f32 cellM, f32 waterMaxM, f32 parkMaxM     scene metres (shared projection)
  *   32 u32 nTrees, u32 nLamps
- *   40 u8  grid[gridW × gridH × 2]       row-major from (minX, minZ), per cell (water, park): 128 + d / max × 127
+ *   40 u8  grid[gridW × gridH × 2]       row-major from (minX, minZ), per cell (water, park): 128 + d / max × 127,
+ *                                        DELTA-coded along each row per channel (byte − the previous cell's, mod 256;
+ *                                        the first cell of a row as is): the ramps gzip ~3× smaller
  *      (pad to 2 bytes)
  *      i16 treeX[nTrees], treeZ[nTrees]; u8 treeCrownDm[nTrees] (crown diameter, decimetres)
  *      (pad to 2 bytes)
@@ -345,7 +347,14 @@ export async function buildParks({ log = console.log } = {}) {
   buf.writeFloatLE(x0, 12); buf.writeFloatLE(z0, 16); buf.writeFloatLE(CELL_M, 20); buf.writeFloatLE(WATER_MAX_M, 24); buf.writeFloatLE(PARK_MAX_M, 28)
   buf.writeUInt32LE(nT, 32); buf.writeUInt32LE(nL, 36)
   let o = 40
-  for (let k = 0; k < w * h; k++) { buf[o++] = enc(water.sd[k], WATER_MAX_M); buf[o++] = enc(park.sd[k], PARK_MAX_M) }
+  for (let j = 0; j < h; j++) {
+    let pw = 0, pp = 0
+    for (let i = 0; i < w; i++) {
+      const k = j * w + i, vw = enc(water.sd[k], WATER_MAX_M), vp = enc(park.sd[k], PARK_MAX_M)
+      buf[o++] = (vw - pw) & 255; buf[o++] = (vp - pp) & 255
+      pw = vw; pp = vp
+    }
+  }
   o += pad1
   for (const t of trees) { buf.writeInt16LE(t[0], o); o += 2 }
   for (const t of trees) { buf.writeInt16LE(t[1], o); o += 2 }

@@ -36,7 +36,15 @@ export function parseParks(buf: ArrayBuffer): ParksData | null {
   const w = v.getUint32(4, true), h = v.getUint32(8, true)
   const nT = v.getUint32(32, true), nL = v.getUint32(36, true)
   let o = 40
-  const data = new Uint8Array(buf, o, w * h * 2)
+  // The grid is delta-coded along each row (parks.mjs): decode into a copy (one pass, a few ms).
+  const coded = new Uint8Array(buf, o, w * h * 2), data = new Uint8Array(w * h * 2)
+  for (let j = 0; j < h; j++) {
+    let pw = 0, pp = 0
+    for (let i = 0, k = j * w * 2; i < w; i++, k += 2) {
+      pw = (pw + coded[k]) & 255; pp = (pp + coded[k + 1]) & 255
+      data[k] = pw; data[k + 1] = pp
+    }
+  }
   o += w * h * 2
   o += o % 2
   const tx = new Int16Array(buf, o, nT); o += 2 * nT
