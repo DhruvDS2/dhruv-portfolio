@@ -4,7 +4,7 @@
   "gtfsFeedVersion": "20261028-fall-2026-pick-with-long-term-supplements",
   "sources": {
    "station": "MTA NYCT GTFS static (gtfs_subway.zip): stops.txt, trips.txt, stop_times.txt, shapes.txt; station choice from travel.json (T1)",
-   "entrance": "APPROXIMATE (decision 72): the GTFS station point snapped to the nearest street corner of NYC Street Centerline inkn-q76z (data-raw/streets.geojson). Real entrances: MTA i9wp-a4ja on data.ny.gov, not yet approved."
+   "entrance": "MTA Subway Entrances and Exits: 2024 (i9wp-a4ja, data.ny.gov, rows updated 2025-12-05T18:36:18.000Z): the entry-allowed stair nearest the GTFS station point (decision 73); descent along the street it stands on (NYC Street Centerline inkn-q76z)"
   },
   "conventions": {
    "heading": "three.js rotation.y; direction(h) = (cos h, 0, -sin h) in scene x/z. platform: local +X along the track, local +Z from the track to the back wall; entrance.heading = the descent direction",
@@ -28,41 +28,39 @@
     "3"
    ],
    "entrance": {
-    "x": -158.04,
-    "z": 303.49,
-    "heading": -2.0666,
-    "source": "approx",
-    "corner": [
-     "7 AVE",
-     "W 41 ST"
-    ]
+    "x": -157.01,
+    "z": 306.35,
+    "heading": 1.075,
+    "source": "mta",
+    "type": "Stair",
+    "street": "7 AVE"
    },
    "stairs": {
     "top": [
-     -158.04,
+     -157.01,
      0,
-     303.49
+     306.35
     ],
     "bottom": [
-     -166.97,
+     -148.07,
      -11,
-     320.01
+     289.83
     ],
     "widthM": 2.2
    },
    "platform": {
-    "x": -162.16,
+    "x": -160.36,
     "y": -11,
-    "z": 305,
+    "z": 305.99,
     "heading": 1.069,
     "lengthM": 150,
     "widthM": 9
    },
    "track": {
-    "x": -167.46,
+    "x": -165.66,
     "y": -12.05,
-    "z": 302.09,
-    "offsetM": 0.86
+    "z": 303.08,
+    "offsetM": 2.92
    },
    "shapeId": "1..N15R"
   },
@@ -74,41 +72,39 @@
     "1"
    ],
    "entrance": {
-    "x": 472.51,
-    "z": -2887.6,
-    "heading": 1.053,
-    "source": "approx",
-    "corner": [
-     "BROADWAY",
-     "W 79 ST"
-    ]
+    "x": 459.64,
+    "z": -2904.07,
+    "heading": -2.0982,
+    "source": "mta",
+    "type": "Stair",
+    "street": "BROADWAY"
    },
    "stairs": {
     "top": [
-     472.51,
+     459.64,
      0,
-     -2887.6
+     -2904.07
     ],
     "bottom": [
-     481.8,
+     450.18,
      -11,
-     -2903.92
+     -2887.84
     ],
     "widthM": 2.2
    },
    "platform": {
-    "x": 469.32,
+    "x": 457.35,
     "y": -11,
-    "z": -2887.79,
-    "heading": 1.0599,
+    "z": -2894.49,
+    "heading": -2.0817,
     "lengthM": 150,
     "widthM": 9
    },
    "track": {
-    "x": 464.04,
+    "x": 462.63,
     "y": -12.05,
-    "z": -2890.74,
-    "offsetM": -7.71
+    "z": -2891.53,
+    "offsetM": 9.33
    },
    "shapeId": "1..N15R"
   },
@@ -121,41 +117,39 @@
     "6X"
    ],
    "entrance": {
-    "x": 2166.94,
-    "z": -1730.99,
-    "heading": -2.075,
-    "source": "approx",
-    "corner": [
-     "LEXINGTON AVE",
-     "E 77 ST"
-    ]
+    "x": 2168.12,
+    "z": -1729.14,
+    "heading": 1.0666,
+    "source": "mta",
+    "type": "Stair",
+    "street": "LEXINGTON AVE"
    },
    "stairs": {
     "top": [
-     2166.94,
+     2168.12,
      0,
-     -1730.99
+     -1729.14
     ],
     "bottom": [
-     2157.87,
+     2177.2,
      -11,
-     -1714.55
+     -1745.59
     ],
     "widthM": 2.2
    },
    "platform": {
-    "x": 2166.21,
+    "x": 2167.87,
     "y": -11,
-    "z": -1735.85,
+    "z": -1734.93,
     "heading": 1.066,
     "lengthM": 150,
     "widthM": 9
    },
    "track": {
-    "x": 2160.91,
+    "x": 2162.58,
     "y": -12.05,
-    "z": -1738.77,
-    "offsetM": 0.09
+    "z": -1737.85,
+    "offsetM": 1.99
    },
    "shapeId": "6..N03R"
   },
@@ -170,41 +164,39 @@
     "6X"
    ],
    "entrance": {
-    "x": -379.56,
-    "z": 2611.47,
+    "x": -393.1,
+    "z": 2618.97,
     "heading": 1.633,
-    "source": "approx",
-    "corner": [
-     "UNION SQ E",
-     "E 14 ST"
-    ]
+    "source": "mta",
+    "type": "Stair",
+    "street": "UNION SQ E"
    },
    "stairs": {
     "top": [
-     -379.56,
+     -393.1,
      0,
-     2611.47
+     2618.97
     ],
     "bottom": [
-     -380.72,
+     -394.27,
      -11,
-     2592.72
+     2600.22
     ],
     "widthM": 2.2
    },
    "platform": {
-    "x": -377.36,
+    "x": -391.44,
     "y": -11,
-    "z": 2596.93,
+    "z": 2598.13,
     "heading": -1.4864,
     "lengthM": 150,
     "widthM": 9
    },
    "track": {
-    "x": -371.33,
+    "x": -385.41,
     "y": -12.05,
-    "z": 2596.42,
-    "offsetM": -4
+    "z": 2597.62,
+    "offsetM": 10.13
    },
    "shapeId": "5..N46R"
   },
@@ -217,41 +209,39 @@
     "3"
    ],
    "entrance": {
-    "x": -1980.37,
-    "z": 5690.2,
-    "heading": -2.1632,
-    "source": "approx",
-    "corner": [
-     "WILLIAM ST",
-     "PINE ST"
-    ]
+    "x": -2029.98,
+    "z": 5729.44,
+    "heading": 0.9784,
+    "source": "mta",
+    "type": "Stair",
+    "street": "WILLIAM ST"
    },
    "stairs": {
     "top": [
-     -1980.37,
+     -2029.98,
      0,
-     5690.2
+     5729.44
     ],
     "bottom": [
-     -1990.86,
+     -2019.49,
      -11,
-     5705.78
+     5713.86
     ],
     "widthM": 2.2
    },
    "platform": {
-    "x": -1989.13,
+    "x": -2000.13,
     "y": -11,
-    "z": 5697.83,
-    "heading": 0.9789,
+    "z": 5690.43,
+    "heading": -2.1627,
     "lengthM": 150,
     "widthM": 9
    },
    "track": {
-    "x": -1994.15,
+    "x": -1995.11,
     "y": -12.05,
-    "z": 5694.46,
-    "offsetM": -5
+    "z": 5693.81,
+    "offsetM": 6.16
    },
    "shapeId": "3..N01R"
   },
@@ -263,41 +253,39 @@
     "1"
    ],
    "entrance": {
-    "x": -2401.82,
-    "z": 6187.51,
-    "heading": 2.2745,
-    "source": "approx",
-    "corner": [
-     "STATE ST",
-     "PETER MINUIT PL"
-    ]
+    "x": -2445.39,
+    "z": 6144.93,
+    "heading": -1.0507,
+    "source": "mta",
+    "type": "Stair",
+    "street": "STATE ST"
    },
    "stairs": {
     "top": [
-     -2401.82,
+     -2445.39,
      0,
-     6187.51
+     6144.93
     ],
     "bottom": [
-     -2413.97,
+     -2436.05,
      -11,
-     6173.19
+     6161.23
     ],
     "widthM": 2.2
    },
    "platform": {
-    "x": -2383.21,
+    "x": -2400.51,
     "y": -11,
-    "z": 6218.88,
-    "heading": 2.2178,
+    "z": 6203.31,
+    "heading": -0.9238,
     "lengthM": 150,
     "widthM": 9
    },
    "track": {
-    "x": -2388.04,
+    "x": -2395.68,
     "y": -12.05,
-    "z": 6222.53,
-    "offsetM": -8.23
+    "z": 6199.66,
+    "offsetM": 0.54
    },
    "shapeId": "1..N15R"
   }

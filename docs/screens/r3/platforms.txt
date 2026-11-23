@@ -1,7 +1,7 @@
 platforms.mjs: GTFS 20261028-fall-2026-pick-with-long-term-supplements
-about       127  Times Sq-42 St  routes 1 2 3  shape 1..N15R     corner 7 AVE & W 41 ST (11 m from the stop)  stair foot local (-15.5, 3.0)  track offset 0.9 m  stair/track skew 0.3°
-interests   122  79 St           routes 1      shape 1..N15R     corner BROADWAY & W 79 ST (14 m from the stop)  stair foot local (20.2, 3.0)  track offset -7.7 m  stair/track skew 0.4°
-life        627  77 St           routes 6 6X   shape 6..N03R     corner LEXINGTON AVE & E 77 ST (4 m from the stop)  stair foot local (-22.7, 3.0)  track offset 0.1 m  stair/track skew 0.0°
-projects    635  14 St-Union Sq  routes 4 5 6 6X shape 5..N46R     corner UNION SQ E & E 14 ST (26 m from the stop)  stair foot local (-4.5, 3.0)  track offset -4.0 m  stair/track skew 1.3°
-experience  230  Wall St         routes 2 3    shape 3..N01R     corner WILLIAM ST & PINE ST (16 m from the stop)  stair foot local (-7.6, 3.0)  track offset -5.0 m  stair/track skew 0.0°
-say-hi      142  South Ferry     routes 1      shape 1..N15R     corner STATE ST & PETER MINUIT PL (41 m from the stop)  stair foot local (55.0, 3.0)  track offset -8.2 m  stair/track skew 3.2°
+about       127  Times Sq-42 St  routes 1 2 3  shape 1..N15R     entrance Stair 40.755248,-73.987362 (12 m from the stop; 10 entry-allowed, 4 stairs) along 7 AVE  stair foot local (20.1, 3.0)  track offset 2.9 m  stair/track skew 0.3°
+interests   122  79 St           routes 1      shape 1..N15R     entrance Stair 40.7840876,-73.980049 (20 m from the stop; 4 entry-allowed, 4 stairs) along BROADWAY  stair foot local (9.3, 3.0)  track offset 9.3 m  stair/track skew 0.9°
+life        627  77 St           routes 6 6X   shape 6..N03R     entrance Stair 40.7735331,-73.9597876 (12 m from the stop; 8 entry-allowed, 8 stairs) along LEXINGTON AVE  stair foot local (13.8, 3.0)  track offset 2.0 m  stair/track skew 0.0°
+projects    635  14 St-Union Sq  routes 4 5 6 6X shape 5..N46R     entrance Stair 40.7344735,-73.9901619 (28 m from the stop; 6 entry-allowed, 4 stairs) along UNION SQ E  stair foot local (1.8, 3.0)  track offset 10.1 m  stair/track skew 1.3°
+experience  230  Wall St         routes 2 3    shape 3..N01R     entrance Stair 40.7065318,-74.0095742 (51 m from the stop; 8 entry-allowed, 4 stairs) along WILLIAM ST  stair foot local (30.2, 3.0)  track offset 6.2 m  stair/track skew 0.0°
+say-hi      142  South Ferry     routes 1      shape 1..N15R     entrance Stair 40.7027994,-74.0145006 (108 m from the stop; 3 entry-allowed, 1 stairs) along STATE ST  stair foot local (-55.0, 3.0)  track offset 0.5 m  stair/track skew 7.3°

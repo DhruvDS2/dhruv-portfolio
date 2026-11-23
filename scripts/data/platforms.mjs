@@ -4,7 +4,8 @@
  * (PlatformsData, packages/city/src/types.ts): street entrance → stairs → platform, in scene metres (the shared
  * projection, projection.mjs; y up, street level 0).
  *
- *   node scripts/data/platforms.mjs           # build (local files only, no network)
+ *   node scripts/data/platforms.mjs           # build (fetches data-raw/subway-entrances.json only if it's missing)
+ *   node scripts/data/platforms.mjs --fetch   # re-download the MTA entrances first (re-verifies the fields)
  *   node scripts/data/platforms.mjs --check   # fail if the committed platforms.json differs from a fresh build
  *
  * Runs after travel.mjs (reads its station choice) and needs data-raw/streets.geojson (streets.mjs / fetch.mjs).
@@ -22,25 +23,33 @@
  *                             field meanings are in streets.mjs's header; verified live 2026-11-22). Used here:
  *                             the_geom (multiline), stname_label, rw_type (1 = Street), streetwidth (paved feet).
  *   packages/city/src/constants.ts  PLATFORM (depthM, widthM, lengthM, stairWidthM), RIDE_STATIONS.
+ *   data-raw/subway-entrances.json  MTA Subway Entrances and Exits: 2024, data.ny.gov Socrata id i9wp-a4ja (the ONLY
+ *     data.ny.gov dataset allowed, decision 73), attribution Metropolitan Transportation Authority, rows updated
+ *     2025-12-05T18:36:18Z, 2,120 rows; no licence field on the dataset (NY Open Data terms of use). Downloaded
+ *     whole (one request, $order=:id) by --fetch or when missing; gitignored like the rest of data-raw/.
+ *     Fields used (fieldName · Socrata type, verified live 2026-11-22):
+ *       gtfs_stop_id · text           "The GTFS Stop ID or IDs for the station" (several joined by "; ", e.g. "718; R09")
+ *       entrance_type · text          Stair, Stair/Escalator, Elevator, Escalator, Easement - Street/Passage, Station House, …
+ *       entry_allowed · text          "YES" / "NO"
+ *       entrance_latitude · number, entrance_longitude · number   WGS84
+ *       (kept in the raw file for the record: stop_name, constituent_station_name, exit_allowed)
  *
  * ── Method ──────────────────────────────────────────────────────────────────────────────────────────────
  *  1. Station + routes: travel.json's stopId per section; its GTFS stop_name; the route_ids with ≥ 5 weekday trips
  *     departing that stop (any child platform) between 10:00 and 15:00 (the same midday window as travel.mjs).
  *  2. Track direction: the shape_id those trips use most; the nearest point on that polyline to the stop, and the
  *     chord ±TANGENT_M along the polyline around it.
- *  3. Entrance (APPROXIMATE, decision 72): the real station point snapped to the nearest real street corner: the
- *     nearest centreline node (≤ 200 m) where a street running with the track (≤ 20°) meets a crossing street
- *     (≥ 30°: South Ferry's Peter Minuit Pl meets State St at 33°). The stair top sits on that street's sidewalk at the corner (half the paved width + SIDEWALK_IN_M
- *     from the centreline, half the crossing street's width + CORNER_BACK_M back from the crossing), on the side
- *     the station point lies (east/south on a tie), and descends along that street towards the station point.
- *     Marked `"source": "approx"`. The real MTA entrance list (data.ny.gov i9wp-a4ja) needs a host Dhruv has not
- *     approved; the exact switch is in docs/handoffs/r3-to-i.md.
+ *  3. Entrance (decision 73): MTA's real entrances. Rows of i9wp-a4ja whose gtfs_stop_id (one id, or several joined
+ *     by "; ") includes the stop and entry_allowed = "YES"; the stairs among them (entrance_type starting "Stair")
+ *     when there are any; the one nearest the GTFS station point. The dataset has no stair orientation, so the
+ *     stair descends along the street the entrance stands on (the nearest centreline within STREET_MAX_M that runs
+ *     with the track, ≤ ALONG_MAX_DEG; else along the track), towards the station point. `"source": "mta"`.
  *  4. Stairs: one straight flight (two runs + a landing, NYC risers 7" / treads 11" ≈ 32.5°) from the stair top
  *     (street, y 0) down PLATFORM.depthM along the descent heading.
  *  5. Platform: a side platform along the track. Its back strip lies under the stair foot (the classic IRT street
  *     stair that lands on the platform at the back wall), so the platform centre is the stair foot moved
  *     STAIR_INSET_M towards the track; the track runs PLATFORM.widthM / 2 + EDGE_TO_TRACK_M beyond the platform
- *     centre (its offset from the GTFS shape is logged; ≤ MAX_TRACK_OFFSET_M, like a local track of a 4-track
+ *     centre (its offset from the GTFS shape is logged; ≤ MAX_TRACK_OFFSET_M, like the outer local track of a 4-track
  *     line). Along the track the platform centre is the station point's projection, moved only if the stair foot
  *     would land closer than END_MARGIN_M to an end.
  *
@@ -49,11 +58,11 @@
  *   rotation.y = platform.heading has local +X along the track and local +Z from the track towards the platform's
  *   back wall, so a camera on the platform looking along local −Z faces the far (track) wall. entrance.heading is
  *   the descent direction (down the stairs) in the same convention.
- *   Sidecar fields (not in the frozen PlatformDef): entrance.source "approx" + entrance.corner (the two street
- *   names), track { x, y, z } (rail-top centre opposite the platform centre) + track.offsetM (from the GTFS shape),
+ *   Sidecar fields (not in the frozen PlatformDef): entrance.source "mta", entrance.type (entrance_type),
+ *   entrance.street (the street the stair runs along, null = along the track), track { x, y, z } (rail-top centre opposite the platform centre) + track.offsetM (from the GTFS shape),
  *   shapeId.
  */
-import { readFileSync, writeFileSync, mkdirSync } from "fs"
+import { readFileSync, writeFileSync, mkdirSync, existsSync } from "fs"
 import path from "path"
 import { pathToFileURL } from "url"
 import { readGtfs, gtfsSeconds } from "./travel/gtfs.mjs"
@@ -66,24 +75,28 @@ const STREETS = path.join(ROOT, "data-raw/streets.geojson")
 const TRAVEL = path.join(ROOT, "apps/web/public/data/travel.json")
 const OUT = path.join(ROOT, "apps/web/public/data/platforms.json")
 const SUMMARY = path.join(ROOT, "docs/screens/r3/platforms.txt")
+const ENTRANCES_RAW = path.join(ROOT, "data-raw/subway-entrances.json")
 const CHECK = process.argv.includes("--check")
+const FETCH = process.argv.includes("--fetch")
+const MTA_HOST = "https://data.ny.gov", MTA_ID = "i9wp-a4ja"
+// Verified LIVE 2026-11-22 (/api/views/i9wp-a4ja.json; --fetch re-checks every name + type and stops on a change).
+const MTA_FIELDS = {
+  gtfs_stop_id: "text", stop_name: "text", constituent_station_name: "text", entrance_type: "text",
+  entry_allowed: "text", exit_allowed: "text", entrance_latitude: "number", entrance_longitude: "number",
+}
 
 // Tuning (lane R3). Metres / degrees.
 const WINDOW_S = [10 * 3600, 15 * 3600]
 const MIN_TRIPS = 5
 const TANGENT_M = 40
-const CORNER_MAX_M = 200
-const ALONG_MAX_DEG = 20, CROSS_MIN_DEG = 30
-const SIDEWALK_IN_M = 2.0        // stair centre from the kerb line, into the sidewalk
-const CORNER_BACK_M = 3.0        // stair top back from the crossing street's kerb line
-const DEFAULT_WIDTH_FT = 34      // as streets.mjs (paved width when streetwidth is missing)
+const ALONG_MAX_DEG = 20         // a street "runs with the track" within this angle
+const STREET_MAX_M = 40          // the entrance's street: the nearest such centreline within this distance
 const RISER_M = 0.1778, TREAD_M = 0.2794, LANDING_M = 1.5
 export const EDGE_TO_TRACK_M = 1.55   // platform edge → track centre (half an IRT car, 2.67 m, + the gap)
 export const STAIR_INSET_M = 3.0      // platform centre → stair centreline, towards the back wall (0.4 m clear of it)
-const MAX_TRACK_OFFSET_M = 9
+const MAX_TRACK_OFFSET_M = 12   // wide avenues put the sidewalk stairs ~15–20 m from the line's centre
 const END_MARGIN_M = 20
 const RAIL_TOP_BELOW_FLOOR_M = 1.05   // platform floor above the rail top
-const FT_M = 0.3048
 const DEG = Math.PI / 180
 const r2 = v => Math.round(v * 100) / 100
 const r4 = v => Math.round(v * 1e4) / 1e4
@@ -185,33 +198,41 @@ function walk(pts, at, m) {
   return [x, z]
 }
 
-// ── Streets: corners (nodes where two differently named streets meet) ──────────────────────────────
+// ── Streets: segments (the stair runs along the street its entrance stands on) ──────────────────────
 const streets = JSON.parse(readFileSync(STREETS, "utf8"))
-const need = ["stname_label", "rw_type", "streetwidth"]
-for (const f of streets.features.slice(0, 50)) for (const k of need) if (!(k in f.properties)) throw new Error(`streets.geojson: field ${k} missing`)
-const nodes = new Map() // key → { x, z, arms: [{ name, ux, uz, widthM }] }
-const key = (lon, lat) => `${lon.toFixed(6)},${lat.toFixed(6)}`
+for (const f of streets.features.slice(0, 50)) for (const k of ["stname_label", "rw_type"]) if (!(k in f.properties)) throw new Error(`streets.geojson: field ${k} missing`)
+const segments = [] // { ax, az, bx, bz, name }
 for (const f of streets.features) {
   if (String(f.properties.rw_type) !== "1" || !f.geometry) continue
-  const name = f.properties.stname_label
-  const widthM = (+f.properties.streetwidth || DEFAULT_WIDTH_FT) * FT_M
   const lines = f.geometry.type === "MultiLineString" ? f.geometry.coordinates : [f.geometry.coordinates]
-  for (const line of lines) {
-    if (line.length < 2) continue
-    for (const [end, next] of [[0, 1], [line.length - 1, line.length - 2]]) {
-      const [lon, lat] = line[end], [x, z] = project(lon, lat)
-      // Arm direction: away from the node, measured over ≥ 10 m of the line when it has the vertices.
-      let k = next, step = end === 0 ? 1 : -1, [nx, nz] = project(...line[k])
-      while (Math.hypot(nx - x, nz - z) < 10 && k + step >= 0 && k + step < line.length) { k += step; [nx, nz] = project(...line[k]) }
-      const L = Math.hypot(nx - x, nz - z)
-      if (L < 1e-6) continue
-      const kk = key(lon, lat)
-      if (!nodes.has(kk)) nodes.set(kk, { x, z, arms: [] })
-      nodes.get(kk).arms.push({ name, ux: (nx - x) / L, uz: (nz - z) / L, widthM })
-    }
+  for (const line of lines) for (let i = 0; i + 1 < line.length; i++) {
+    const [ax, az] = project(...line[i]), [bx, bz] = project(...line[i + 1])
+    if (Math.hypot(bx - ax, bz - az) > 1e-3) segments.push({ ax, az, bx, bz, name: f.properties.stname_label })
   }
 }
-const corners = [...nodes.values()].filter(n => new Set(n.arms.map(a => a.name)).size >= 2)
+
+// ── MTA Subway Entrances and Exits (i9wp-a4ja), fetched once into data-raw/ ────────────────────────────
+async function fetchEntrances() {
+  const res = await fetch(`${MTA_HOST}/api/views/${MTA_ID}.json`)
+  if (!res.ok) throw new Error(`${MTA_ID} metadata: HTTP ${res.status}`)
+  const view = await res.json()
+  const cols = new Map(view.columns.map(c => [c.fieldName, c.dataTypeName]))
+  for (const [f, t] of Object.entries(MTA_FIELDS)) {
+    if (cols.get(f) !== t) throw new Error(`${MTA_ID}: field ${f} is ${cols.get(f) ?? "missing"}, expected ${t} (columns: ${[...cols.keys()].join(", ")})`)
+  }
+  const q = new URLSearchParams({ $select: Object.keys(MTA_FIELDS).join(","), $order: ":id", $limit: "50000" })
+  const data = await fetch(`${MTA_HOST}/resource/${MTA_ID}.json?${q}`)
+  if (!data.ok) throw new Error(`${MTA_ID} rows: HTTP ${data.status}`)
+  const rows = await data.json()
+  const raw = { dataset: MTA_ID, name: view.name, attribution: view.attribution, rowsUpdatedAt: new Date(view.rowsUpdatedAt * 1000).toISOString(), rows }
+  mkdirSync(path.dirname(ENTRANCES_RAW), { recursive: true })
+  writeFileSync(ENTRANCES_RAW, JSON.stringify(raw))
+  console.log(`${MTA_ID}: ${rows.length} entrances (${view.name}, rows updated ${raw.rowsUpdatedAt}) → ${path.relative(ROOT, ENTRANCES_RAW)}`)
+}
+if (FETCH || !existsSync(ENTRANCES_RAW)) await fetchEntrances()
+const mta = JSON.parse(readFileSync(ENTRANCES_RAW, "utf8"))
+for (const f of Object.keys(MTA_FIELDS)) if (!mta.rows.some(r => f in r)) throw new Error(`${ENTRANCES_RAW}: no row has ${f}`)
+const stopIdsOf = r => String(r.gtfs_stop_id ?? "").split(/[;,\s]+/).filter(Boolean)
 
 // ── Build ────────────────────────────────────────────────────────────────────────────────────────────
 const { depthM, widthM, lengthM, stairWidthM } = PLATFORM
@@ -229,32 +250,26 @@ for (const id of SECTIONS) {
   const [ax, az] = walk(shape, Q, -TANGENT_M), [bx, bz] = walk(shape, Q, TANGENT_M)
   const tl = Math.hypot(bx - ax, bz - az), tx = (bx - ax) / tl, tz = (bz - az) / tl
 
-  // Nearest corner of a street running with the track and a crossing street.
-  let pick = null
-  for (const n of corners) {
-    const d = Math.hypot(n.x - P.x, n.z - P.z)
-    if (d > CORNER_MAX_M || (pick && d >= pick.d)) continue
-    const isCross = (a, name) => a.name !== name && Math.abs(a.ux * tx + a.uz * tz) <= Math.cos(CROSS_MIN_DEG * DEG)
-    const along = n.arms.filter(a => Math.abs(a.ux * tx + a.uz * tz) >= Math.cos(ALONG_MAX_DEG * DEG) && n.arms.some(c => isCross(c, a.name)))
-    if (!along.length) continue
-    // Descend along the street towards the station point (the arm pointing at it; on a tie, along +track).
-    const toP = [P.x - n.x, P.z - n.z]
-    const arm = [...along].sort((a, b) => (b.ux * toP[0] + b.uz * toP[1]) - (a.ux * toP[0] + a.uz * toP[1]) || (b.ux * tx + b.uz * tz) - (a.ux * tx + a.uz * tz))[0]
-    // The crossing street: the most nearly perpendicular arm with another name.
-    const cross = n.arms.filter(c => isCross(c, arm.name)).sort((a, b) => Math.abs(a.ux * tx + a.uz * tz) - Math.abs(b.ux * tx + b.uz * tz))[0]
-    pick = { d, n, arm, cross }
+  // The real entrance: entry allowed, a stair where the station has one, nearest the station point.
+  const cand = mta.rows.filter(r => stopIdsOf(r).includes(stopId) && r.entry_allowed === "YES")
+  if (!cand.length) throw new Error(`${id}: ${MTA_ID} has no entry-allowed entrance for GTFS stop ${stopId}`)
+  const stairsOnly = cand.filter(r => /^Stair/.test(r.entrance_type))
+  const pool = (stairsOnly.length ? stairsOnly : cand).map(r => ({ r, ...geoPoint(+r.entrance_latitude, +r.entrance_longitude) }))
+  pool.sort((a, b) => Math.hypot(a.x - P.x, a.z - P.z) - Math.hypot(b.x - P.x, b.z - P.z) || a.lat - b.lat || a.lon - b.lon)
+  const ent = pool[0], E = { x: ent.x, z: ent.z }, entDist = Math.hypot(E.x - P.x, E.z - P.z)
+  // Descent heading: along the street the entrance stands on (the nearest centreline within STREET_MAX_M that
+  // runs with the track, ≤ ALONG_MAX_DEG), else along the track; towards the station point.
+  let street = null
+  for (const s of segments) {
+    const dx = s.bx - s.ax, dz = s.bz - s.az, L = Math.hypot(dx, dz)
+    if (Math.abs((dx * tx + dz * tz) / L) < Math.cos(ALONG_MAX_DEG * DEG)) continue
+    const f = Math.max(0, Math.min(1, ((E.x - s.ax) * dx + (E.z - s.az) * dz) / (L * L)))
+    const d = Math.hypot(s.ax + f * dx - E.x, s.az + f * dz - E.z)
+    if (d <= STREET_MAX_M && (!street || d < street.d)) street = { d, ux: dx / L, uz: dz / L, name: s.name }
   }
-  if (!pick) throw new Error(`${id}: no street corner within ${CORNER_MAX_M} m of ${stop.stop_name}`)
-  const { n, arm, cross } = pick
-  const ux = arm.ux, uz = arm.uz
-  // Sidewalk side: the side of the street the station point is on (east, then south, on a tie).
-  let sx = uz, sz = -ux
-  const lat = (P.x - n.x) * sx + (P.z - n.z) * sz
-  if (Math.abs(lat) < 2 ? (Math.abs(sx) > 0.2 ? sx < 0 : sz < 0) : lat < 0) { sx = -sx; sz = -sz }
-  const E = {
-    x: n.x + sx * (arm.widthM / 2 + SIDEWALK_IN_M) + ux * (cross.widthM / 2 + CORNER_BACK_M),
-    z: n.z + sz * (arm.widthM / 2 + SIDEWALK_IN_M) + uz * (cross.widthM / 2 + CORNER_BACK_M),
-  }
+  let ux = street ? street.ux : tx, uz = street ? street.uz : tz
+  const toP = (P.x - E.x) * ux + (P.z - E.z) * uz
+  if (Math.abs(toP) < 3 ? ux * tx + uz * tz < 0 : toP < 0) { ux = -ux; uz = -uz }
   const entranceHeading = Math.atan2(-uz, ux)
   const B = { x: E.x + ux * runM, z: E.z + uz * runM }
 
@@ -279,7 +294,7 @@ for (const id of SECTIONS) {
 
   platforms.push({
     id, stopId, name: stop.stop_name, routes,
-    entrance: { x: r2(E.x), z: r2(E.z), heading: r4(entranceHeading), source: "approx", corner: [arm.name, cross.name] },
+    entrance: { x: r2(E.x), z: r2(E.z), heading: r4(entranceHeading), source: "mta", type: ent.r.entrance_type, street: street?.name ?? null },
     stairs: { top: [r2(E.x), 0, r2(E.z)], bottom: [r2(B.x), -depthM, r2(B.z)], widthM: stairWidthM },
     platform: { x: r2(C.x), y: -depthM, z: r2(C.z), heading: r4(heading), lengthM, widthM },
     track: { x: r2(T.x), y: r2(-depthM - RAIL_TOP_BELOW_FLOOR_M), z: r2(T.z), offsetM: r2(trackOffset) },
@@ -287,7 +302,7 @@ for (const id of SECTIONS) {
   })
   lines.push(
     `${id.padEnd(11)} ${stopId.padEnd(4)} ${stop.stop_name.padEnd(15)} routes ${routes.join(" ").padEnd(6)} shape ${shapeId.padEnd(11)}` +
-    ` corner ${arm.name} & ${cross.name} (${pick.d.toFixed(0)} m from the stop)  stair foot local (${footAlong.toFixed(1)}, ${footLat.toFixed(1)})` +
+    ` entrance ${ent.r.entrance_type} ${ent.lat},${ent.lon} (${entDist.toFixed(0)} m from the stop; ${cand.length} entry-allowed, ${stairsOnly.length} stairs) along ${street?.name ?? "the track"}  stair foot local (${footAlong.toFixed(1)}, ${footLat.toFixed(1)})` +
     `  track offset ${trackOffset.toFixed(1)} m  stair/track skew ${skewDeg.toFixed(1)}°`,
   )
 }
@@ -297,7 +312,7 @@ const meta = {
   gtfsFeedVersion: feedVersion,
   sources: {
     station: "MTA NYCT GTFS static (gtfs_subway.zip): stops.txt, trips.txt, stop_times.txt, shapes.txt; station choice from travel.json (T1)",
-    entrance: "APPROXIMATE (decision 72): the GTFS station point snapped to the nearest street corner of NYC Street Centerline inkn-q76z (data-raw/streets.geojson). Real entrances: MTA i9wp-a4ja on data.ny.gov, not yet approved.",
+    entrance: `MTA Subway Entrances and Exits: 2024 (${MTA_ID}, data.ny.gov, rows updated ${mta.rowsUpdatedAt}): the entry-allowed stair nearest the GTFS station point (decision 73); descent along the street it stands on (NYC Street Centerline inkn-q76z)`,
   },
   conventions: {
     heading: "three.js rotation.y; direction(h) = (cos h, 0, -sin h) in scene x/z. platform: local +X along the track, local +Z from the track to the back wall; entrance.heading = the descent direction",
