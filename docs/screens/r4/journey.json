@@ -1,0 +1,18 @@
+{
+  "when": "2026-11-23T06:43:25.593Z",
+  "base": "http://localhost:3174",
+  "mode": "chromium new-headless (ANGLE/Metal GPU)",
+  "runs": [],
+  "videos": [
+    {
+      "theme": "dark",
+      "file": "journey-night-desktop.mp4",
+      "frames": 599
+    },
+    {
+      "theme": "light",
+      "file": "journey-day-desktop.mp4",
+      "frames": 599
+    }
+  ]
+}

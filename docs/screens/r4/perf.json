@@ -1,0 +1,756 @@
+{
+  "when": "2026-11-23T06:41:26.462Z",
+  "base": "http://localhost:3174",
+  "mode": "chromium new-headless (ANGLE/Metal GPU)",
+  "note": "real time: rAF intervals per <html data-station-phase>; calls = window.__cityPerf (DOM canvas, previous frame, 500 ms windows); speed = perceived camera speed (see strips.mjs header)",
+  "runs": [
+    {
+      "theme": "dark",
+      "viewport": "desktop",
+      "frameTime": {
+        "p50": 16.7,
+        "p95": 16.8,
+        "p99": 33.3,
+        "max": 83.3,
+        "over25ms": 8,
+        "frames": 610
+      },
+      "phases": {
+        "dive": {
+          "frames": 72,
+          "fps": 60,
+          "p50": 16.7,
+          "p95": 16.8,
+          "p99": 16.8,
+          "max": 16.8,
+          "over25ms": 0,
+          "calls": [
+            28,
+            37
+          ]
+        },
+        "stairs": {
+          "frames": 67,
+          "fps": 60,
+          "p50": 16.7,
+          "p95": 16.7,
+          "p99": 16.8,
+          "max": 16.8,
+          "over25ms": 0,
+          "calls": [
+            9,
+            32
+          ]
+        },
+        "reveal": {
+          "frames": 18,
+          "fps": 49.1,
+          "p50": 16.7,
+          "p95": 66.7,
+          "p99": 66.7,
+          "max": 66.7,
+          "over25ms": 2,
+          "calls": [
+            9,
+            9
+          ]
+        },
+        "rest": {
+          "frames": 129,
+          "fps": 55.7,
+          "p50": 16.7,
+          "p95": 16.8,
+          "p99": 50,
+          "max": 83.3,
+          "over25ms": 4,
+          "calls": [
+            9,
+            34
+          ]
+        },
+        "arrive": {
+          "frames": 113,
+          "fps": 59,
+          "p50": 16.7,
+          "p95": 16.7,
+          "p99": 33.3,
+          "max": 33.4,
+          "over25ms": 2,
+          "calls": [
+            9,
+            13
+          ]
+        },
+        "doors": {
+          "frames": 33,
+          "fps": 60,
+          "p50": 16.7,
+          "p95": 16.7,
+          "p99": 16.8,
+          "max": 16.8,
+          "over25ms": 0,
+          "calls": [
+            13,
+            13
+          ]
+        },
+        "doorclip": {
+          "frames": 44,
+          "fps": 60,
+          "p50": 16.7,
+          "p95": 16.7,
+          "p99": 16.8,
+          "max": 16.8,
+          "over25ms": 0,
+          "calls": [
+            13,
+            25
+          ]
+        },
+        "conceal": {
+          "frames": 14,
+          "fps": 60,
+          "p50": 16.7,
+          "p95": 16.8,
+          "p99": 16.8,
+          "max": 16.8,
+          "over25ms": 0,
+          "calls": [
+            9,
+            9
+          ]
+        },
+        "exit": {
+          "frames": 54,
+          "fps": 60,
+          "p50": 16.7,
+          "p95": 16.7,
+          "p99": 16.8,
+          "max": 16.8,
+          "over25ms": 0,
+          "calls": [
+            9,
+            9
+          ]
+        },
+        "pullout": {
+          "frames": 66,
+          "fps": 60,
+          "p50": 16.7,
+          "p95": 16.8,
+          "p99": 16.8,
+          "max": 16.8,
+          "over25ms": 0,
+          "calls": [
+            9,
+            34
+          ]
+        }
+      },
+      "speedDips": [
+        {
+          "move": "map → platform",
+          "ms": 2300,
+          "minRatio": 0.73,
+          "atMs": 533,
+          "pass": true
+        },
+        {
+          "move": "platform → map",
+          "ms": 1983,
+          "minRatio": 0.45,
+          "atMs": 1250,
+          "pass": true
+        }
+      ],
+      "longTasks": [
+        {
+          "at": 4257,
+          "ms": 95
+        },
+        {
+          "at": 4354,
+          "ms": 114
+        },
+        {
+          "at": 6801,
+          "ms": 69
+        },
+        {
+          "at": 7869,
+          "ms": 61
+        },
+        {
+          "at": 11211,
+          "ms": 59
+        }
+      ],
+      "drawCalls": {
+        "map": 28,
+        "platformNoTrain": 9,
+        "platformWithTrain": 13,
+        "train": 4,
+        "doorway": 25
+      }
+    },
+    {
+      "theme": "dark",
+      "viewport": "phone",
+      "frameTime": {
+        "p50": 16.7,
+        "p95": 16.8,
+        "p99": 49.9,
+        "max": 133.4,
+        "over25ms": 8,
+        "frames": 510
+      },
+      "phases": {
+        "dive": {
+          "frames": 58,
+          "fps": 60,
+          "p50": 16.7,
+          "p95": 16.8,
+          "p99": 16.8,
+          "max": 16.8,
+          "over25ms": 0,
+          "calls": [
+            28,
+            37
+          ]
+        },
+        "stairs": {
+          "frames": 53,
+          "fps": 60,
+          "p50": 16.7,
+          "p95": 16.7,
+          "p99": 16.8,
+          "max": 16.8,
+          "over25ms": 0,
+          "calls": [
+            9,
+            33
+          ]
+        },
+        "reveal": {
+          "frames": 11,
+          "fps": 36.7,
+          "p50": 16.7,
+          "p95": 133.4,
+          "p99": 133.4,
+          "max": 133.4,
+          "over25ms": 1,
+          "calls": [
+            9,
+            9
+          ]
+        },
+        "rest": {
+          "frames": 128,
+          "fps": 55.3,
+          "p50": 16.7,
+          "p95": 16.8,
+          "p99": 50.1,
+          "max": 66.7,
+          "over25ms": 5,
+          "calls": [
+            9,
+            32
+          ]
+        },
+        "arrive": {
+          "frames": 90,
+          "fps": 58.7,
+          "p50": 16.7,
+          "p95": 16.8,
+          "p99": 33.3,
+          "max": 33.3,
+          "over25ms": 2,
+          "calls": [
+            9,
+            13
+          ]
+        },
+        "doors": {
+          "frames": 26,
+          "fps": 60,
+          "p50": 16.7,
+          "p95": 16.7,
+          "p99": 16.8,
+          "max": 16.8,
+          "over25ms": 0,
+          "calls": [
+            13,
+            13
+          ]
+        },
+        "doorclip": {
+          "frames": 36,
+          "fps": 60,
+          "p50": 16.7,
+          "p95": 16.7,
+          "p99": 16.7,
+          "max": 16.7,
+          "over25ms": 0,
+          "calls": [
+            13,
+            25
+          ]
+        },
+        "conceal": {
+          "frames": 12,
+          "fps": 60,
+          "p50": 16.7,
+          "p95": 16.8,
+          "p99": 16.8,
+          "max": 16.8,
+          "over25ms": 0,
+          "calls": [
+            9,
+            9
+          ]
+        },
+        "exit": {
+          "frames": 43,
+          "fps": 60,
+          "p50": 16.7,
+          "p95": 16.8,
+          "p99": 16.8,
+          "max": 16.8,
+          "over25ms": 0,
+          "calls": [
+            9,
+            9
+          ]
+        },
+        "pullout": {
+          "frames": 53,
+          "fps": 60,
+          "p50": 16.7,
+          "p95": 16.8,
+          "p99": 16.8,
+          "max": 16.8,
+          "over25ms": 0,
+          "calls": [
+            9,
+            32
+          ]
+        }
+      },
+      "speedDips": [
+        {
+          "move": "map → platform",
+          "ms": 1833,
+          "minRatio": 0.74,
+          "atMs": 350,
+          "pass": true
+        },
+        {
+          "move": "platform → map",
+          "ms": 1583,
+          "minRatio": 0.67,
+          "atMs": 1333,
+          "pass": true
+        }
+      ],
+      "longTasks": [
+        {
+          "at": 4255,
+          "ms": 98
+        },
+        {
+          "at": 4355,
+          "ms": 134
+        },
+        {
+          "at": 6366,
+          "ms": 124
+        },
+        {
+          "at": 6955,
+          "ms": 51
+        },
+        {
+          "at": 10055,
+          "ms": 62
+        }
+      ],
+      "drawCalls": {
+        "map": 28,
+        "platformNoTrain": 9,
+        "platformWithTrain": 13,
+        "train": 4,
+        "doorway": 25
+      }
+    },
+    {
+      "theme": "light",
+      "viewport": "desktop",
+      "frameTime": {
+        "p50": 16.7,
+        "p95": 16.8,
+        "p99": 33.3,
+        "max": 66.8,
+        "over25ms": 9,
+        "frames": 611
+      },
+      "phases": {
+        "dive": {
+          "frames": 72,
+          "fps": 60,
+          "p50": 16.7,
+          "p95": 16.8,
+          "p99": 16.8,
+          "max": 16.8,
+          "over25ms": 0,
+          "calls": [
+            21,
+            35
+          ]
+        },
+        "stairs": {
+          "frames": 67,
+          "fps": 60,
+          "p50": 16.7,
+          "p95": 16.7,
+          "p99": 16.8,
+          "max": 16.8,
+          "over25ms": 0,
+          "calls": [
+            9,
+            32
+          ]
+        },
+        "reveal": {
+          "frames": 17,
+          "fps": 48.6,
+          "p50": 16.7,
+          "p95": 66.6,
+          "p99": 66.6,
+          "max": 66.6,
+          "over25ms": 2,
+          "calls": [
+            9,
+            9
+          ]
+        },
+        "rest": {
+          "frames": 131,
+          "fps": 56.6,
+          "p50": 16.7,
+          "p95": 16.8,
+          "p99": 66.7,
+          "max": 66.8,
+          "over25ms": 4,
+          "calls": [
+            9,
+            30
+          ]
+        },
+        "arrive": {
+          "frames": 113,
+          "fps": 59,
+          "p50": 16.7,
+          "p95": 16.8,
+          "p99": 33.3,
+          "max": 33.4,
+          "over25ms": 2,
+          "calls": [
+            9,
+            13
+          ]
+        },
+        "doors": {
+          "frames": 32,
+          "fps": 58.2,
+          "p50": 16.7,
+          "p95": 16.8,
+          "p99": 33.3,
+          "max": 33.3,
+          "over25ms": 1,
+          "calls": [
+            13,
+            13
+          ]
+        },
+        "doorclip": {
+          "frames": 45,
+          "fps": 60,
+          "p50": 16.7,
+          "p95": 16.8,
+          "p99": 16.8,
+          "max": 16.8,
+          "over25ms": 0,
+          "calls": [
+            13,
+            25
+          ]
+        },
+        "conceal": {
+          "frames": 14,
+          "fps": 60,
+          "p50": 16.7,
+          "p95": 16.7,
+          "p99": 16.7,
+          "max": 16.7,
+          "over25ms": 0,
+          "calls": [
+            9,
+            9
+          ]
+        },
+        "exit": {
+          "frames": 54,
+          "fps": 60,
+          "p50": 16.7,
+          "p95": 16.8,
+          "p99": 16.8,
+          "max": 16.8,
+          "over25ms": 0,
+          "calls": [
+            9,
+            9
+          ]
+        },
+        "pullout": {
+          "frames": 66,
+          "fps": 60,
+          "p50": 16.7,
+          "p95": 16.8,
+          "p99": 16.8,
+          "max": 16.8,
+          "over25ms": 0,
+          "calls": [
+            9,
+            35
+          ]
+        }
+      },
+      "speedDips": [
+        {
+          "move": "map → platform",
+          "ms": 2300,
+          "minRatio": 0.73,
+          "atMs": 1917,
+          "pass": true
+        },
+        {
+          "move": "platform → map",
+          "ms": 1983,
+          "minRatio": 0.79,
+          "atMs": 1350,
+          "pass": true
+        }
+      ],
+      "longTasks": [
+        {
+          "at": 4280,
+          "ms": 90
+        },
+        {
+          "at": 4372,
+          "ms": 115
+        },
+        {
+          "at": 6824,
+          "ms": 69
+        },
+        {
+          "at": 11203,
+          "ms": 75
+        }
+      ],
+      "drawCalls": {
+        "map": 21,
+        "platformNoTrain": 9,
+        "platformWithTrain": 13,
+        "train": 4,
+        "doorway": 25
+      }
+    },
+    {
+      "theme": "light",
+      "viewport": "phone",
+      "frameTime": {
+        "p50": 16.7,
+        "p95": 16.8,
+        "p99": 33.3,
+        "max": 66.7,
+        "over25ms": 12,
+        "frames": 510
+      },
+      "phases": {
+        "dive": {
+          "frames": 58,
+          "fps": 60,
+          "p50": 16.7,
+          "p95": 16.7,
+          "p99": 16.8,
+          "max": 16.8,
+          "over25ms": 0,
+          "calls": [
+            21,
+            33
+          ]
+        },
+        "stairs": {
+          "frames": 53,
+          "fps": 60,
+          "p50": 16.7,
+          "p95": 16.7,
+          "p99": 16.8,
+          "max": 16.8,
+          "over25ms": 0,
+          "calls": [
+            9,
+            33
+          ]
+        },
+        "reveal": {
+          "frames": 13,
+          "fps": 45.9,
+          "p50": 16.7,
+          "p95": 66.7,
+          "p99": 66.7,
+          "max": 66.7,
+          "over25ms": 2,
+          "calls": [
+            9,
+            9
+          ]
+        },
+        "rest": {
+          "frames": 128,
+          "fps": 56.1,
+          "p50": 16.7,
+          "p95": 16.8,
+          "p99": 50.1,
+          "max": 66.7,
+          "over25ms": 6,
+          "calls": [
+            9,
+            41
+          ]
+        },
+        "arrive": {
+          "frames": 90,
+          "fps": 58.7,
+          "p50": 16.7,
+          "p95": 16.8,
+          "p99": 33.4,
+          "max": 33.4,
+          "over25ms": 2,
+          "calls": [
+            9,
+            13
+          ]
+        },
+        "doors": {
+          "frames": 25,
+          "fps": 57.7,
+          "p50": 16.7,
+          "p95": 16.8,
+          "p99": 33.3,
+          "max": 33.3,
+          "over25ms": 1,
+          "calls": [
+            13,
+            13
+          ]
+        },
+        "doorclip": {
+          "frames": 36,
+          "fps": 60,
+          "p50": 16.7,
+          "p95": 16.7,
+          "p99": 16.8,
+          "max": 16.8,
+          "over25ms": 0,
+          "calls": [
+            13,
+            25
+          ]
+        },
+        "conceal": {
+          "frames": 12,
+          "fps": 60,
+          "p50": 16.6,
+          "p95": 16.8,
+          "p99": 16.8,
+          "max": 16.8,
+          "over25ms": 0,
+          "calls": [
+            9,
+            9
+          ]
+        },
+        "exit": {
+          "frames": 42,
+          "fps": 58.6,
+          "p50": 16.7,
+          "p95": 16.8,
+          "p99": 33.3,
+          "max": 33.3,
+          "over25ms": 1,
+          "calls": [
+            9,
+            9
+          ]
+        },
+        "pullout": {
+          "frames": 53,
+          "fps": 60,
+          "p50": 16.7,
+          "p95": 16.8,
+          "p99": 16.8,
+          "max": 16.8,
+          "over25ms": 0,
+          "calls": [
+            9,
+            41
+          ]
+        }
+      },
+      "speedDips": [
+        {
+          "move": "map → platform",
+          "ms": 1833,
+          "minRatio": 0.62,
+          "atMs": 633,
+          "pass": true
+        },
+        {
+          "move": "platform → map",
+          "ms": 1567,
+          "minRatio": 0.18,
+          "atMs": 1200,
+          "pass": false
+        }
+      ],
+      "longTasks": [
+        {
+          "at": 4070,
+          "ms": 81
+        },
+        {
+          "at": 4153,
+          "ms": 119
+        },
+        {
+          "at": 6133,
+          "ms": 80
+        },
+        {
+          "at": 9797,
+          "ms": 56
+        }
+      ],
+      "drawCalls": {
+        "map": 21,
+        "platformNoTrain": 9,
+        "platformWithTrain": 13,
+        "train": 4,
+        "doorway": 25
+      }
+    }
+  ]
+}

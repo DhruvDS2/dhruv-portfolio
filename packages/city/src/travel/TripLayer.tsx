@@ -46,6 +46,7 @@ import type { PlatformState } from "./platform"
 import { setViewCamera } from "../view"
 import { registerPlatformView } from "../platform/runtime"
 import { stationLook } from "./Doorway"
+import { FOG_PERSP } from "../scene/shaders/fog"
 
 // ── State ───────────────────────────────────────────────────────────────────
 /** Shared, mutable trip state: one per <City>. setTripPose writes the pose; the frame loop reads it. */
@@ -488,7 +489,13 @@ export function CityRenderer({ dive = null, platform = null, street = [] }: {
         Object.assign(cam.userData, camera.userData)
         if (fog) {
           if (p.underground) { fog.near = 1e8; fog.far = 2e8 }
-          else { fog.near = fogNear + p.fogOffset; fog.far = fogFar + p.fogOffset }
+          else {
+            // Lane R1's perspective fog (scene/shaders/fog.ts FOG_PERSP): by the eye's distance to the focus, so the
+            // city fades into the horizon haze. (SceneFog sees r3f's orthographic parameter camera.)
+            const f = camera.userData.focus
+            const d = f instanceof THREE.Vector3 ? cam.position.distanceTo(f) : p.fogOffset + 3000
+            fog.near = d * FOG_PERSP.near; fog.far = d * FOG_PERSP.far
+          }
         }
         if (p.underground) hide(true)
       }

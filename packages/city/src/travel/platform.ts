@@ -632,7 +632,8 @@ export function stepPlatform(s: PlatformState, base: Readonly<CamParams>, v: Rea
   if (r) {
     const pitch = r.pitchDeg * DEG, yaw = yawOfDir(Math.sin(r.headingDeg * DEG), -Math.cos(r.headingDeg * DEG))
     fwdOf(pitch, yaw, _f)
-    const d = DEFAULT_REVIEW_D
+    // The look point (the published focus: fog, window LOD) where the view's centre meets the street.
+    const d = Math.min(20000, Math.max(DEFAULT_REVIEW_D, r.y / Math.max(0.05, -Math.sin(pitch))))
     _cam.pitch = pitch; _cam.yaw = yaw; _cam.d = d; _cam.fov = r.fovDeg * DEG
     _cam.ex = r.x; _cam.ey = r.y; _cam.ez = r.z
     _cam.lx = r.x + _f[0] * d; _cam.ly = r.y + _f[1] * d; _cam.lz = r.z + _f[2] * d
