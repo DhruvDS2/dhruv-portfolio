@@ -24,6 +24,13 @@ export const PART = {
 } as const
 export type Part = (typeof PART)[keyof typeof PART]
 
+/**
+ * Crown light slots (C3) ride in the same per-vertex style value as the part:
+ * aStyle.y = part + PART_STRIDE × slot, where slot 0 = unlit and slot k = the model's
+ * ModelSpec.lights[k − 1]. The worker-shipped arrays keep their shape (loaders.ts unchanged).
+ */
+export const PART_STRIDE = 8
+
 /** Window face for windowLight(): a point on the face's centre line (plan x, z) and its half width (0 = unbounded). */
 type Face = readonly [number, number, number]
 const NO_FACE: Face = [0, 0, 0]
@@ -62,10 +69,20 @@ export class ModelMesh {
   readonly nrm: number[] = []   // 3 per vertex (flat face normal, unscaled metres)
   readonly face: number[] = []  // 3 per vertex: window face (x, z, halfW)
   readonly part: number[] = []  // 1 per vertex
+  readonly light: number[] = [] // 1 per vertex: crown light slot (0 = unlit)
+  /** Slot stamped on every triangle added right now (see lit()). */
+  private slot = 0
   /** Ground-level plan outlines (canonical frame); buildings whose centre falls inside are hidden. */
   readonly footprint: P2[][] = []
 
   get triangles() { return this.pos.length / 9 }
+
+  /** Builds `fn`'s pieces with crown light `slot` (1-based into ModelSpec.lights). */
+  lit(slot: number, fn: () => void) {
+    const prev = this.slot
+    this.slot = slot
+    try { fn() } finally { this.slot = prev }
+  }
 
   /** One triangle, wound so its normal points along `out`. Degenerate triangles are dropped. */
   tri(a: V3, b: V3, c: V3, out: V3, part: Part, face: Face = NO_FACE) {
@@ -79,6 +96,7 @@ export class ModelMesh {
       this.nrm.push(n[0], n[1], n[2])
       this.face.push(face[0], face[1], face[2])
       this.part.push(part)
+      this.light.push(this.slot)
     }
   }
 
@@ -147,21 +165,31 @@ export class ModelMesh {
    * Square antiprism: bottom corners B[k], top corners T[k] where T[k] sits angularly between
    * B[k] and B[k+1]. Eight triangles: four standing on the bottom edges, four hanging from the
    * top edges (One World Trade Center's chamfered taper). Then T's cap.
+   * Window faces are unbounded; their half width is stored NEGATIVE (−edge / 2), so the
+   * windows ignore it (max(halfW, 0) = 0) and the crown edge light (C3) can read |halfW|.
+   * `slots`: crown light slots for the standing and the hanging triangles (the cap keeps the
+   * current slot).
    */
-  antiprism(B: readonly P2[], y0: number, T: readonly P2[], y1: number, part: Part) {
+  antiprism(B: readonly P2[], y0: number, T: readonly P2[], y1: number, part: Part, slots?: readonly [number, number]) {
     const n = B.length
     const c = centroid(B)
+    const outer = this.slot
     for (let k = 0; k < n; k++) {
       const k1 = (k + 1) % n, km = (k + n - 1) % n
       const b0: V3 = [B[k][0], y0, B[k][1]], b1: V3 = [B[k1][0], y0, B[k1][1]]
       const t: V3 = [T[k][0], y1, T[k][1]], tm: V3 = [T[km][0], y1, T[km][1]]
       // standing triangle on edge B[k]–B[k+1]
       let mx = (B[k][0] + B[k1][0] + T[k][0]) / 3 - c[0], mz = (B[k][1] + B[k1][1] + T[k][1]) / 3 - c[1]
-      this.tri(b0, b1, t, [mx, 0, mz], part, [(B[k][0] + B[k1][0]) / 2, (B[k][1] + B[k1][1]) / 2, 0])
+      const hwB = Math.hypot(B[k1][0] - B[k][0], B[k1][1] - B[k][1]) / 2
+      if (slots) this.slot = slots[0]
+      this.tri(b0, b1, t, [mx, 0, mz], part, [(B[k][0] + B[k1][0]) / 2, (B[k][1] + B[k1][1]) / 2, -hwB])
       // hanging triangle on edge T[k-1]–T[k], apex B[k]
       mx = (T[km][0] + T[k][0] + B[k][0]) / 3 - c[0]; mz = (T[km][1] + T[k][1] + B[k][1]) / 3 - c[1]
-      this.tri(tm, t, b0, [mx, 0, mz], part, [(T[km][0] + T[k][0]) / 2, (T[km][1] + T[k][1]) / 2, 0])
+      const hwT = Math.hypot(T[k][0] - T[km][0], T[k][1] - T[km][1]) / 2
+      if (slots) this.slot = slots[1]
+      this.tri(tm, t, b0, [mx, 0, mz], part, [(T[km][0] + T[k][0]) / 2, (T[km][1] + T[k][1]) / 2, -hwT])
     }
+    this.slot = outer
     this.cap(T, y1, part)
   }
 }

@@ -12,6 +12,7 @@
 // Each model stays well under ~400 triangles (counts in the header of each block, checked by
 // the dev log in LandmarkModels.tsx); all of them together are ONE draw call.
 import { ModelMesh, PART, inset, ngon, rect, type P2 } from "./mesh"
+import { CROWN_COLORS as C, type CrownLight } from "./lights"
 
 const FT = 0.3048
 
@@ -36,6 +37,11 @@ export interface ModelSpec {
    * side is Broadway, which is off the street grid).
    */
   place: "box" | { longEdge: readonly [P2, P2] }
+  /**
+   * Crown lights (C3, lights.ts). The builder tags each light's pieces with m.lit(k, …), where k
+   * is the 1-based index in this list; the heights are the same sourced numbers as the geometry.
+   */
+  lights?: readonly CrownLight[]
   build(m: ModelMesh, fp: { w: number; d: number }): void
 }
 
@@ -55,12 +61,23 @@ export interface ModelSpec {
 // (F) the matched footprint is 149 m long (the lot is 129.2 m), so the lot is anchored to the
 //     footprint's east end (the Fifth Avenue frontage) and runs 129.2 m west.
 const ESB_STOREY = (1050 * FT) / 86
+// Crown lights (C3, decision 6: red/white/blue tiers + a white spire). The tiers are the model's own
+// setbacks: red = floors 73–81, white = 82–86, blue = the mast's four rectangular tiers, white =
+// the cylindrical shaft, the pinnacle and the antenna. Piers every 4 m (the window grid above).
+const ESB_Y86 = 86 * ESB_STOREY
+const ESB_Y_SHAFT = ESB_Y86 + 158 * FT * 0.72
 const esb: ModelSpec = {
   name: "Empire State Building",
   roofM: 1250 * FT,
   // Top ~30 floors (72nd and up) lit a little brighter and a touch warmer: the floodlit crown.
   windows: { density: 1.4, grid: [4, ESB_STOREY, 0], boost: [72 * ESB_STOREY, 1250 * FT, 1.3], warm: [72 * ESB_STOREY, 1050 * FT, 0.07] },
   place: "box",
+  lights: [
+    { kind: "flood", color: C.red, intensity: 0.95, y: [72 * ESB_STOREY - 1, 81 * ESB_STOREY + 1], bottom: 1, top: 0.78, piers: [4, 0.3, 0.25], glow: 0.85 },
+    { kind: "flood", color: C.white, intensity: 0.92, y: [81 * ESB_STOREY - 1, ESB_Y86 + 1], bottom: 1, top: 0.82, piers: [4, 0.3, 0.25], glow: 0.7 },
+    { kind: "flood", color: C.blue, intensity: 0.95, y: [ESB_Y86 - 1, ESB_Y_SHAFT + 1], bottom: 1, top: 0.85, glow: 1 },
+    { kind: "spire", color: C.white, intensity: 0.95, y: [ESB_Y_SHAFT, 1454 * FT], base: 0.7, beaconM: 0, blink: false, glow: 0.6 },
+  ],
   build(m, fp) {
     const s = ESB_STOREY
     const lotW = 424 * FT, lotD = 187 * FT
@@ -72,20 +89,24 @@ const esb: ModelSpec = {
     tier(80, 40, 21 * s, 25 * s)                       // 22–25 (P)
     tier(68, 40, 25 * s, 30 * s)                       // 26–30 (P)
     tier(58, 40, 30 * s, 72 * s)                       // 31–72, the main shaft (P)
-    tier(40, 29, 72 * s, 81 * s)                       // 73–81 (P)
-    tier(25, 19, 81 * s, 85 * s)                       // 82–85 (P)
-    tier(18, 13, 85 * s, 86 * s)                       // 86th floor, observation deck (P)
+    m.lit(1, () => tier(40, 29, 72 * s, 81 * s))       // 73–81 (P)              red
+    m.lit(2, () => {
+      tier(25, 19, 81 * s, 85 * s)                     // 82–85 (P)              white
+      tier(18, 13, 85 * s, 86 * s)                     // 86th floor, observation deck (P)
+    })
     // Mast: 158 ft steel shaft above the 86th floor (W): four rectangular tiers (P sizes),
     // then the cylindrical shaft and the conical pinnacle up to the 1,250 ft roof (W).
-    const y86 = 86 * s, yShaft = y86 + 158 * FT * 0.72, yRoof = 1250 * FT
+    const y86 = ESB_Y86, yShaft = ESB_Y_SHAFT, yRoof = 1250 * FT
     const tiers = [[12, 9], [10.5, 8], [9.5, 7.5], [8.5, 7]] as const
     const th = (yShaft - y86) / tiers.length
-    tiers.forEach(([w, d], i) => m.prism(rect(w, d, x0), y86 + i * th, y86 + (i + 1) * th, PART.mast))
-    const cyl = ngon(8, 3.6, x0, 0, Math.PI / 8)
-    m.prism(cyl, yShaft, yRoof - 6, PART.mast, { cap: false })
-    m.loft(cyl, yRoof - 6, ngon(8, 1.4, x0, 0, Math.PI / 8), yRoof, PART.mast)
-    // Antenna: 204 ft above the roof to the 1,454 ft tip (W); width (P).
-    m.loft(rect(1.6, 1.6, x0), yRoof, rect(0.5, 0.5, x0), 1454 * FT, PART.mast)
+    m.lit(3, () => tiers.forEach(([w, d], i) => m.prism(rect(w, d, x0), y86 + i * th, y86 + (i + 1) * th, PART.mast))) // blue
+    m.lit(4, () => {                                                                                                   // white spire
+      const cyl = ngon(8, 3.6, x0, 0, Math.PI / 8)
+      m.prism(cyl, yShaft, yRoof - 6, PART.mast, { cap: false })
+      m.loft(cyl, yRoof - 6, ngon(8, 1.4, x0, 0, Math.PI / 8), yRoof, PART.mast)
+      // Antenna: 204 ft above the roof to the 1,454 ft tip (W); width (P).
+      m.loft(rect(1.6, 1.6, x0), yRoof, rect(0.5, 0.5, x0), 1454 * FT, PART.mast)
+    })
   },
 }
 
@@ -98,13 +119,23 @@ const esb: ModelSpec = {
 // (F) footprint 62.4 × 62.3 m matches the 200 ft (61.0 m) square, so the base uses it.
 // (P) One_World_Trade_Center_Building_(2021).jpg: the top square's size (its corner radius as a
 //     fraction of the base side), the spire's base ring and widths.
+// Crown lights (C3, decision 6: a bright white spire beacon + a light facade edge): the spire's
+// base ring, the spire ramping up to an 8 m beacon at the 1,776 ft tip (a slow subtle blink, off
+// under reduced motion), and a ~1 px line on the eight chamfered edges of the taper.
+const OWTC_Y = { base: 185 * FT, roof: 1368 * FT, par: 1368 * FT + (33 + 4 / 12) * FT, tip: 1776 * FT }
 const owtc: ModelSpec = {
   name: "One World Trade Center",
   roofM: 1368 * FT,
   windows: { density: 1.2 },
   place: "box",
+  lights: [
+    { kind: "flood", color: C.ledWhite, intensity: 0.75, y: [OWTC_Y.par - 1, OWTC_Y.par + 6], bottom: 1, top: 1, glow: 0.5 },
+    { kind: "spire", color: C.ledWhite, intensity: 1, y: [OWTC_Y.par + 5, OWTC_Y.tip], base: 0.6, beaconM: 8, blink: true, glow: 1 },
+    { kind: "edge", color: C.ledWhite, intensity: 0.5, y: [OWTC_Y.base, OWTC_Y.roof], dir: 1, widthPx: 1, glow: 0 },
+    { kind: "edge", color: C.ledWhite, intensity: 0.5, y: [OWTC_Y.base, OWTC_Y.roof], dir: -1, widthPx: 1, glow: 0 },
+  ],
   build(m, fp) {
-    const yBase = 185 * FT, yRoof = 1368 * FT, yPar = yRoof + (33 + 4 / 12) * FT, yTip = 1776 * FT
+    const yBase = OWTC_Y.base, yRoof = OWTC_Y.roof, yPar = OWTC_Y.par, yTip = OWTC_Y.tip
     const B = rect(fp.w, fp.d)
     m.footprint.push(B)
     m.prism(B, 0, yBase, PART.body, { cap: false })
@@ -114,11 +145,11 @@ const owtc: ModelSpec = {
     const rx = 0.36 * fp.w, rz = 0.36 * fp.d
     // rect() order is (−,−) (+,−) (+,+) (−,+); T[k] must sit between B[k] and B[k+1].
     const T: P2[] = [[0, -rz], [rx, 0], [0, rz], [-rx, 0]]
-    m.antiprism(B, yBase, T, yRoof, PART.body)
+    m.antiprism(B, yBase, T, yRoof, PART.body, [3, 4])        // chamfer edges: lights 3 and 4
     m.prism(inset(T, 0.97), yRoof, yPar, PART.body)            // glass parapet (W height)
     // Spire: from the roof to 1,776 ft (W); base ring and taper widths (P).
-    m.prism(ngon(8, 0.2 * fp.w, 0, 0, Math.PI / 8), yPar, yPar + 5, PART.mast)
-    m.loft(rect(3, 3), yPar + 5, rect(0.8, 0.8), yTip, PART.mast)
+    m.lit(1, () => m.prism(ngon(8, 0.2 * fp.w, 0, 0, Math.PI / 8), yPar, yPar + 5, PART.mast))
+    m.lit(2, () => m.loft(rect(3, 3), yPar + 5, rect(0.8, 0.8), yTip, PART.mast))
   },
 }
 
@@ -136,11 +167,18 @@ const owtc: ModelSpec = {
 //     29 m shaft (tiers above the base, the cross, the seven crown rings), and the split of the
 //     60th-floor → roof span between the cross (~30%) and the arches.
 const CHR_STOREY = (899 * FT) / 76
+// Crown lights (C3, decision 6: a gold-white chevron crown): one chevron per face on each of the
+// seven terraced rings (W count), on the rings' vertical walls (the same 0.55 wall share as the
+// geometry below); the sloped shoulders between them stay steel.
+const CHR_Y_CROWN = 65 * CHR_STOREY, CHR_RINGS = 7, CHR_WALL = 0.55
 const chrysler: ModelSpec = {
   name: "Chrysler Building",
   roofM: 925 * FT,
   windows: { density: 1.0, grid: [4, CHR_STOREY, 0] },
   place: "box",
+  lights: [
+    { kind: "chevron", color: C.goldWhite, intensity: 1, y: [CHR_Y_CROWN, 925 * FT], count: CHR_RINGS, wallFrac: CHR_WALL, thickness: 0.42, fill: 0.35, glow: 1.3 },
+  ],
   build(m, fp) {
     const s = CHR_STOREY
     const hw = fp.w / 2, hd = fp.d / 2
@@ -155,21 +193,21 @@ const chrysler: ModelSpec = {
     tier(35, 28 * s, 31 * s)
     tier(29, 31 * s, 60 * s)                                // the shaft, 31st–60th (W floors, D width)
     // Maltese-cross transition above the 60th floor (W), to the 65th (P): two crossed boxes.
-    const yC = 65 * s
+    const yC = CHR_Y_CROWN
     m.prism(rect(24, 17), 60 * s, yC, PART.body)
     m.prism(rect(17, 24), 60 * s, yC, PART.body)
     // Crown: seven concentric terraced rings (W count) shrinking like a dome (P sizes), each a
     // short wall and a sloped shoulder that steps in to the next ring; lighter tone (PART.crown).
     const yRoof = 925 * FT
-    const rings = [11.9, 11.3, 10.1, 8.7, 7.0, 5.6, 4.0] // half widths (P)
+    const rings = [11.9, 11.3, 10.1, 8.7, 7.0, 5.6, 4.0] // half widths (P); CHR_RINGS of them
     const rh = (yRoof - yC) / rings.length
-    rings.forEach((r, i) => {
+    m.lit(1, () => rings.forEach((r, i) => {
       const y0 = yC + i * rh
       const next = rings[i + 1] ?? 2.4
       const sq = ngon(4, r * Math.SQRT2, 0, 0, Math.PI / 4)
-      m.prism(sq, y0, y0 + rh * 0.55, PART.crown, { cap: false })
-      m.loft(sq, y0 + rh * 0.55, ngon(4, next * Math.SQRT2, 0, 0, Math.PI / 4), y0 + rh, PART.crown)
-    })
+      m.prism(sq, y0, y0 + rh * CHR_WALL, PART.crown, { cap: false })
+      m.loft(sq, y0 + rh * CHR_WALL, ngon(4, next * Math.SQRT2, 0, 0, Math.PI / 4), y0 + rh, PART.crown)
+    }))
     // Needle: roof → 1,046 ft (W).
     m.pyramid(ngon(4, 1.6 * Math.SQRT2, 0, 0, Math.PI / 4), yRoof, 1046 * FT, PART.mast)
   },
@@ -249,11 +287,18 @@ const p432: ModelSpec = {
 //     meet at the base (drawn here as a flare from a set-in lobby out to the full plan); four
 //     stacked masses step in on both sides to the top, ~1 : 0.85 : 0.73 : 0.54 of the width,
 //     with tops at ~0.48, 0.73 and 0.89 of the height; vertical fins on every face.
+// Crown lights (C3, decision 6: a bright white crown): the upper 55% of the top mass (the
+// fourth mass, 0.89 → 1.0 of the height, below) as one sharp-edged band, brightest at the top,
+// the fins (FIN_SPACING_M / FIN_WIDTH in modelShader.ts) reading as dark lines through it.
+const JPMC_TOP = 1388 * FT
 const jpmc: ModelSpec = {
   name: "270 Park Avenue",
   roofM: 1388 * FT,
   windows: { density: 1.0 },
   place: "box",
+  lights: [
+    { kind: "flood", color: C.ledWhite, intensity: 1, y: [JPMC_TOP * (0.89 + 0.11 * 0.45), JPMC_TOP + 1], bottom: 0.5, top: 1, piers: [3, 0.28, 0.5], glow: 0.6 }, // the largest lit surface: a smaller glow share keeps its bloom soft
+  ],
   build(m, fp) {
     const W = fp.w, D = fp.d
     m.footprint.push(rect(W, D))
@@ -269,10 +314,12 @@ const jpmc: ModelSpec = {
       [-0.35, 0.19, yTop],
     ]
     let y = yLobby
-    for (const [a, b, top] of masses) {
-      m.prism(rect((b - a) * W, D, ((a + b) / 2) * W), y, top, PART.fins)
+    masses.forEach(([a, b, top], i) => {
+      const mass = () => m.prism(rect((b - a) * W, D, ((a + b) / 2) * W), y, top, PART.fins)
+      if (i === masses.length - 1) m.lit(1, mass) // the crown band lives on the top mass
+      else mass()
       y = top
-    }
+    })
   },
 }
 
