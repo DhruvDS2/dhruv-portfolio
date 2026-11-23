@@ -47,7 +47,31 @@ ONE gsap master timeline per navigation (camera, scene and DOM in the same sette
 4. Edits outside R4's list: `zones/state.ts`, `scene/LandmarkLabels.tsx`, `projectLine/index.tsx` (one `× mapOverlay.value` each, the JUDGE's "no slabs in the dive"); `packages/ui/src/transition/{clip.ts (new), timeline.ts, index.ts}` (S2's clip maths shared; DIVE's output is byte-identical).
 
 ## 6. Verification and numbers
-<!-- filled after the capture round -->
+Prod build (`next start`, port 3174), Chromium new-headless on the M2 GPU (ANGLE/Metal), shared lock held 00:26–00:31, 00:36–00:40, 00:41–00:46, 00:49–00:52, 00:53–00:56 and the final capture round.
+- `npm run check`: pass. `node packages/city/src/travel/platform-check.mjs`: **48,264 / 48,264** (every section, desktop + phone: pose 0/0 = the map; the ortho → perspective hand-over ≤ 1 px; no jumps over 4,000 samples; ln D C1 at the knots; the eye inside the stairs, 1–2.4 m over the steps; ends at R3's resting view facing the track; perceived speed ≥ 35% of its ±0.2 s neighbourhood through the master's ease, both ways; braking curve; the stop door inside the along view, near its centre). `travel/selfcheck.mjs` 1,195 and `docs/screens/s1/dive-check.mjs` 480 still pass.
+- **Playwright** `BASE_URL=http://localhost:3174 npx playwright test tests/travel.spec.ts tests/home.spec.ts`: **21 / 21** (travel 6, home 15). keyboard + reduced-motion specs: 14 / 14 (before R3's merge; not re-run since).
+  - nav = keys = zone click (same segments dive/stairs/reveal, same 2.65 s, /experience, h1 focus, camera on the platform);
+  - the train About → Projects (N, "14 St-Union Sq", doors open mid-doorway, doorway from the door rect), Esc Exit, browser back / forward, an interrupt mid-dive (turns back: pullout → dive → stairs → reveal, from `descent:say-hi`), the LED board (`platform-board` → a train) and the Exit sign (`platform-exit`);
+  - project station → the Projects platform, deep link (no trip, camera on the platform), same-platform swap (conceal → reveal);
+  - reduced motion (one 0.2 s fade, camera cuts, no HUD), `?travel=split` (separate → ride → rejoin → dive → fold);
+  - phone 390×844: chip ×0.8 (2.12 s), the train ×0.8 (2.56 s), the Back to map pill (Exit, 1.80 s).
+- **Real time** (`docs/screens/r4/perf.json`, `log-<night|day>-<desktop|phone>.csv`: every rAF's dt + the camera drawn: look point, view height, angles, fov, u/s; the train), the whole journey home → About → train → Projects → Exit:
+
+| run | frame p50 / p95 / p99 / max (ms) | camera moves (dive, stairs, exit, pullout) | train (arrive, doors, doorclip) | page fade (reveal) | perceived-speed dips (≥ 35%) |
+|---|---|---|---|---|---|
+| night desktop 1440×900 | 16.7 / 16.8 / 33.3 / 83 | 60 fps | 59 · 60 · 60 | 49 | pass, pass (0.73, 0.45) |
+| night phone 390×844 | 16.7 / 16.8 / 49.9 / 133 | 60 fps | 59 · 60 · 60 | 37 | pass, pass (0.74, 0.67) |
+| day desktop | 16.7 / 16.8 / 33.3 / 67 | 60 fps | 59 · 58 · 60 | 49 | pass, pass (0.73, 0.79) |
+| day phone | 16.7 / 16.8 / 33.3 / 67 | 60 fps (exit 59) | 59 · 58 · 60 | 46 | pass, **0.18** at 1.2 s of the Exit |
+
+  The reveal is the page's route rendering while the camera is at rest (moved there on purpose). The phone Exit's one slow frame comes as the map's labels come back (~u 0.14); open.
+  Before the fixes (first log): the dive ran at 33–48 fps with 266–583 ms stalls (R3's platform shaders compiling, the platform scene mounting, the route rendering mid-move). Fixed by compiling the platform + car shaders at idle (`travel/Warmup.tsx`), a two-frame pre-roll that mounts the trip's scenes before the camera starts, station atlases built at rest, and URL pushes at camera rests.
+- **Draw calls:** map 21 (day) / 28 (night, R1/C3's bloom), the platform 9 (R3), **+4 for the train** (13), the doorway 25 (both platforms + the train, two passes), all < 50.
+- **Captures** (`docs/screens/r4/`, re-run with `node docs/screens/r4/strips.mjs --url …`):
+  - 12-step seek strips per segment: `strip-<night|day>-<desktop|phone>-<home-about|about-projects|projects-exit>.jpg` (12);
+  - stills: `still-<night|day>-{train-decel50,doors-open,doorclip50}.png` (the along view at half braking speed, doors open, the doorway at 50%);
+  - 60 fps MP4s, seek-rendered (exact motion, independent of the capture machine's frame rate): `journey-<night|day>-desktop.mp4`;
+  - `journey.json` (records + frame captions), `perf.json`, the CSV logs. Raw frames in `frames/` (git-ignored).
 
 ## 7. Defaults taken (GO WIDE)
 - The page DOM in platform mode is `#content` itself (fade / clip-path); R3's overlay and S3's shell live inside it.

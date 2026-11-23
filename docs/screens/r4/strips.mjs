@@ -8,7 +8,7 @@
  *        → Exit (CONCEAL → EXIT-STAIRS → PULLOUT)
  *
  *   --what strips  deterministic seek strips: 12 equal steps per segment (window.__travel.seek on a paused
- *                  trip), strip-<night|day>-<viewport>-<leg>.png; + the three stills (desktop): the train at 50%
+ *                  trip), strip-<night|day>-<viewport>-<leg>.jpg; + the three stills (desktop): the train at 50%
  *                  of its braking speed, the doors fully open, the doorway at 50%.
  *   --what video   a 60 fps MP4 of the journey per theme (desktop), rendered by seeking the paused timeline in
  *                  1/60 s steps (exact motion, independent of the machine's frame rate): journey-<theme>.mp4.
@@ -68,7 +68,8 @@ async function openHome(page, theme) {
   await page.waitForFunction(() => document.documentElement.getAttribute("data-city") === "drawn", null, { timeout: 180000, polling: 250 })
   await page.waitForTimeout(3500) // the intro (rise) has finished
 }
-const URL_SEGS = ["stairs", "doorclip", "pullout", "reveal"]
+// Where each leg changes the URL (lib/travel.ts): map → page at REVEAL, the train at DOORS, the Exit at its move.
+const URL_SEGS = ["reveal", "doors", "exit-stairs", "pullout", "doorclip"]
 
 /** Seeks a paused trip to t; past its URL moment, waits for the route and seeks again (no hold while scrubbing). */
 async function seekTo(page, rec, to, t) {
@@ -139,8 +140,8 @@ async function stripLeg(browser, page, vp, theme, leg) {
   const ctx = await browser.newContext({ viewport: { width: vp.name === "phone" ? 1700 : 1720, height: 600 } })
   const sp = await ctx.newPage()
   await sp.setContent(html, { waitUntil: "load" })
-  const file = path.join(OUT, `strip-${TN(theme)}-${vp.name}-${leg.id}.png`)
-  await sp.screenshot({ path: file, fullPage: true })
+  const file = path.join(OUT, `strip-${TN(theme)}-${vp.name}-${leg.id}.jpg`)
+  await sp.screenshot({ path: file, fullPage: true, type: "jpeg", quality: 86 })
   await ctx.close()
   log(`strip → ${path.relative(process.cwd(), file)} (${shots.length} frames)`)
   return { leg: leg.id, record, frames: shots.map(({ file: _f, ...s }) => s) }
@@ -167,7 +168,7 @@ async function video(page, theme, vp) {
     await hold(30) // half a second on the platform / the map
   }
   const file = path.join(OUT, `journey-${TN(theme)}-${vp.name}.mp4`)
-  execFileSync("ffmpeg", ["-y", "-loglevel", "error", "-framerate", "60", "-i", path.join(dir, "%05d.jpg"), "-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "22", "-preset", "slow", "-vf", "scale=trunc(iw/2)*2:trunc(ih/2)*2", file])
+  execFileSync("ffmpeg", ["-y", "-loglevel", "error", "-framerate", "60", "-i", path.join(dir, "%05d.jpg"), "-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "27", "-preset", "slow", "-vf", "scale=trunc(iw/2)*2:trunc(ih/2)*2", file])
   log(`video → ${path.relative(process.cwd(), file)} (${n} frames @ 60 fps)`)
   return { file: path.basename(file), frames: n }
 }
