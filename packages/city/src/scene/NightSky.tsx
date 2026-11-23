@@ -11,6 +11,7 @@ import { useFrame, useThree } from "@react-three/fiber"
 import * as THREE from "three"
 import { THEME } from "../constants"
 import { getTheme, themeUniforms } from "../theme"
+import { viewCamera } from "../view"
 
 /** Tuning (R1). Display sRGB. */
 export const NIGHT_SKY = {
@@ -68,7 +69,8 @@ export function NightSky() {
   useEffect(() => () => { built.geo.dispose(); built.material.dispose() }, [built])
 
   const horizon = useMemo(() => new THREE.Color(NIGHT_SKY.horizon), [])
-  useFrame(({ camera }) => {
+  useFrame((state) => {
+    const camera = viewCamera() ?? state.camera // the drawing camera (view.ts, decision 78)
     const on = (camera as THREE.PerspectiveCamera).isPerspectiveCamera === true && themeUniforms.uDay.value < 0.5
     const was = built.mesh.visible
     built.mesh.visible = on

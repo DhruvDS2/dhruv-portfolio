@@ -10,6 +10,7 @@
 // Uniforms these expect from the material: uPointViewport (vec2, drawing-buffer px), set per frame
 // with pointViewport(renderer, uniform) in onBeforeRender.
 import * as THREE from "three"
+import { pxPerUnitAt } from "../../view"
 
 export const POINT_GLSL = /* glsl */ `
   uniform vec2 uPointViewport;
@@ -36,22 +37,16 @@ export function pointViewport(renderer: THREE.WebGLRenderer, u: THREE.IUniform<T
   u.value.set(_vp.z, _vp.w)
 }
 
-const _f = new THREE.Vector3()
 /**
- * Framebuffer px per world unit along the screen's x axis: orthographic everywhere; perspective (R1, decision 77)
- * at the view's focus (camera.userData.focus), the LOD reference of the point lights. THE view-scale hook for the
- * point layers: swap in R4's view.ts helper here.
+ * Framebuffer px per world unit along the screen's x axis: orthographic everywhere; perspective (R1, decisions
+ * 77/78) at the view's focus (camera.userData.focus), the LOD reference of the point lights, through R4's view.ts.
  */
 export function pxPerUnit(renderer: THREE.WebGLRenderer, camera: THREE.Camera): number {
   const o = camera as THREE.OrthographicCamera
-  const p = camera as THREE.PerspectiveCamera
   renderer.getCurrentViewport(_vp)
   if (o.isOrthographicCamera) return (o.projectionMatrix.elements[0] * _vp.z) / 2
-  if (!p.isPerspectiveCamera) return 0
-  const focus = camera.userData.focus
-  if (!(focus instanceof THREE.Vector3)) return 0
-  const depth = -_f.copy(focus).applyMatrix4(camera.matrixWorldInverse).z
-  return depth > 1e-3 ? (p.projectionMatrix.elements[0] * _vp.z) / 2 / depth : 0
+  const f = camera.userData.focus
+  return f instanceof THREE.Vector3 ? pxPerUnitAt(f.x, f.y, f.z) * renderer.getPixelRatio() : 0
 }
 
 const smooth = (a: number, b: number, x: number) => {

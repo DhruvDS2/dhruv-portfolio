@@ -21,6 +21,7 @@ import { landmarkScene } from "./sites"
 import { sceneState, whenIdle } from "./state"
 import { fogUniforms } from "../shaders/fog"
 import { CROWN_PAD_PX, crownStore } from "../labels/crowns"
+import { viewCamera } from "../../view"
 
 const srgb = (hex: string) => new THREE.Color(hex).convertLinearToSRGB()
 const _c = new THREE.Vector3()
@@ -139,7 +140,8 @@ function Models({ city, reducedMotion = false, verticalScale = VERTICAL.scaleDef
 
   // Rise intro: on CityBuildings' clock (landmarks/state.ts), so a late mount still rises with
   // the blocks around it; until the buildings start, hold at 0.
-  useFrame(({ clock, camera, gl: renderer }) => {
+  useFrame(({ clock, camera: stateCamera, gl: renderer }) => {
+    const camera = viewCamera() ?? stateCamera // the drawing camera (view.ts, decision 78)
     time.current = reducedMotion ? 0 : clock.elapsedTime
     // Publish the lit crowns' screen boxes (CSS px, y down) for the map UI to avoid (labels/crowns.ts).
     const mesh = meshRef.current, out = crownStore(root)

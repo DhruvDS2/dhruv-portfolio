@@ -179,7 +179,6 @@ export const WINDOW_COMMON_GLSL = /* glsl */ `
   uniform float uWinLitCore;  // … in the core (Midtown, FiDi): NIGHT.windowsLitCore by night (R1)
   uniform vec2  uWinFar;      // metres from uWinFocusXZ: the density fades to 0 between x and y (C2)
   uniform float uWinDay;      // 0 night, 1 day: a lit pane becomes dark glass (C2)
-  uniform float uWinPersp;    // R1: 1 = perspective camera (uWinScreenX/Y are px per unit at view depth 1)
 
   const float WIN_UPM = ${glf(UNITS_PER_METRE)};
   const vec3 WINDOW_GRID = vec3(${glf(W.cellM)}, ${glf(W.floorM)}, 0.0);
@@ -194,9 +193,10 @@ export const WINDOW_COMMON_GLSL = /* glsl */ `
   }
   float winU01(uint h) { return float(h >> 8u) * (1.0 / 16777216.0); }
 
-  // THE view-scale hook (R1; decision 77, perspective aerial): × uWinScreenX/Y gives framebuffer px per world
-  // unit at this point. Orthographic: 1. Perspective: 1 / view depth. Swap in R4's view.ts helper here.
-  float winDepthScale(vec3 viewPos) { return uWinPersp > 0.5 ? 1.0 / max(-viewPos.z, 1e-3) : 1.0; }
+  // THE view-scale hook (R1; decisions 77/78, perspective aerial): × uWinScreenX/Y (px per unit at w = 1) gives
+  // framebuffer px per world unit at this point: 1 / clip w, i.e. view.ts's pxPerUnit(clip) = uProjScale / w
+  // (orthographic: w = 1; perspective: w = the view depth). three's own isOrthographic, in both shader stages.
+  float winDepthScale(vec3 viewPos) { return isOrthographic ? 1.0 : 1.0 / max(-viewPos.z, 1e-3); }
 
   uint windowSeed(vec2 originXZ) {
     return winHash(uvec4(floatBitsToUint(originXZ), 0x9E3779B9u, 0x7F4A7C15u)).x;
@@ -439,7 +439,6 @@ export interface WindowUniforms {
   uWinLitCore: THREE.IUniform<number>
   uWinFar: THREE.IUniform<THREE.Vector2>
   uWinDay: THREE.IUniform<number>
-  uWinPersp: THREE.IUniform<number>
 }
 
 export function createWindowUniforms(): WindowUniforms {
@@ -455,7 +454,6 @@ export function createWindowUniforms(): WindowUniforms {
     uWinLitCore: { value: NIGHT.windowsLitCore },
     uWinFar: { value: new THREE.Vector2(1e9, 2e9) },
     uWinDay: { value: 0 },
-    uWinPersp: { value: 0 },
   }
 }
 
@@ -484,8 +482,7 @@ export function updateWindowUniforms(
   const m = camera.matrixWorld.elements
   // Ortho: framebuffer px per world unit = P00 × width / 2 (and P11 × height / 2) along the
   // camera's right / up axes (matrixWorld columns 0 and 1). Perspective (R1): the same at view depth 1; the
-  // shader divides by each point's depth (winDepthScale).
-  u.uWinPersp.value = (camera as THREE.PerspectiveCamera).isPerspectiveCamera ? 1 : 0
+  // shader divides by each point's depth (winDepthScale). `camera` is the pass's drawing camera (onBeforeRender).
   u.uWinScreenX.value.set(m[0], m[1], m[2]).normalize().multiplyScalar((p[0] * _vp.z) / 2)
   u.uWinScreenY.value.set(m[4], m[5], m[6]).normalize().multiplyScalar((p[5] * _vp.w) / 2)
   const dayNow = themeUniforms.uDay.value
