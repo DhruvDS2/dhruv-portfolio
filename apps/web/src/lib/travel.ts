@@ -1154,6 +1154,7 @@ function begin(dest: Destination, opts: TravelOptions): Trip | null {
     // Platform mode: mount what the trip will draw (the destination's platform scene, the doorway's next one)
     // and let it build and render for two frames BEFORE the camera starts, so that one-off cost never lands
     // mid-move (the JUDGE's frame logs).
+    if (mode === "platform") live = null
     if (mode === "platform" && !rm && preRoll(from, dest)) {
       requestAnimationFrame(() => requestAnimationFrame(() => { if (trip === t && !t.done && !t.scrub && !t.holding) t.tl.play() }))
     } else t.tl.play()
@@ -1166,7 +1167,7 @@ function preRoll(from: Rest, dest: Destination): boolean {
   if (dest === "map") return false
   const to = sectionOf(dest)
   if (from.kind === "map" || from.kind === "under" || from.kind === "close") {
-    cityApi()?.setPlatformPose(to, { dive: 1e-4, stairs: 0 }) // lane R3's platform scene mounts; the camera doesn't move
+    setCameraS(dest, 1e-5) // lane R3's platform scene mounts; the camera doesn't (visibly) move; `live` knows where it is
     return true
   }
   const here = from.kind === "train" ? sectionOf(from.from) : from.kind === "page" || from.kind === "dived" ? sectionOf(from.target) : null
