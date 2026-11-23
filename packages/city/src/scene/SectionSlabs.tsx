@@ -23,6 +23,7 @@ import { LABEL_STYLE } from "./labels/config"
 import { ZONE_LABEL } from "../zones/labelAnchor"
 import { ZONE_ORDER, stepZones, zoneScene } from "../zones/state"
 import { pxPerUnitAt, viewCamera } from "../view"
+import { crownObstacles } from "./labels/crowns"
 
 // troika reads a member's colour as sRGB hex bytes, unpacks them as LINEAR values and the material then
 // encodes to sRGB, so pass the linear components to land the token on screen (as LandmarkLabels does).
@@ -96,6 +97,7 @@ export function SectionSlabs({ sections }: SectionSlabsProps) {
     stepZones(zs, {
       camera: cam, width: state.size.width, height: state.size.height,
       layerMatrix: layer.matrixWorld, time: state.clock.elapsedTime, delta, frame: state.gl.info.render.frame,
+      crowns: crownObstacles(state.scene),
     })
     _right.set(1, 0, 0).applyQuaternion(cam.quaternion)
     _up.set(0, 1, 0).applyQuaternion(cam.quaternion)

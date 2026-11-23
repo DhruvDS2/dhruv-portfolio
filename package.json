@@ -12,7 +12,7 @@
     "start": "npm run start -w @dhruv/web",
     "typecheck": "npm run typecheck -w @dhruv/web",
     "check": "npm run typecheck && npm run build",
-    "data": "node scripts/data/fetch.mjs && node scripts/data/build-city.mjs && node scripts/data/build-subway.mjs && node scripts/data/travel.mjs && node scripts/data/build-boroughs.mjs && node scripts/data/streets.mjs && node scripts/data/platforms.mjs && node scripts/data/platform-textures.mjs && node scripts/data/zones.mjs --fetch && node scripts/data/check-orientation.mjs && node scripts/data/globe.mjs && node scripts/data/stats.mjs",
+    "data": "node scripts/data/fetch.mjs && node scripts/data/build-city.mjs && node scripts/data/build-subway.mjs && node scripts/data/travel.mjs && node scripts/data/build-boroughs.mjs && node scripts/data/streets.mjs && node scripts/data/parks.mjs && node scripts/data/platforms.mjs && node scripts/data/platform-textures.mjs && node scripts/data/zones.mjs --fetch && node scripts/data/check-orientation.mjs && node scripts/data/globe.mjs && node scripts/data/stats.mjs",
     "data:stats": "node scripts/data/stats.mjs",
     "data:globe": "node scripts/data/globe.mjs",
     "data:github": "node scripts/fetch-github.mjs",
@@ -32,6 +32,7 @@
     "@playwright/test": "^1.65.1",
     "playwright": "^1.65.1",
     "polygon-clipping": "^0.15.7",
+    "sharp": "0.35.5",
     "topojson-client": "3.1.0",
     "world-atlas": "2.0.2"
   }

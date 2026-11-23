@@ -1,0 +1,64 @@
+{
+  "suite": "views",
+  "base": "http://localhost:3471",
+  "gpu": "ANGLE (Apple, ANGLE Metal Renderer: Apple M2, Unspecified Version)",
+  "extra": "",
+  "when": "2026-11-23T05:04:31.577Z",
+  "captures": {
+    "overview desktop": {
+      "q": "",
+      "png": "overview-desktop.png",
+      "frames": 116,
+      "drawCallsMedian": 28,
+      "drawCallsMax": 28,
+      "fps": 57.5,
+      "worstFrameMs": 83,
+      "errors": [],
+      "pageErrors": []
+    },
+    "times-sq desktop": {
+      "q": "cam=-73.9855,40.7580,5",
+      "png": "times-sq-desktop.png",
+      "frames": 121,
+      "drawCallsMedian": 41,
+      "drawCallsMax": 41,
+      "fps": 60,
+      "worstFrameMs": 17,
+      "errors": [],
+      "pageErrors": []
+    },
+    "esb desktop": {
+      "q": "cam=-73.9856,40.7483,5,340",
+      "png": "esb-desktop.png",
+      "frames": 121,
+      "drawCallsMedian": 39,
+      "drawCallsMax": 39,
+      "fps": 60,
+      "worstFrameMs": 17,
+      "errors": [],
+      "pageErrors": []
+    },
+    "owtc desktop": {
+      "q": "cam=-74.0133,40.7131,4,420",
+      "png": "owtc-desktop.png",
+      "frames": 121,
+      "drawCallsMedian": 42,
+      "drawCallsMax": 42,
+      "fps": 60,
+      "worstFrameMs": 17,
+      "errors": [],
+      "pageErrors": []
+    },
+    "central-park desktop": {
+      "q": "cam=-73.9690,40.7790,2.2",
+      "png": "central-park-desktop.png",
+      "frames": 121,
+      "drawCallsMedian": 28,
+      "drawCallsMax": 28,
+      "fps": 60,
+      "worstFrameMs": 17,
+      "errors": [],
+      "pageErrors": []
+    }
+  }
+}

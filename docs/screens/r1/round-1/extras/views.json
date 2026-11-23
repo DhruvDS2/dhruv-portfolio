@@ -1,0 +1,64 @@
+{
+  "suite": "views",
+  "base": "http://localhost:3471",
+  "gpu": "ANGLE (Apple, ANGLE Metal Renderer: Apple M2, Unspecified Version)",
+  "extra": "",
+  "when": "2026-11-23T06:10:20.743Z",
+  "captures": {
+    "esb desktop": {
+      "q": "cam=-73.9856,40.7483,5,340",
+      "png": "esb-desktop.png",
+      "frames": 108,
+      "drawCallsMedian": 42,
+      "drawCallsMax": 42,
+      "fps": 53.5,
+      "worstFrameMs": 133,
+      "errors": [],
+      "pageErrors": []
+    },
+    "chrysler desktop": {
+      "q": "cam=-73.9753,40.7517,6,265",
+      "png": "chrysler-desktop.png",
+      "frames": 116,
+      "drawCallsMedian": 42,
+      "drawCallsMax": 42,
+      "fps": 57.5,
+      "worstFrameMs": 83,
+      "errors": [],
+      "pageErrors": []
+    },
+    "jpmc desktop": {
+      "q": "cam=-73.9760,40.7560,6,390",
+      "png": "jpmc-desktop.png",
+      "frames": 116,
+      "drawCallsMedian": 31,
+      "drawCallsMax": 31,
+      "fps": 57.5,
+      "worstFrameMs": 66,
+      "errors": [],
+      "pageErrors": []
+    },
+    "owtc desktop": {
+      "q": "cam=-74.0133,40.7131,4,420",
+      "png": "owtc-desktop.png",
+      "frames": 118,
+      "drawCallsMedian": 31,
+      "drawCallsMax": 31,
+      "fps": 58.5,
+      "worstFrameMs": 67,
+      "errors": [],
+      "pageErrors": []
+    },
+    "midtown desktop": {
+      "q": "cam=-73.9800,40.7540,2.4,120",
+      "png": "midtown-desktop.png",
+      "frames": 111,
+      "drawCallsMedian": 31,
+      "drawCallsMax": 31,
+      "fps": 55,
+      "worstFrameMs": 84,
+      "errors": [],
+      "pageErrors": []
+    }
+  }
+}

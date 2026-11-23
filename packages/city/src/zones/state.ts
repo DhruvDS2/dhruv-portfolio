@@ -12,6 +12,7 @@ import { PLACEMENTS, SLAB_MODES, ZONE_LABEL, isPhoneWidth, placeSlab, slabLayout
 import { project } from "../projection"
 import { assignBuildingZones, type ZonePolygons } from "./data"
 import { mapOverlay } from "../travel/overlay"
+import type { CrownBox } from "../scene/labels/crowns"
 
 const N = ZONES.length
 const KEY = "cityZones"
@@ -137,11 +138,17 @@ export interface StepInput {
   layerMatrix: THREE.Matrix4  // the street layer's matrixWorld (both components sit directly in it)
   time: number; delta: number
   frame: number
+  /** Lit landmark crowns on the canvas (CSS px, y down; R1's scene/labels/crowns.ts): no slab sits on one
+   *  (decision 82). */
+  crowns?: readonly CrownBox[]
 }
+const NO_CROWNS: readonly CrownBox[] = []
+let _crowns: readonly CrownBox[] = NO_CROWNS
 
 export function stepZones(s: ZoneScene, f: StepInput) {
   if (s.stamp === f.frame) return
   s.stamp = f.frame
+  _crowns = f.crowns ?? NO_CROWNS
   const rm = s.reducedMotion === true
   const { width, height } = f
   const phone = isPhoneWidth(width)
@@ -218,6 +225,7 @@ function fits(i: number, mode: SlabMode, place: number, phone: boolean, slot: Zo
   const m = phone ? ZONE_LABEL.marginPx.phone : ZONE_LABEL.marginPx.desktop
   if (_box[0] < 0 || _box[1] < m.top || _box[2] > width || _box[3] > height - m.bottom) return false
   if (hit(_box, keepOut, 0)) return false
+  for (const c of _crowns) if (hit(_box, c, 0)) return false // the lit crowns stay clear (decision 82)
   for (const b of _placed) if (hit(_box, b, grow)) return false
   const b = _pool[_placed.length]
   b[0] = _box[0]; b[1] = _box[1]; b[2] = _box[2]; b[3] = _box[3]

@@ -1,0 +1,134 @@
+{
+ "url": "/",
+ "lighthouse": "13.6.0",
+ "formFactor": "mobile",
+ "throttling": "simulate",
+ "cpuSlowdown": 4,
+ "performance": 75,
+ "fcp": "0.9 s",
+ "lcp": "0.9 s",
+ "tbt": "1,240 ms",
+ "si": "2.6 s",
+ "cls": "0",
+ "tti": "7.2 s",
+ "longTasks": [
+  {
+   "url": "/_next/static/chunks/17s2sxopx61_b.js",
+   "start": 6147,
+   "duration": 917
+  },
+  {
+   "url": "/_next/static/chunks/39_j1bdzreq0m.js",
+   "start": 5879,
+   "duration": 268
+  },
+  {
+   "url": "/_next/static/chunks/17s2sxopx61_b.js",
+   "start": 7400,
+   "duration": 191
+  },
+  {
+   "url": "/_next/static/chunks/2dgadcjiv5hfb.js",
+   "start": 5718,
+   "duration": 161
+  },
+  {
+   "url": "/_next/static/chunks/2dgadcjiv5hfb.js",
+   "start": 7064,
+   "duration": 106
+  },
+  {
+   "url": "/_next/static/chunks/turbopack-2u1d16houkiyo.js",
+   "start": 2855,
+   "duration": 94
+  },
+  {
+   "url": "/_next/static/chunks/17s2sxopx61_b.js",
+   "start": 7280,
+   "duration": 94
+  },
+  {
+   "url": "Unattributable",
+   "start": 607,
+   "duration": 62
+  },
+  {
+   "url": "/",
+   "start": 726,
+   "duration": 59
+  },
+  {
+   "url": "/_next/static/chunks/17s2sxopx61_b.js",
+   "start": 7222,
+   "duration": 58
+  }
+ ],
+ "mainThread": [
+  [
+   "Script Evaluation",
+   4398
+  ],
+  [
+   "Other",
+   492
+  ],
+  [
+   "Style & Layout",
+   140
+  ],
+  [
+   "Script Parsing & Compilation",
+   105
+  ],
+  [
+   "Garbage Collection",
+   53
+  ],
+  [
+   "Rendering",
+   50
+  ],
+  [
+   "Parse HTML & CSS",
+   24
+  ]
+ ],
+ "bootup": [
+  {
+   "url": "/_next/static/chunks/2dgadcjiv5hfb.js",
+   "total": 3983,
+   "scripting": 3766,
+   "parse": 53
+  },
+  {
+   "url": "/_next/static/chunks/39_j1bdzreq0m.js",
+   "total": 430,
+   "scripting": 384,
+   "parse": 11
+  },
+  {
+   "url": "Unattributable",
+   "total": 289,
+   "scripting": 10,
+   "parse": 0
+  },
+  {
+   "url": "/",
+   "total": 257,
+   "scripting": 54,
+   "parse": 5
+  },
+  {
+   "url": "/_next/static/chunks/turbopack-2u1d16houkiyo.js",
+   "total": 95,
+   "scripting": 90,
+   "parse": 1
+  },
+  {
+   "url": "/_next/static/chunks/17s2sxopx61_b.js",
+   "total": 88,
+   "scripting": 27,
+   "parse": 4
+  }
+ ]
+}

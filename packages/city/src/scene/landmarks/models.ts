@@ -22,6 +22,8 @@ export interface ModelWindows {
   grid?: readonly [number, number, number]     // (cellM, floorM, strict); default WINDOW_GRID
   boost?: readonly [number, number, number]    // (fromM, toM, brightness ×) for a height range
   warm?: readonly [number, number, number]     // (fromM, toM, amount): faint warm facade lift (ESB top)
+  /** Facade atlas type (shaders/windows.ts FACADE_TYPES): 0 glass (default), 1 masonry, 2 residential. */
+  type?: 0 | 1 | 2
 }
 
 export interface ModelSpec {
@@ -70,13 +72,17 @@ const esb: ModelSpec = {
   name: "Empire State Building",
   roofM: 1250 * FT,
   // Top ~30 floors (72nd and up) lit a little brighter and a touch warmer: the floodlit crown.
-  windows: { density: 1.4, grid: [4, ESB_STOREY, 0], boost: [72 * ESB_STOREY, 1250 * FT, 1.3], warm: [72 * ESB_STOREY, 1050 * FT, 0.07] },
+  windows: { density: 1.4, grid: [4, ESB_STOREY, 0], boost: [72 * ESB_STOREY, 1250 * FT, 1.3], warm: [72 * ESB_STOREY, 1050 * FT, 0.07], type: 1 },
   place: "box",
   lights: [
-    { kind: "flood", color: C.red, intensity: 0.95, y: [72 * ESB_STOREY - 1, 81 * ESB_STOREY + 1], bottom: 1, top: 0.78, piers: [4, 0.3, 0.25], glow: 0.85 },
-    { kind: "flood", color: C.white, intensity: 0.92, y: [81 * ESB_STOREY - 1, ESB_Y86 + 1], bottom: 1, top: 0.82, piers: [4, 0.3, 0.25], glow: 0.7 },
-    { kind: "flood", color: C.blue, intensity: 0.95, y: [ESB_Y86 - 1, ESB_Y_SHAFT + 1], bottom: 1, top: 0.85, glow: 1 },
-    { kind: "spire", color: C.white, intensity: 0.95, y: [ESB_Y_SHAFT, 1454 * FT], base: 0.7, beaconM: 0, blink: false, glow: 0.6 },
+    { kind: "flood", color: C.red, intensity: 1, y: [72 * ESB_STOREY - 1, 81 * ESB_STOREY + 1], bottom: 1, top: 0.85, piers: [4, 0.3, 0.2], glow: 0.85 },
+    { kind: "flood", color: C.white, intensity: 1, y: [81 * ESB_STOREY - 1, ESB_Y86 + 1], bottom: 1, top: 0.88, piers: [4, 0.3, 0.2], glow: 0.7 },
+    { kind: "flood", color: C.blue, intensity: 1, y: [ESB_Y86 - 1, ESB_Y_SHAFT + 1], bottom: 1, top: 0.9, glow: 1 },
+    { kind: "spire", color: C.white, intensity: 1, y: [ESB_Y_SHAFT, 1454 * FT], base: 0.75, beaconM: 0, blink: false, glow: 0.6 },
+    // R1 (REALISM RUN): the floodlit facade: warm-white floodlights from the setback terraces wash the main
+    // shaft (floors 31–72) and the tiers below it, brightest just under each terrace's lights (bottom-bright
+    // per band would need the terrace heights: one band, brighter toward the crown, keeps it simple).
+    { kind: "flood", color: C.flood, intensity: 0.62, y: [21 * ESB_STOREY, 72 * ESB_STOREY - 1], bottom: 0.35, top: 1, piers: [4, 0.3, 0.3], glow: 0 },
   ],
   build(m, fp) {
     const s = ESB_STOREY
@@ -86,9 +92,11 @@ const esb: ModelSpec = {
     m.footprint.push(rect(lotW, lotD, x0))
     tier(lotW, lotD, 0, 5 * s)                         // base, floors 1–5 (W)
     tier(lotW - 2 * 60 * FT, 40, 5 * s, 21 * s)        // 6–21 (W width, P depth)
-    tier(80, 40, 21 * s, 25 * s)                       // 22–25 (P)
-    tier(68, 40, 25 * s, 30 * s)                       // 26–30 (P)
-    tier(58, 40, 30 * s, 72 * s)                       // 31–72, the main shaft (P)
+    m.lit(5, () => {                                   // floodlit (R1)
+      tier(80, 40, 21 * s, 25 * s)                     // 22–25 (P)
+      tier(68, 40, 25 * s, 30 * s)                     // 26–30 (P)
+      tier(58, 40, 30 * s, 72 * s)                     // 31–72, the main shaft (P)
+    })
     m.lit(1, () => tier(40, 29, 72 * s, 81 * s))       // 73–81 (P)              red
     m.lit(2, () => {
       tier(25, 19, 81 * s, 85 * s)                     // 82–85 (P)              white
@@ -128,11 +136,15 @@ const owtc: ModelSpec = {
   roofM: 1368 * FT,
   windows: { density: 1.2 },
   place: "box",
+  // R1 (REALISM RUN, Dhruv: "a lit tower (bright facade edges) + a spire beacon", not the long white streak):
+  // the whole glass taper glows cool white behind vertical mullions, its eight chamfer edges are bright lines,
+  // the parapet is a lit ring, and the spire is a DIM blue-violet (it no longer reads as a white streak; the
+  // reference aerial shows it lit blue/purple) under the white beacon at the tip.
   lights: [
-    { kind: "flood", color: C.ledWhite, intensity: 0.75, y: [OWTC_Y.par - 1, OWTC_Y.par + 6], bottom: 1, top: 1, glow: 0.5 },
-    { kind: "spire", color: C.ledWhite, intensity: 1, y: [OWTC_Y.par + 5, OWTC_Y.tip], base: 0.6, beaconM: 8, blink: true, glow: 1 },
-    { kind: "edge", color: C.ledWhite, intensity: 0.5, y: [OWTC_Y.base, OWTC_Y.roof], dir: 1, widthPx: 1, glow: 0 },
-    { kind: "edge", color: C.ledWhite, intensity: 0.5, y: [OWTC_Y.base, OWTC_Y.roof], dir: -1, widthPx: 1, glow: 0 },
+    { kind: "flood", color: C.ledWhite, intensity: 0.95, y: [OWTC_Y.par - 1, OWTC_Y.par + 6], bottom: 1, top: 1, glow: 0.5 },
+    { kind: "spire", color: C.spireViolet, intensity: 0.72, y: [OWTC_Y.par + 5, OWTC_Y.tip], base: 0.55, beaconM: 8, blink: true, glow: 1 },
+    { kind: "edge", color: C.glassLit, intensity: 0.9, y: [OWTC_Y.base, OWTC_Y.roof], dir: 1, widthPx: 1.5, fill: 0.34, mullions: [3, 0.5], glow: 0 },
+    { kind: "edge", color: C.glassLit, intensity: 0.9, y: [OWTC_Y.base, OWTC_Y.roof], dir: -1, widthPx: 1.5, fill: 0.34, mullions: [3, 0.5], glow: 0 },
   ],
   build(m, fp) {
     const yBase = OWTC_Y.base, yRoof = OWTC_Y.roof, yPar = OWTC_Y.par, yTip = OWTC_Y.tip
@@ -145,7 +157,7 @@ const owtc: ModelSpec = {
     const rx = 0.36 * fp.w, rz = 0.36 * fp.d
     // rect() order is (−,−) (+,−) (+,+) (−,+); T[k] must sit between B[k] and B[k+1].
     const T: P2[] = [[0, -rz], [rx, 0], [0, rz], [-rx, 0]]
-    m.antiprism(B, yBase, T, yRoof, PART.body, [3, 4])        // chamfer edges: lights 3 and 4
+    m.antiprism(B, yBase, T, yRoof, PART.body, [3, 4])        // chamfer edges + the lit glass (lights 3 and 4)
     m.prism(inset(T, 0.97), yRoof, yPar, PART.body)            // glass parapet (W height)
     // Spire: from the roof to 1,776 ft (W); base ring and taper widths (P).
     m.lit(1, () => m.prism(ngon(8, 0.2 * fp.w, 0, 0, Math.PI / 8), yPar, yPar + 5, PART.mast))
@@ -174,7 +186,7 @@ const CHR_Y_CROWN = 65 * CHR_STOREY, CHR_RINGS = 7, CHR_WALL = 0.55
 const chrysler: ModelSpec = {
   name: "Chrysler Building",
   roofM: 925 * FT,
-  windows: { density: 1.0, grid: [4, CHR_STOREY, 0] },
+  windows: { density: 1.0, grid: [4, CHR_STOREY, 0], type: 1 },
   place: "box",
   lights: [
     { kind: "chevron", color: C.goldWhite, intensity: 1, y: [CHR_Y_CROWN, 925 * FT], count: CHR_RINGS, wallFrac: CHR_WALL, thickness: 0.42, fill: 0.35, glow: 1.3 },
@@ -224,11 +236,16 @@ const chrysler: ModelSpec = {
 //     (~3.1 px per metre at that height): the shaft narrows to ~0.78 of the lot and ends ~335 m up;
 //     the crown is three glass pavilions ~20 m wide: east to ~355 m, west to ~371 m, and the
 //     middle one to the 1,301 ft roof with a sloped top carrying the spire.
+// R1 (REALISM RUN, Dhruv: "subtle top lights"): the three crown pavilions glow cool white, brighter toward
+// their tops (a rendering choice for "lit top", not a documented scheme).
 const vanderbilt: ModelSpec = {
   name: "One Vanderbilt",
   roofM: 1301 * FT,
   windows: { density: 1.1 },
   place: "box",
+  lights: [
+    { kind: "flood", color: C.ledWhite, intensity: 0.8, y: [335, 1301 * FT], bottom: 0.4, top: 1, piers: [3, 0.3, 0.4], glow: 0 },
+  ],
   build(m, fp) {
     const W = fp.w, D = fp.d
     m.footprint.push(rect(W, D))
@@ -237,10 +254,12 @@ const vanderbilt: ModelSpec = {
     m.loft(rect(W, D), 0, rect(W * 0.9, D * 0.9), 150, PART.body)
     m.loft(rect(W * 0.87, D * 0.87), 150, rect(W * 0.78, D * 0.78), yShaft, PART.body)
     // Crown pavilions (P), each with a top sloping down toward the south.
-    m.slant(rect(W * 0.38, D * 0.7, W * 0.19, D * 0.03), yShaft, [356, 356, 350, 350], PART.body)
-    m.slant(rect(W * 0.36, D * 0.66, -W * 0.2, -D * 0.02), yShaft, [372, 372, 364, 364], PART.body)
     const mid = rect(W * 0.3, D * 0.52, -W * 0.03, -D * 0.04)
-    m.slant(mid, yShaft, [yRoof, yRoof, yRoof - 14, yRoof - 14], PART.body)
+    m.lit(1, () => {                                                                     // lit pavilions (R1)
+      m.slant(rect(W * 0.38, D * 0.7, W * 0.19, D * 0.03), yShaft, [356, 356, 350, 350], PART.body)
+      m.slant(rect(W * 0.36, D * 0.66, -W * 0.2, -D * 0.02), yShaft, [372, 372, 364, 364], PART.body)
+      m.slant(mid, yShaft, [yRoof, yRoof, yRoof - 14, yRoof - 14], PART.body)
+    })
     // Spire to 1,401 ft (W), on the high (north) edge of the middle pavilion.
     m.loft(rect(2.6, 2.6, -W * 0.03, -D * 0.22), yRoof - 3, rect(0.6, 0.6, -W * 0.03, -D * 0.22), 1401 * FT, PART.mast)
   },
@@ -257,11 +276,17 @@ const vanderbilt: ModelSpec = {
 //     height), plus a sliver with the same height; both are hidden.
 // (D) tower centre: 200 ft (half the block) west of the lot's Park Avenue edge, mid-block N–S.
 // (P) podium heights (about four storeys) and the 57th Street wing's width.
+// R1 (REALISM RUN, Dhruv: "subtle top lights"): the top two 15 ft 6 in bays glow warm white (a band, not a
+// documented lighting scheme: a rendering choice for "lit top"), below the bloom's full strength.
+const P432_TOP = 1396 * FT, P432_BAY = (15 + 6 / 12) * FT
 const p432: ModelSpec = {
   name: "432 Park Avenue",
   roofM: 1396 * FT,
-  windows: { density: 1.1, grid: [(15 + 6 / 12) * FT, (15 + 6 / 12) * FT, 1] },
+  windows: { density: 1.1, grid: [P432_BAY, P432_BAY, 1] },
   place: "box",
+  lights: [
+    { kind: "flood", color: C.topWhite, intensity: 0.85, y: [P432_TOP - 2 * P432_BAY, P432_TOP], bottom: 0.6, top: 1, piers: [P432_BAY, 0.35, 0.5], glow: 0 },
+  ],
   build(m, fp) {
     const side = 93 * FT
     const east = fp.w / 2, north = -fp.d / 2, south = fp.d / 2
@@ -273,7 +298,8 @@ const p432: ModelSpec = {
     m.footprint.push(tower, along56, wing57)
     m.prism(along56, 0, podiumH, PART.body)
     m.prism(wing57, 0, podiumH, PART.body)
-    m.prism(tower, 0, 1396 * FT, PART.grid)
+    m.prism(tower, 0, P432_TOP - 2 * P432_BAY, PART.grid)
+    m.lit(1, () => m.prism(tower, P432_TOP - 2 * P432_BAY, P432_TOP, PART.grid)) // the lit top (R1)
   },
 }
 
@@ -297,7 +323,7 @@ const jpmc: ModelSpec = {
   windows: { density: 1.0 },
   place: "box",
   lights: [
-    { kind: "flood", color: C.ledWhite, intensity: 1, y: [JPMC_TOP * (0.89 + 0.11 * 0.45), JPMC_TOP + 1], bottom: 0.5, top: 1, piers: [3, 0.28, 0.5], glow: 0.6 }, // the largest lit surface: a smaller glow share keeps its bloom soft
+    { kind: "flood", color: C.ledWhite, intensity: 1, y: [JPMC_TOP * (0.89 + 0.11 * 0.45), JPMC_TOP + 1], bottom: 0.75, top: 0.92, piers: [3, 0.28, 0.4], glow: 0.6 }, // R1: brighter, so it reads (and blooms) at the overview
   ],
   build(m, fp) {
     const W = fp.w, D = fp.d
@@ -340,7 +366,7 @@ const flatironPlan: P2[] = [
 const flatiron: ModelSpec = {
   name: "Flatiron Building",
   roofM: 285 * FT,
-  windows: { density: 1.3, grid: [4, (285 * FT) / 20, 0] },
+  windows: { density: 1.3, grid: [4, (285 * FT) / 20, 0], type: 1 },
   place: { longEdge: [flatironPlan[1], flatironPlan[2]] },
   build(m) {
     m.footprint.push(flatironPlan)

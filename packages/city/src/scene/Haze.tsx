@@ -34,6 +34,10 @@ const SIL_ALPHA = 0.4        // × SCOPE.haze.maxOpacity at the edge (0.14)
 const LIGHT_CSS_PX = 1.5     // → round(× dpr) device px, never under 1
 const DAY_LIGHT_SHARE = 0.15 // share of lights still on by day
 const DAY_LIGHT_DIM = 0.6    // their alpha × this by day
+// R1 (REALISM RUN): at night the far shores read as a carpet of lights in the reference aerials: × this alpha
+// (0.35 → ~0.84) and a brighter range than the facade windows' old one.
+const NIGHT_LIGHT_K = 2.4
+const NIGHT_BRIGHT = [0.72, 1.0] as const
 
 export interface HazeData {
   count: number
@@ -132,14 +136,15 @@ const lightVertex = /* glsl */ `
 `
 const lightFragment = /* glsl */ `
   uniform vec3 uWarm; uniform vec3 uCool; uniform float uCoolShare; uniform vec2 uBright;
-  uniform float uOpacity; uniform float uDay; uniform float uDayDim;
+  uniform float uOpacity; uniform float uDay; uniform float uDayDim; uniform float uNightK; uniform vec2 uNightBright;
   varying float vA;
   varying vec2 vSeed;
   #include <fog_pars_fragment>
   void main() {
     if (vA <= 0.002) discard;
-    vec3 c = mix(uWarm, uCool, step(vSeed.x, uCoolShare)) * mix(uBright.x, uBright.y, vSeed.y);
-    gl_FragColor = vec4(c, uOpacity * vA * mix(1.0, uDayDim, uDay));
+    vec2 br = mix(uNightBright, uBright, uDay);
+    vec3 c = mix(uWarm, uCool, step(vSeed.x, uCoolShare)) * mix(br.x, br.y, vSeed.y);
+    gl_FragColor = vec4(c, min(1.0, uOpacity * vA * mix(uNightK, uDayDim, uDay)));
     #include <fog_fragment>
   }
 `
@@ -198,6 +203,7 @@ function build(h: HazeData): Built {
       ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog),
       uVScale, uPointPx, uFadeM, uDay: themeUniforms.uDay,
       uDayShare: { value: DAY_LIGHT_SHARE }, uDayDim: { value: DAY_LIGHT_DIM },
+      uNightK: { value: NIGHT_LIGHT_K }, uNightBright: { value: new THREE.Vector2(...NIGHT_BRIGHT) },
       uOpacity: { value: SCOPE.haze.maxOpacity },
       uWarm: { value: srgb(WINDOWS.warm) }, uCool: { value: srgb(WINDOWS.cool) },
       uCoolShare: { value: WINDOWS.coolShare }, uBright: { value: new THREE.Vector2(...WINDOWS.brightness) },

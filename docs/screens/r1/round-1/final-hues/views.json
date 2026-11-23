@@ -1,0 +1,42 @@
+{
+  "suite": "views",
+  "base": "http://localhost:3471",
+  "gpu": "ANGLE (Apple, ANGLE Metal Renderer: Apple M2, Unspecified Version)",
+  "extra": "",
+  "when": "2026-11-23T06:46:12.169Z",
+  "captures": {
+    "overview desktop": {
+      "q": "",
+      "png": "overview-desktop.png",
+      "frames": 121,
+      "drawCallsMedian": 31,
+      "drawCallsMax": 31,
+      "fps": 60,
+      "worstFrameMs": 17,
+      "errors": [],
+      "pageErrors": []
+    },
+    "times-sq desktop": {
+      "q": "cam=-73.9855,40.7580,5",
+      "png": "times-sq-desktop.png",
+      "frames": 120,
+      "drawCallsMedian": 31,
+      "drawCallsMax": 31,
+      "fps": 59.5,
+      "worstFrameMs": 34,
+      "errors": [],
+      "pageErrors": []
+    },
+    "wall-st desktop": {
+      "q": "cam=-74.0091,40.7068,5",
+      "png": "wall-st-desktop.png",
+      "frames": 121,
+      "drawCallsMedian": 39,
+      "drawCallsMax": 39,
+      "fps": 60,
+      "worstFrameMs": 17,
+      "errors": [],
+      "pageErrors": []
+    }
+  }
+}

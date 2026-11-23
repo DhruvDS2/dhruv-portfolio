@@ -56,7 +56,7 @@ export const MARKER_STYLE = {
   color: COLORS.marker,   // teal #4FD1B5
   colorDay: THEME_SCENE.light.marker, // deep teal on the light land (≥ 3:1)
   sizePx: 6,              // square, CSS px, pixel-snapped
-  liftPx: 5,              // marker centre above the roof point (its bottom edge 2px above the tip)
+  liftPx: 9,              // marker centre above the roof point: its bottom edge 6 px above the tip, clear of a lit beacon (R1: One WTC)
   renderOrder: 40,
   pulse: {
     color: "#D82233",     // 1 2 3 red (GTFS); hard-edged ring, no glow

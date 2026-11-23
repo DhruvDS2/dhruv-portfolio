@@ -32,6 +32,8 @@ import { COLORS, ZONES, ZONE_STYLE } from "../constants"
 import { edgeSegments, loadCoast, loadZones, tintTriangles, zoneAt, zoneIndex, type ZonePolygons } from "./data"
 import { ZONE_ORDER, slabAt, slabBoxesYUp, stepZones, zoneScene, type ZoneScene } from "./state"
 import { THEME_SCENE, themeUniforms } from "../theme"
+import { viewCamera } from "../view"
+import { crownObstacles } from "../scene/labels/crowns"
 
 const DAY = THEME_SCENE.light
 
@@ -359,10 +361,13 @@ export function Zones({ url, reducedMotion, onOpen, focus = null }: ZonesProps) 
     if (!mesh) return
     const parent = mesh.parent ?? mesh
     parent.updateWorldMatrix(true, false)
-    state.camera.updateMatrixWorld()
+    // The camera that draws the frame (decision 77: the perspective map camera, view.ts); r3f's own otherwise.
+    const cam = viewCamera() ?? state.camera
+    cam.updateMatrixWorld()
     stepZones(zs, {
-      camera: state.camera, width: state.size.width, height: state.size.height,
+      camera: cam, width: state.size.width, height: state.size.height,
       layerMatrix: parent.matrixWorld, time: state.clock.elapsedTime, delta, frame: state.gl.info.render.frame,
+      crowns: crownObstacles(state.scene),
     })
 
     const u = tintMat.uniforms

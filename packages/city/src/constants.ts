@@ -37,7 +37,9 @@ export const LAYERS = { gapDefault: 550, gapMin: 0, gapMax: 800 } as const // br
 
 // Vertical exaggeration: the shader draws heightMetres × verticalScale × UNITS_PER_METRE.
 // Final default is a Gate 1 question (2 / 4 / 6).
-export const VERTICAL = { scaleDefault: 4.0, min: 1, max: 8 } as const
+// Decision 81 (Dhruv, Nov 23): 1.5× real height for day AND night (was 4.0, for the old orthographic look); the
+// perspective camera (decision 77) gives the depth the exaggeration used to fake. ?vs= still overrides for comparisons.
+export const VERTICAL = { scaleDefault: 1.5, min: 1, max: 8 } as const
 
 export const ZOOM = { maxOverCore: 6, marginPct: 0.08 } as const // brief: marginPct 0.10; code ships FIT_MARGIN 1.08
 
@@ -217,7 +219,7 @@ export const PLATFORM = {
   tactileEdgeM: 0.6,                          // the yellow edge strip
 } as const
 /** Night bloom (decision 65): threshold-based, night only. Tuning (R1). */
-export const BLOOM = { param: "bloom", aliasParam: "landmarkGlow", threshold: 0.8, intensity: 0.9, radius: 0.55, nightOnly: true } as const
+export const BLOOM = { param: "bloom", aliasParam: "landmarkGlow", threshold: 0.78, intensity: 2.2, radius: 0.7, nightOnly: true } as const
 /** Night window density (R1 tuning): Midtown/FiDi 55–70% lit, elsewhere lower. */
 export const NIGHT = { windowsLitCore: 0.62, windowsLitElse: 0.42 } as const
 /** Committed asset budgets (decision 66). */

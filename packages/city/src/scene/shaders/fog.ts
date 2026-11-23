@@ -27,6 +27,8 @@ import { getTheme, onTheme } from "../../theme"
 
 /** Tuning (lane C2): fog factor 0 at depth focus + near × dTop, 1 at focus + far × dTop. */
 export const FOG = { near: 0.25, far: 2.6 } as const
+/** Tuning (R1): perspective cameras: fog from near × to far × the camera's distance to its focus. */
+export const FOG_PERSP = { near: 1.1, far: 4.5 } as const
 // → the ground at the top edge of the screen is (1 − near) / (far − near) ≈ 32% fogged.
 
 export const FOG_PARS_VERTEX = "#include <fog_pars_vertex>"
@@ -62,6 +64,16 @@ export function SceneFog() {
     const fog = scene.fog
     if (!(fog instanceof THREE.Fog)) return
     const o = camera as THREE.OrthographicCamera
+    if ((camera as THREE.PerspectiveCamera).isPerspectiveCamera) {
+      // R1 (decision 77, perspective aerial): fog by view depth from the focus distance, so the city fades into
+      // the horizon haze (NightSky.tsx at night) instead of ending at a hard edge.
+      const f = camera.userData.focus
+      _pos.setFromMatrixPosition(camera.matrixWorld)
+      const d = f instanceof THREE.Vector3 ? _pos.distanceTo(f) : 3000
+      fog.near = d * FOG_PERSP.near
+      fog.far = d * FOG_PERSP.far
+      return
+    }
     if (!o.isOrthographicCamera) return
     camera.getWorldDirection(_dir)
     const sinP = Math.max(0.15, Math.abs(_dir.y))

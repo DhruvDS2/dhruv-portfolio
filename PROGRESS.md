@@ -2,6 +2,43 @@
 
 Newest first. One line per meaningful change; link PRs once the repo is on GitHub.
 
+## 2026-11-23: REALISM RUN, checkpoint (refreshed after every merge / JUDGE verdict; last refresh 01:25)
+- **Where things are:** `master` frozen at 0ae6e65 (changes only with Dhruv's approval). Everything is on the integration branch `next` (worktree `.worktrees/dp-int`; preview `npm run start -w @dhruv/web -- -p 3200` after `npm run check`). Brief: `docs/REALISM-RUN.md`; decisions #65–82 in `docs/gates/decisions.md`; run log `docs/gates/queue-1122.md`; previous gate `docs/gates/city-final.md`.
+- **Dhruv's calls this run:**
+  - #77: the map camera becomes a perspective aerial (35° FOV).
+  - #81: buildings at 1.5× real height, day and night (was 4×).
+  - #73: data.ny.gov allowed for the MTA entrances.
+  - #74: the reference photos stay local-only.
+- **Merged into `next`:**
+  - Phase 0 contracts.
+  - view.ts (#78).
+  - **R3 platform** + its round-1 fixes (#79, #82).
+  - **R2 day** (#80): NYC 2018 orthoimagery, ROOF chunk, day PBR buildings, SE sun + shadows, sky.
+  - **R1 night** (#82): 62% / 42% lit windows, NightBloom, avenue glow by road class, lit landmarks, parks.bin (13,182 trees, 3,768 lamps) + blue-grey water, NightSky.
+  - `npm run data` now runs streets → parks → platforms → platform-textures; every output rebuilds byte-identical offline; `sharp` 0.35.5 is a root devDependency.
+- **Launch blocker (#80):** the orthoimagery is CC BY 4.0, so the site must credit "Aerial imagery © City of New York (OTI), 2018, CC BY 4.0" (DEPLOY.md §2.6).
+- **JUDGE verdicts so far** (`lane/judge`, `docs/gates/judge/`):
+  - round 0: 11 of 11 FAIL (pre-realism baseline);
+  - platform round 1: FAIL, close (13 of 20 parts pass), so R3 fixed it, now merged, awaiting round 2;
+  - day round 1: 3 of 4 PASS; D3 shadows FAIL (cast at 2× height they lay ~1 km bands across the Hudson);
+  - night round 1: pending.
+  - Side-by-sides are local-only (`docs/gates/judge/sbs/`).
+- **In flight:**
+  - JUDGE: night round 1 (R1's captures `docs/screens/r1/round-1/`) and platform round 2 (`docs/screens/r3/round-2/`).
+  - R2 round 2: no cast shadows on water and ≤ 30% on land, casters at the drawn height, sharper roofs (4096² desktop), distance haze instead of the blob fade, moving onto R1's `registerDayBuildingsMaterial`.
+  - R4 (`lane/r4-train`, not merged): the perspective map camera, map ↔ platform camera, an R142/R160 train, platform navigation in travelTo, arc-length timing, slabs avoiding lit crowns.
+- **Next:**
+  1. The JUDGE's verdicts → fixes (max 3 rounds per lane, then escalate).
+  2. Merge R4, then JUDGE motion round 1 plus the perspective obliques for day and night.
+  3. Recapture everything at 1.5×.
+  4. The realism gate: side-by-side grid, night + day MP4s (home → About platform → train to Projects → Exit), perf + Lighthouse, the JUDGE's final checklist.
+- **Open for Dhruv:** content `[PLACEHOLDER]`s; the domain; where the CC BY credit sits; approving `next` → `master`.
+- **To resume:** `git log next` in dp-int, `git log next..lane/<lane>` for each lane, and `.worktrees/.devserver.lock/owner` (one dev server at a time, never port 3200). Then continue with **Next**.
+- **Log:**
+  - R1 night: windows, bloom, avenues, landmarks, parks + water; 31 draw calls overview, ≤ 48 in a trip, 60 fps desktop, 48–60 fps at 390×844.
+  - R2 day: 1,523 ortho tiles (25.2 MB) in one instanced draw; 23 draw calls at rest; 60 fps; Lighthouse mobile 94 by day.
+  - R3 platform: 9 draw calls, 60 fps.
+
 ## 2026-11-22 (single-session recovery + GO WIDE): integration branch `next`
 - **R3 platform (realism run):** each section's station platform in 3D under its real MTA entrance (i9wp-a4ja, data.ny.gov, decision 73): tile + mosaic band + name tablet, black signs with GTFS bullets, red Exit with the real street, green columns with yellow/black bases, fluorescent strips, the yellow edge, track bed (rails, ties, third rail); ambientCG CC0 textures 1.09 MB; posters (the page content), the LED board (other sections) and Exit as DOM over getPlatformRect; 9 draw calls when shown, 0 hidden; 60 fps.
 - **P3 QA:** a11y both themes, 52/52 tests, verify passes.

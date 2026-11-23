@@ -14,8 +14,9 @@ export const MOSAIC_UV = {
   band: { u0: 0, u1: 1, v0: 1 - MOSAIC.bandH / 1024, v1: 1 },
   tablet: { u0: 0, u1: 1, v0: 1 - MOSAIC_HEIGHT / 1024, v1: 1 - MOSAIC.bandH / 1024 },
 } as const
-export const SIGN_CELLS = 8 // cell 0 = white, cells 1… = bullets
+export const SIGN_CELLS = 8 // cell 0 = white, cells 1–6 = bullets, cell 7 = the tactile edge tile
 export const signCellUV = (k: number) => ({ u0: k / SIGN_CELLS + 0.002, u1: (k + 1) / SIGN_CELLS - 0.002, v0: 0.004, v1: 0.996 })
+export const TACTILE_UV = signCellUV(SIGN_CELLS - 1)
 
 const FONT = `"Inter Tight", "Helvetica Neue", Helvetica, Arial, sans-serif`
 
@@ -110,7 +111,21 @@ export function signAtlas(bullets: readonly { label: string; color: string }[]):
   c.width = cell * SIGN_CELLS; c.height = cell
   const g = c.getContext("2d")!
   g.fillStyle = "#ffffff"; g.fillRect(0, 0, cell, cell)
-  bullets.slice(0, SIGN_CELLS - 1).forEach((b, i) => {
+  // The tactile edge tile (0.54 m square on the platform): safety yellow with 10 × 10 truncated domes ~5 cm apart,
+  // their relief baked in (lit top-left, shaded bottom-right), and a little wear.
+  {
+    const x0 = (SIGN_CELLS - 1) * cell, n = 10, step = cell / n
+    g.fillStyle = "#E8B800"; g.fillRect(x0, 0, cell, cell)
+    for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) {
+      const cx = x0 + (i + 0.5) * step, cy = (j + 0.5) * step, r = step * 0.33
+      g.fillStyle = "rgba(60, 40, 0, 0.35)"; g.beginPath(); g.arc(cx + 1.2, cy + 1.2, r, 0, Math.PI * 2); g.fill()
+      g.fillStyle = "#F2C61A"; g.beginPath(); g.arc(cx, cy, r, 0, Math.PI * 2); g.fill()
+      g.fillStyle = "rgba(255, 245, 200, 0.55)"; g.beginPath(); g.arc(cx - r * 0.3, cy - r * 0.3, r * 0.38, 0, Math.PI * 2); g.fill()
+    }
+    g.fillStyle = "rgba(70, 55, 20, 0.10)"
+    for (let k = 0; k < 40; k++) { const h1 = hash(k, 7), h2 = hash(k, 11); g.fillRect(x0 + h1 * cell, h2 * cell, 3 + h1 * 6, 2) }
+  }
+  bullets.slice(0, SIGN_CELLS - 2).forEach((b, i) => {
     const x = (i + 1) * cell
     g.fillStyle = "#000000"; g.fillRect(x, 0, cell, cell) // the sign's black around the disc
     g.fillStyle = b.color
