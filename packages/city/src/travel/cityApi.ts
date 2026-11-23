@@ -1,6 +1,8 @@
 // The CityApi <City> exposes through its ref (React 19 ref-as-prop + useImperativeHandle).
 //
-//   real (T2)     getTravelPath, setRidePose, resetView, flyTo("home")
+//   real (T2)     getTravelPath, resetView, flyTo("home")
+//   real (C4)     setTripPose (travel/TripLayer.tsx: layer split, ride, rejoin + swoop); setRidePose is a
+//                 deprecated no-op (T2's descend/ride camera was replaced, docs/CITY-FINAL-RUN.md)
 //   real (S1)     getLabelRect, frameBand, setRenderRegion, setDivePose (travel/dive.ts), plus two extras
 //                 not in the frozen CityApi yet (CityDiveExtras: getStationRect, setDiveStation;
 //                 docs/handoffs/s1-to-i.md #1)
@@ -10,13 +12,13 @@
 import type { RefObject } from "react"
 import type { CityApi, ProjectStation, SubwayData } from "../types"
 import { getTravelPath, type TravelIndex } from "./data"
-import { setRidePose, type RideState } from "./RideLayer"
+import { setTripPose, type TripState } from "./TripLayer"
 import {
   frameBand, labelRect, setDivePose, setDiveStation, setRenderRegion, stationRect, type CityDiveExtras, type DiveState,
 } from "./dive"
 
 export interface CityApiDeps {
-  ride: RideState
+  trip: TripState
   dive: DiveState
   travel: RefObject<TravelIndex | null>
   subway: RefObject<SubwayData | null>
@@ -25,7 +27,7 @@ export interface CityApiDeps {
 
 const resetView = () => window.dispatchEvent(new CustomEvent("city:reset-view"))
 
-export function createCityApi({ ride, dive, travel, subway, projects }: CityApiDeps): CityApi & CityDiveExtras {
+export function createCityApi({ trip, dive, travel, subway, projects }: CityApiDeps): CityApi & CityDiveExtras {
   return {
     flyTo(id) {
       if (id === "home") resetView()
@@ -43,8 +45,8 @@ export function createCityApi({ ride, dive, travel, subway, projects }: CityApiD
     getTravelPath(from, to) {
       return getTravelPath(travel.current, from, to, { subway: subway.current, projects: projects.current })
     },
-    setRidePose(path, pose) { setRidePose(ride, path, pose) },
-    setTripPose() {},                                 // STUB(C4): city final run trip choreography
+    setRidePose() { /* deprecated (city final run): T2's descend/ride camera is gone; use setTripPose */ },
+    setTripPose(path, pose) { setTripPose(trip, path, pose) },
     travelTo() { return Promise.resolve() },         // STUB(T4): the one master timeline
   }
 }

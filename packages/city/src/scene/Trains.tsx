@@ -5,7 +5,7 @@ import type { SubwayData } from "../types"
 import { FRAMING } from "../constants"
 import { RIBBON_MAX_LIFT, devXray, ribbonWidth, useDefaultZoom, type RibbonWidth, type RoutePath } from "./SubwayLines"
 import { SUBWAY_FADE_GLSL, srgbOf } from "./subwayStyle"
-import { entrancePulses } from "./Entrances"
+import { themeUniforms } from "../theme"
 
 // Train lights on L1 (v1 part 4, CITY-BUILD C5): small elongated pulses that run
 // along the subway ribbons, each inside its own route's bundled lane.
@@ -20,14 +20,14 @@ import { entrancePulses } from "./Entrances"
 //            in screen px along the path's right-hand normal, as in the ribbon shader.
 //   motion   ping-pong along each route's longest GTFS shape; trapezoid speed profile;
 //            0.5 s stops at the major interchanges; express routes 1.4× faster.
-//   link     when a train's centre passes under an entrance station, Entrances.tsx
-//            brightens that entrance for ~1 s (entrancePulses).
 //   cost     ONE InstancedMesh (one draw call). Per train and frame the CPU writes 7
 //            path samples into a small float texture; the vertex shader extrudes them.
 //            Refs only, no React state. Not mounted at all under reduced motion.
-//   ride     (lane T2) `dim`: per ribbon rank, the same array the ribbons dim with, so other
-//            lines' trains dim with their lines during a ride. createTrainMesh() is shared with
-//            the ride's lead light (travel/RideLayer.tsx), so both are the same look.
+//   trips    (city final run, C4) `opacity`: the network's shared opacity uniform (the ribbons'
+//            own, travel/TripLayer.tsx). 0 at rest: the mesh is hidden and no samples are written
+//            (the timetable clock keeps running). The trip's lead light (travel/TripLayer.tsx
+//            RouteDraw) takes this look: trainColor(), TRAIN_LOOK. The entrance link went with the
+//            entrances (decision 51).
 
 // ── timetable (pure) ─────────────────────────────────────────────────────────
 // Train lines (paths, stops, timetables) are built in scene/trainLines.ts (pure; the subway
@@ -98,7 +98,6 @@ export const SAMPLES = 7         // along the train: front, middle, rear, then 4
 export const TEXELS = SAMPLES * 2 // per sample: (x, z, tx, tz) and (lane, u, 0, 0)
 export const SAMPLE_U = [0, 0.5, 1, 1.5, 2, 2.5, 3] as const  // 0…1 train, 1…3 tail
 export const TRAIN_LOOK = { trainM: TRAIN_M, tailLengths: TAIL_LENGTHS } as const
-const MAX_RANKS = 32             // = SubwayLines MAX_ROUTES (ribbon ranks)
 const WHITE_MIX = 0.4            // Dhruv: route colour mixed 40% toward white
 export const HEAD_ALPHA = 0.9    // kept dim: the ribbon shows through a touch
 export const TAIL_ALPHA = 0.5    // tail starts at this and eases to 0
@@ -108,9 +107,8 @@ const LIFT = RIBBON_MAX_LIFT + 2.0e-5
 const vertexShader = /* glsl */ `
   attribute float aTrain;            // instance: texture row
   attribute vec3 aColor;             // instance: sRGB
-  attribute float aRank;             // instance: ribbon rank (uDim index)
   uniform highp sampler2D uSamples;  // RGBA32F, ${TEXELS} × max trains
-  uniform float uDim[${MAX_RANKS}];             // ride dimming per rank (1 = full)
+  uniform float uOpacity;            // the network's opacity (0 at rest)
   uniform vec2 uViewport;            // CSS px
   uniform float uHalf;               // half the train width, px (half the ribbon core)
   uniform float uSpacing;            // lane spacing, px (ribbonWidth().spacing)
@@ -118,7 +116,6 @@ const vertexShader = /* glsl */ `
   varying float vU;
   varying vec3 vColor;
   varying float vFade;
-  varying float vDim;
   ${SUBWAY_FADE_GLSL}
   void main() {
     int k = int(position.x + 0.5);
@@ -138,21 +135,20 @@ const vertexShader = /* glsl */ `
     vU = q.y;
     vColor = aColor;
     vFade = subwayFade((modelMatrix * vec4(p.x, 0.0, p.y, 1.0)).xz);
-    vDim = uDim[int(aRank + 0.5)];
   }
 `
 // sRGB straight out, like the ribbons (subwayStyle.ts).
 const fragmentShader = /* glsl */ `
   uniform float uHeadAlpha;
   uniform float uTailAlpha;
+  uniform float uOpacity;
   varying float vU;
   varying vec3 vColor;
   varying float vFade;
-  varying float vDim;
   ${SUBWAY_FADE_GLSL}
   void main() {
     float t = clamp((vU - 1.0) * 0.5, 0.0, 1.0);
-    float a = (vU <= 1.0 ? uHeadAlpha : uTailAlpha * (1.0 - t) * (1.0 - t)) * vDim;
+    float a = (vU <= 1.0 ? uHeadAlpha : uTailAlpha * (1.0 - t) * (1.0 - t)) * uOpacity;
     if (a < 0.004) discard;
     gl_FragColor = vec4(subwayFadeMix(vColor, vFade), a);
   }
@@ -182,15 +178,11 @@ function samplePath(p: RoutePath, s: number, out: Float32Array, o: number) {
   out[o + 4] = p.lane[lo] + (p.lane[lo + 1] - p.lane[lo]) * t
 }
 
-/** Rank-indexed dim array at full strength (no ride). */
-export const fullDim = () => new Float32Array(MAX_RANKS).fill(1)
-
 /**
  * The train-light mesh: ONE InstancedMesh for up to `count` trains, the sample texture it reads and
- * that texture's data (TEXELS × 4 floats per train). Shared by the ambient trains and the ride's
- * lead light. `dim` (per ribbon rank) is referenced, not copied: write into it to dim.
+ * that texture's data (TEXELS × 4 floats per train). `opacity` is referenced, not copied.
  */
-export function createTrainMesh(count: number, dim: Float32Array = fullDim()) {
+export function createTrainMesh(count: number, opacity: { value: number } = { value: 1 }) {
   const max = Math.max(1, count)
   const g = new THREE.BufferGeometry()
   const pos = new Float32Array(SAMPLES * 2 * 3), idx: number[] = []
@@ -202,7 +194,6 @@ export function createTrainMesh(count: number, dim: Float32Array = fullDim()) {
   g.setIndex(idx)
   g.setAttribute("aTrain", new THREE.InstancedBufferAttribute(Float32Array.from({ length: max }, (_, i) => i), 1))
   g.setAttribute("aColor", new THREE.InstancedBufferAttribute(new Float32Array(max * 3), 3))
-  g.setAttribute("aRank", new THREE.InstancedBufferAttribute(new Float32Array(max), 1))
   const data = new Float32Array(TEXELS * 4 * max)
   const texture = new THREE.DataTexture(data, TEXELS, max, THREE.RGBAFormat, THREE.FloatType)
   texture.magFilter = texture.minFilter = THREE.NearestFilter
@@ -222,7 +213,8 @@ export function createTrainMesh(count: number, dim: Float32Array = fullDim()) {
       uLift: { value: devXray() ? 0.5 : 0 },
       uHeadAlpha: { value: HEAD_ALPHA },
       uTailAlpha: { value: TAIL_ALPHA },
-      uDim: { value: dim },
+      uOpacity: opacity,
+      uDay: themeUniforms.uDay,
     },
   })
   const mesh = new THREE.InstancedMesh(g, material, max)
@@ -232,13 +224,13 @@ export function createTrainMesh(count: number, dim: Float32Array = fullDim()) {
   return { mesh, texture, data, material }
 }
 
-function TrainLights({ subway, dim }: { subway: SubwayData; dim?: Float32Array }) {
+function TrainLights({ subway, opacity }: { subway: SubwayData; opacity?: { value: number } }) {
   const lines = useMemo(() => trainLines(subway), [subway])
   const max = useMemo(() => lines.reduce((a, l) => a + l.trains, 0), [lines])
   const mobile = useThree(s => s.size.width < FRAMING.mobileBreakpointPx)
   const trains = useMemo(() => placeTrains(lines, mobile), [lines, mobile])
 
-  const { mesh, texture, data } = useMemo(() => createTrainMesh(max, dim), [max, dim])
+  const { mesh, texture, data } = useMemo(() => createTrainMesh(max, opacity), [max, opacity])
   useEffect(() => () => {
     mesh.geometry.dispose()
     ;(mesh.material as THREE.Material).dispose()
@@ -249,9 +241,8 @@ function TrainLights({ subway, dim }: { subway: SubwayData; dim?: Float32Array }
   // Per-train colours for the current set (desktop or mobile).
   useEffect(() => {
     const col = mesh.geometry.getAttribute("aColor") as THREE.InstancedBufferAttribute
-    const rank = mesh.geometry.getAttribute("aRank") as THREE.InstancedBufferAttribute
-    trains.forEach((tr, i) => { col.array.set(trainColor(tr.line.path.color), i * 3); rank.array[i] = tr.line.path.rank })
-    col.needsUpdate = rank.needsUpdate = true
+    trains.forEach((tr, i) => { col.array.set(trainColor(tr.line.path.color), i * 3) })
+    col.needsUpdate = true
     mesh.count = trains.length
   }, [mesh, trains])
 
@@ -260,12 +251,14 @@ function TrainLights({ subway, dim }: { subway: SubwayData; dim?: Float32Array }
   const st = useMemo<State>(() => ({ c: 0, dir: 1, speed: 0, x: 0 }), [])
   const sample = useMemo(() => new Float32Array(5), [])
   const time = useRef(0)
-  const prevC = useRef<Float64Array>(new Float64Array(0))
 
-  useFrame(({ camera, size, scene, clock }, delta) => {
+  useFrame(({ camera, size }, delta) => {
     if (!trains.length) return
     // Own clock: resuming after an off-screen pause continues where it stopped.
     time.current += Math.min(delta, 0.1)
+    const shown = !opacity || opacity.value > 0.002
+    mesh.visible = shown
+    if (!shown) return
     const zoom = (camera as THREE.OrthographicCamera).zoom || 1
     const zf = zoom / defaultZoom(camera)
     const w = ribbonWidth(zf, size.width, width)
@@ -275,10 +268,6 @@ function TrainLights({ subway, dim }: { subway: SubwayData; dim?: Float32Array }
     u.uSpacing.value = w.spacing
     const len = (TRAIN_M * w.scale) / zf          // world length: screen length grows like the ribbon width
 
-    if (prevC.current.length !== trains.length) prevC.current = new Float64Array(trains.length).fill(NaN)
-    const prev = prevC.current
-    const pulses = entrancePulses(scene)
-    const linkOk = delta < 0.2                      // no flood of pulses after a stall
     for (let i = 0; i < trains.length; i++) {
       const tr = trains[i], line = tr.line, path = line.path
       locate(line, time.current + tr.phase, st)
@@ -290,15 +279,6 @@ function TrainLights({ subway, dim }: { subway: SubwayData; dim?: Float32Array }
         data[o] = sample[0]; data[o + 1] = sample[1]; data[o + 2] = sample[2]; data[o + 3] = sample[3]
         data[o + 4] = sample[4]; data[o + 5] = SAMPLE_U[k]
       }
-      // Entrance link: the train's centre crossed a station since the last frame.
-      const c0 = prev[i]
-      if (linkOk && !Number.isNaN(c0) && c0 !== st.c) {
-        const a = Math.min(c0, st.c), b = Math.max(c0, st.c), S = line.passS
-        let lo = 0, hi = S.length
-        while (lo < hi) { const m = (lo + hi) >> 1; if (S[m] <= a) lo = m + 1; else hi = m }
-        for (let j = lo; j < S.length && S[j] <= b; j++) pulses.set(line.passIds[j], clock.elapsedTime)
-      }
-      prev[i] = st.c
     }
     texture.needsUpdate = true
   })
@@ -307,15 +287,15 @@ function TrainLights({ subway, dim }: { subway: SubwayData; dim?: Float32Array }
 }
 
 /**
- * Train lights along the subway ribbons (one draw call). Mount inside the L1 group.
- * Under reduced motion nothing is rendered and entrances stay static.
+ * Train lights along the subway ribbons (one draw call while shown). Mount inside the L1 group.
+ * Under reduced motion nothing is rendered (and no trip runs).
  * PERF-RUN item 4 (part 6): the trains start at the first idle moment after the scene appears,
  * so their mesh, textures and program never land in the frame that first draws the map.
  */
-export function Trains({ subway, reducedMotion = false, dim }: { subway: SubwayData; reducedMotion?: boolean; dim?: Float32Array }) {
+export function Trains({ subway, reducedMotion = false, opacity }: { subway: SubwayData; reducedMotion?: boolean; opacity?: { value: number } }) {
   const [go, setGo] = useState(false)
   useEffect(() => (reducedMotion ? undefined : whenIdle(() => setGo(true), 1500)), [reducedMotion])
-  return reducedMotion || !go ? null : <TrainLights subway={subway} dim={dim} />
+  return reducedMotion || !go ? null : <TrainLights subway={subway} opacity={opacity} />
 }
 
 // Dev/report helper: the timetable summary (route, trains, speed, stops).
