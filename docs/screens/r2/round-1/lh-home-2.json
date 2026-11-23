@@ -4,141 +4,136 @@
  "formFactor": "mobile",
  "throttling": "simulate",
  "cpuSlowdown": 4,
- "performance": 80,
+ "performance": 94,
  "fcp": "0.9 s",
  "lcp": "0.9 s",
- "tbt": "840 ms",
- "si": "2.2 s",
+ "tbt": "300 ms",
+ "si": "1.9 s",
  "cls": "0",
- "tti": "6.9 s",
+ "tti": "6.3 s",
  "longTasks": [
   {
    "url": "/_next/static/chunks/39_j1bdzreq0m.js",
-   "start": 6173,
-   "duration": 536
-  },
-  {
-   "url": "/",
-   "start": 892,
-   "duration": 186
+   "start": 5941,
+   "duration": 303
   },
   {
    "url": "/_next/static/chunks/34yx77j-sfh-o.js",
-   "start": 6818,
-   "duration": 183
+   "start": 5781,
+   "duration": 160
   },
   {
    "url": "/",
-   "start": 1124,
-   "duration": 179
+   "start": 807,
+   "duration": 125
+  },
+  {
+   "url": "/",
+   "start": 683,
+   "duration": 124
   },
   {
    "url": "/_next/static/chunks/34yx77j-sfh-o.js",
-   "start": 5979,
-   "duration": 171
-  },
-  {
-   "url": "Unattributable",
-   "start": 722,
-   "duration": 136
+   "start": 6289,
+   "duration": 103
   },
   {
    "url": "/_next/static/chunks/turbopack-2u1d16houkiyo.js",
-   "start": 2962,
-   "duration": 126
+   "start": 3064,
+   "duration": 93
   },
   {
    "url": "/_next/static/chunks/34yx77j-sfh-o.js",
-   "start": 7310,
-   "duration": 105
+   "start": 6644,
+   "duration": 88
+  },
+  {
+   "url": "/_next/static/chunks/17s2sxopx61_b.js",
+   "start": 6445,
+   "duration": 84
+  },
+  {
+   "url": "/_next/static/chunks/17s2sxopx61_b.js",
+   "start": 6573,
+   "duration": 71
   },
   {
    "url": "Unattributable",
-   "start": 622,
-   "duration": 100
+   "start": 608,
+   "duration": 53
   },
   {
    "url": "/_next/static/chunks/17s2sxopx61_b.js",
-   "start": 7151,
-   "duration": 97
-  },
-  {
-   "url": "/_next/static/chunks/17s2sxopx61_b.js",
-   "start": 7042,
-   "duration": 67
-  },
-  {
-   "url": "/_next/static/chunks/17s2sxopx61_b.js",
-   "start": 6709,
-   "duration": 61
+   "start": 6392,
+   "duration": 53
   }
  ],
  "mainThread": [
   [
    "Script Evaluation",
-   3227
+   2796
   ],
   [
    "Other",
-   924
+   526
   ],
   [
    "Style & Layout",
-   433
+   253
   ],
   [
    "Script Parsing & Compilation",
-   114
+   107
   ],
   [
    "Garbage Collection",
-   94
-  ],
-  [
-   "Parse HTML & CSS",
-   56
+   51
   ],
   [
    "Rendering",
-   48
+   46
+  ],
+  [
+   "Parse HTML & CSS",
+   35
   ]
  ],
  "bootup": [
   {
    "url": "/_next/static/chunks/34yx77j-sfh-o.js",
-   "total": 2150,
-   "scripting": 1964,
-   "parse": 48
-  },
-  {
-   "url": "/_next/static/chunks/39_j1bdzreq0m.js",
-   "total": 771,
-   "scripting": 701,
-   "parse": 12
+   "total": 2214,
+   "scripting": 1983,
+   "parse": 46
   },
   {
    "url": "/",
-   "total": 770,
-   "scripting": 210,
-   "parse": 5
+   "total": 484,
+   "scripting": 133,
+   "parse": 4
+  },
+  {
+   "url": "/_next/static/chunks/39_j1bdzreq0m.js",
+   "total": 471,
+   "scripting": 439,
+   "parse": 12
   },
   {
    "url": "Unattributable",
-   "total": 702,
-   "scripting": 29,
+   "total": 275,
+   "scripting": 12,
    "parse": 0
   },
   {
    "url": "/_next/static/chunks/turbopack-2u1d16houkiyo.js",
-   "total": 128,
-   "scripting": 119,
+   "total": 94,
+   "scripting": 89,
    "parse": 1
   },
   {
-   "url": "/_next/static/chunks/0oa99p2hfidqb.js",
-   "total": 109,
-   "scripting": 81,
-   "parse": 9
+   "url": "/_next/static/chunks/17s2sxopx61_b.js",
+   "total": 85,
+   "scripting": 23,
+   "parse": 4
   }
  ]
 }

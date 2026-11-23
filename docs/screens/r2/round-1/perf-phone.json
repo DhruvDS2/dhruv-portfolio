@@ -2,9 +2,9 @@
  {
   "view": "overview",
   "vp": "phone",
-  "drawnMs": 521,
-  "callsMedian": 24,
-  "callsMax": 24,
+  "drawnMs": 540,
+  "callsMedian": 23,
+  "callsMax": 23,
   "fps": 60,
   "errors": [
    "warning: THREE.Clock: This module has been deprecated. Please use THREE.Timer instead.",
@@ -14,9 +14,9 @@
  {
   "view": "overview-bloom0",
   "vp": "phone",
-  "drawnMs": 548,
-  "callsMedian": 24,
-  "callsMax": 24,
+  "drawnMs": 441,
+  "callsMedian": 23,
+  "callsMax": 23,
   "fps": 60,
   "errors": [
    "warning: THREE.Clock: This module has been deprecated. Please use THREE.Timer instead.",
@@ -26,9 +26,9 @@
  {
   "view": "timessq",
   "vp": "phone",
-  "drawnMs": 691,
-  "callsMedian": 37,
-  "callsMax": 37,
+  "drawnMs": 488,
+  "callsMedian": 36,
+  "callsMax": 36,
   "fps": 60,
   "errors": [
    "warning: THREE.Clock: This module has been deprecated. Please use THREE.Timer instead.",
@@ -38,9 +38,9 @@
  {
   "view": "wallst",
   "vp": "phone",
-  "drawnMs": 543,
-  "callsMedian": 31,
-  "callsMax": 31,
+  "drawnMs": 496,
+  "callsMedian": 30,
+  "callsMax": 30,
   "fps": 60,
   "errors": [
    "warning: THREE.Clock: This module has been deprecated. Please use THREE.Timer instead.",
@@ -50,9 +50,9 @@
  {
   "view": "centralpark",
   "vp": "phone",
-  "drawnMs": 720,
-  "callsMedian": 37,
-  "callsMax": 37,
+  "drawnMs": 500,
+  "callsMedian": 36,
+  "callsMax": 36,
   "fps": 60,
   "errors": [
    "warning: THREE.Clock: This module has been deprecated. Please use THREE.Timer instead.",
@@ -62,9 +62,9 @@
  {
   "view": "piers",
   "vp": "phone",
-  "drawnMs": 555,
-  "callsMedian": 31,
-  "callsMax": 31,
+  "drawnMs": 489,
+  "callsMedian": 30,
+  "callsMax": 30,
   "fps": 60,
   "errors": [
    "warning: THREE.Clock: This module has been deprecated. Please use THREE.Timer instead.",
