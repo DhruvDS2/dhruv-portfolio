@@ -36,6 +36,11 @@ METHOD
      ground pixels at 40.75 N) covering whole z14 tiles around the scope + MARGIN_M: for every mosaic
      pixel, Mercator -> lon/lat -> State Plane (LCC forward, Snyder 1987 eq. 15-1..15-10) -> bilinear
      sample. The mosaic is a disk-backed numpy memmap (RGBA, alpha = has data).
+  2b. Water grade (a colour grade on the real pixels, documented, not invented data): the 4th band is
+     near-infrared, which water absorbs. Where NIR / mean(R, G) < WATER_RATIO and the pixel is brighter
+     than WATER_LUM (tower shadows are dark in every band; both smooth), the pixel is
+     scaled by WATER_TINT toward the dark blue-green the rivers read as in clear-morning aerials (the 2018
+     flight's water is a flat grey-green); wakes, waves and piers keep their texture.
   3. Feather the data edge (FEATHER_M) so the imagery fades into the scene's day ground fill.
   4. z16..z14 by 2x2 alpha-weighted averaging.
   5. Write {z}/{x}/{y}.webp: z17 only on tiles within Z17_PAD_M of the scope polygon (bounds.json clip),
@@ -64,6 +69,9 @@ MARGIN_M = 2600     # z14/z15 coverage around the scope bbox (the imagery ends s
 Z16_PAD_M = 900     # z16 tiles within this distance of the scope polygon
 Z17_PAD_M = 160     # z17 tiles within this distance of the scope polygon (the piers, the river edge)
 FEATHER_M = 320     # the data edge fades out over this distance
+WATER_RATIO = (0.62, 0.42)  # NIR / mean(R, G): above the first = land, below the second = water
+WATER_TINT = (0.70, 0.90, 1.04)  # × R, G, B on water
+WATER_LUM = (45, 70)        # ... and only where the pixel is this bright (0–255): shadows are dark in all bands
 FADE_M = (1500, 2500)  # and everything fades out between these distances from the scope polygon (into the haze)
 SURROUND_M = 2600   # outer-borough tiles fetched within this distance of the scope polygon
 SURROUND = [  # (dataset id, expected name, expected zip): NYC OTI 2018 orthoimagery, CC BY 4.0
@@ -332,7 +340,7 @@ def cmd_tiles(args):
         # Decode at resolution level 2 (1/4 size, 2 ft pixels; Manhattan, for z17) or 3 (4 ft; the outer
         # boroughs, only ever written at z16 and coarser).
         im.reduce = level
-        src = np.asarray(im.convert("RGBA"))[:, :, :3].astype(np.float32)
+        src = np.asarray(im.convert("RGBA")).astype(np.float32)  # R, G, B, NIR
         sh, sw = src.shape[:2]
         step = px_ft * w0 / sw
         gxs, gys = np.meshgrid(np.arange(bx0, bx1) + ox + 0.5, np.arange(by0, by1) + oy + 0.5)
@@ -347,8 +355,15 @@ def cmd_tiles(args):
         v = np.clip(v, 0, sh - 1.001)
         iu, iv = u.astype(np.int32), v.astype(np.int32)
         fu, fv = (u - iu)[..., None], (v - iv)[..., None]
-        c = (src[iv, iu] * (1 - fu) * (1 - fv) + src[iv, iu + 1] * fu * (1 - fv)
-             + src[iv + 1, iu] * (1 - fu) * fv + src[iv + 1, iu + 1] * fu * fv)
+        c4 = (src[iv, iu] * (1 - fu) * (1 - fv) + src[iv, iu + 1] * fu * (1 - fv)
+              + src[iv + 1, iu] * (1 - fu) * fv + src[iv + 1, iu + 1] * fu * fv)
+        c = c4[..., :3]
+        ratio = c4[..., 3] / (0.5 * (c[..., 0] + c[..., 1]) + 1.0)
+        wm = np.clip((WATER_RATIO[0] - ratio) / (WATER_RATIO[0] - WATER_RATIO[1]), 0, 1)
+        lum = 0.2126 * c[..., 0] + 0.7152 * c[..., 1] + 0.0722 * c[..., 2]
+        wm = wm * np.clip((lum - WATER_LUM[0]) / (WATER_LUM[1] - WATER_LUM[0]), 0, 1)  # not the towers' shadows (dark in every band)
+        wm = (wm * wm * (3 - 2 * wm))[..., None]
+        c = c * (1 - wm + wm * np.array(WATER_TINT, np.float32))
         block = mosaic[by0:by1, bx0:bx1]
         block[ok, :3] = np.clip(c[ok] + 0.5, 0, 255).astype(np.uint8)
         block[ok, 3] = 255

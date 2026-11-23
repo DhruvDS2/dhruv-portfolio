@@ -155,25 +155,28 @@ const DAY_FRAGMENT_MAP = /* glsl */ `
         r2Rough = mix(0.1, 0.5, frame);
         r2Metal = mix(0.55, 0.1, frame);
       } else {
-        // MASONRY: brick, stone or panel wall with punched windows.
+        // MASONRY: brick, stone or panel wall with punched windows. The textures give the wall its grain
+        // (luminance detail around 1, contrast halved), the class tint its colour (JUDGE round 0: tan / brown /
+        // brick about #8A7560 #A08770 #7A5A48, limestone about #B8AE9C).
         vec2 uv = vec2(s, realY);
-        vec3 wall;
+        vec3 tint;
+        float detail;
         float cell;
+        const vec3 LUM = vec3(0.2126, 0.7152, 0.0722);
         if (kind < 0.5) {
-          vec3 t = texture2D(uBrickMap, uv / 3.2).rgb;
-          wall = t * mix(vec3(0.95, 0.92, 0.9), vec3(1.25, 1.18, 1.1), jit);        // red-brown brick, lighter or darker
+          detail = dot(texture2D(uBrickMap, uv / 3.2).rgb, LUM) / 0.057;
+          tint = jit < 0.35 ? vec3(0.48, 0.35, 0.28) : jit < 0.7 ? vec3(0.54, 0.40, 0.31) : vec3(0.43, 0.33, 0.28); // #7A5A48 …
           cell = 3.4;
         } else if (kind < 1.5) {
-          vec3 t = texture2D(uStoneMap, uv / 6.0).rgb;
-          float l = dot(t, vec3(0.333)) / 0.33;                                       // the texture as detail
-          wall = r2Lin(mix(vec3(0.80, 0.72, 0.60), vec3(0.74, 0.70, 0.64), jit)) * l; // limestone / beige brick
+          detail = dot(texture2D(uStoneMap, uv / 6.0).rgb, LUM) / 0.095;
+          tint = jit < 0.5 ? vec3(0.72, 0.68, 0.61) : vec3(0.63, 0.53, 0.44);                                    // #B8AE9C, #A08770
           cell = 3.0;
         } else {
-          vec3 t = texture2D(uPanelMap, uv / 9.0).rgb;
-          float l = dot(t, vec3(0.333)) / 0.36;
-          wall = r2Lin(mix(vec3(0.80, 0.78, 0.74), vec3(0.70, 0.66, 0.60), jit)) * l;
+          detail = dot(texture2D(uPanelMap, uv / 9.0).rgb, LUM) / 0.125;
+          tint = jit < 0.5 ? vec3(0.76, 0.74, 0.70) : vec3(0.54, 0.46, 0.38);                                    // light panel, #8A7560
           cell = 2.8;
         }
+        vec3 wall = r2Lin(tint * mix(0.9, 1.1, jit2)) * clamp(mix(1.0, detail, 0.5), 0.6, 1.4);
         float bay = s / cell;
         float win = r2Pulse(bay, 0.22, 0.56, fwidth(bay)) * r2Pulse(fy, 0.28, 0.5, dS.y);
         win *= step(1.0, fy);                                                         // no windows on the ground floor

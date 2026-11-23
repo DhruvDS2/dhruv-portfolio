@@ -13,8 +13,10 @@
 //           crawl while zooming). Close-ups get sharp shadows, the overview soft ones.
 //   Fill    THREE.HemisphereLight (sky / ground), calibrated with the sun so that sunlit flat ground returns
 //           the orthoimagery at its own brightness (config.ts).
-//   Sky     scene.background = a small vertical gradient texture (DAY.sky → the fog's day haze at the
-//           bottom), drawn by three behind everything (one draw call).
+//   Sky     scene.background, drawn by three behind everything (one draw call). Perspective camera (decision
+//           77: the aerial has a horizon): an equirectangular gradient by elevation, zenith blue → bluish-white
+//           → the fog's day haze at the horizon and below, so the far ground fades into the same tone as the
+//           sky meets it (the Google Earth oblique). Orthographic: a screen-space vertical gradient (no horizon).
 import { useEffect, useLayoutEffect, useMemo, useRef } from "react"
 import { useFrame, useThree } from "@react-three/fiber"
 import * as THREE from "three"
@@ -25,6 +27,26 @@ import { GROUND_POINTS, groundRect, type GroundRect } from "./view"
 
 const _p = new THREE.Vector3()
 const _m = new THREE.Matrix4()
+
+/** Equirectangular sky by elevation (v = 0.5 is the horizon): sampled by view direction, so it holds a horizon. */
+function skyDome(): THREE.Texture {
+  const c = document.createElement("canvas")
+  c.width = 4
+  c.height = 512
+  const g = c.getContext("2d")!
+  const grad = g.createLinearGradient(0, 0, 0, 512) // canvas top = zenith (v = 1 after the default flipY)
+  grad.addColorStop(0, DAY.sky.zenith)
+  grad.addColorStop(0.32, DAY.sky.top)
+  grad.addColorStop(0.44, DAY.sky.mid)
+  grad.addColorStop(0.5, THEME.light.haze)
+  grad.addColorStop(1, THEME.light.haze)
+  g.fillStyle = grad
+  g.fillRect(0, 0, 4, 512)
+  const t = new THREE.CanvasTexture(c)
+  t.colorSpace = THREE.SRGBColorSpace
+  t.mapping = THREE.EquirectangularReflectionMapping
+  return t
+}
 
 function skyTexture(): THREE.Texture {
   const c = document.createElement("canvas")
@@ -71,9 +93,10 @@ export function DayLights({ maxHeightM, verticalScale, nightBackground }: {
     const hemi = new THREE.HemisphereLight(DAY.hemi.sky, DAY.hemi.ground, DAY.hemi.intensity)
     hemi.visible = false
     const sky = skyTexture()
-    return { sun, hemi, sky }
+    const dome = skyDome()
+    return { sun, hemi, sky, dome }
   }, [phone])
-  useEffect(() => () => { parts.sun.dispose(); parts.sky.dispose() }, [parts])
+  useEffect(() => () => { parts.sun.dispose(); parts.sky.dispose(); parts.dome.dispose() }, [parts])
   useEffect(() => { if (location.search.includes("r2debug")) (window as unknown as { __r2: unknown }).__r2 = { ...parts, gl, scene } }, [parts, gl, scene]) // R2-DEBUG
 
   // Shadows on, once: three's PCF (soft with shadow.radius). Only the day materials are lit, and they are
@@ -89,11 +112,12 @@ export function DayLights({ maxHeightM, verticalScale, nightBackground }: {
 
   const st = useRef({ g: { minX: 0, maxX: 0, minZ: 0, maxZ: 0 } as GroundRect, fp: new Float64Array(GROUND_POINTS * 2), dir: new THREE.Vector3(), size: 0 })
   useFrame(({ camera }) => {
-    const { sun, hemi, sky } = parts
+    const { sun, hemi, sky, dome } = parts
     const day = themeUniforms.uDay.value > 0.5
-    if (wasDay.current !== day) {
+    const bg = day ? ((camera as THREE.PerspectiveCamera).isPerspectiveCamera ? dome : sky) : night
+    if (wasDay.current !== day || (day && scene.background !== bg)) {
       wasDay.current = day
-      scene.background = day ? sky : night
+      scene.background = bg
     }
     sun.visible = hemi.visible = day
     if (!day) return
