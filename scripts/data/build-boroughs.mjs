@@ -1,52 +1,35 @@
 #!/usr/bin/env node
 /**
  * build-boroughs.mjs
- * Input:  data-raw/boroughs.geojson
- * Output: apps/web/public/data/boroughs.json
- * Dataset: NYC Open Data Borough Boundaries ID: gthc-hcne (fetch.mjs; the old 7t3b-ywvw note
- *   was stale). Fields as downloaded (checked 2026-11-22, lane SI): borocode ("1".."5", text),
- *   boroname, shape_area, shape_leng; every geometry is a MultiPolygon. The lowercase names
- *   weren't matched before, so boroughs.json had no `name` (BoroughOutline.name is required);
- *   the old capitalised names stay as a fallback.
- * All 5 boroughs are land, Staten Island included (4 polygons): every polygon's outer ring,
- *   simplified at 50 m. City.tsx sizes the planes from these rings (lane SI).
+ * Input:  data-raw/boroughs.geojson, data-raw/scope-streets.geojson (through bounds.mjs buildScope())
+ * Output: apps/web/public/data/boroughs.json   the land the planes draw (Boroughs.tsx) and size from
+ *                                             (City.tsx landRect)
+ *         apps/web/public/data/bounds.json     ScopeBounds (bounds.mjs writeBounds(); written here too,
+ *                                             so the existing `npm run data` line keeps it fresh)
+ * Dataset: NYC Open Data Borough Boundaries ID: gthc-hcne (fetch.mjs). Fields as downloaded (checked
+ *   2026-11-22, lane SI): borocode ("1".."5", text), boroname, shape_area, shape_leng; every geometry is
+ *   a MultiPolygon. The old capitalised names stay as a fallback.
+ *
+ * Scope (city final run, decision 1; lane C1, Nov 22): only the rendered scope is land now: ONE ring,
+ *   Manhattan (borocode "1") main island south of the 110th St centerline, exactly bounds.json's clip
+ *   (4 m coast, 0.1 m rounding; no further simplification, so the land tint and the buildings' clip
+ *   are the same polygon). The other four boroughs, Manhattan north of 110th and the other islands
+ *   (lane SI's 5-borough land, 50 m rings) are gone; beyond the edge is the haze (haze.mjs).
+ *   Output keeps BoroughData's shape: { boroughs: [{ id: "1", name, rings: [ring] }] }, ring open.
  */
 import { readFile, writeFile, mkdir } from "fs/promises"
 import path from "path"
-import { project as projectLonLat } from "./projection.mjs"
+import { buildScope, writeBounds } from "./bounds.mjs"
 const ROOT = new URL("../../", import.meta.url).pathname
-function project([lon, lat]) { return projectLonLat(lon, lat) }
-function simplify(pts, tol) {
-  if (pts.length < 3) return pts
-  let maxD = 0, idx = 0
-  const [ax, ay] = pts[0], [bx, by] = pts[pts.length-1]
-  const dx = bx-ax, dy = by-ay, len = Math.hypot(dx,dy)
-  for (let i = 1; i < pts.length-1; i++) {
-    const d = len < 1e-9 ? Math.hypot(pts[i][0]-ax, pts[i][1]-ay)
-      : Math.abs(dx*(ay-pts[i][1]) - (ax-pts[i][0])*dy) / len
-    if (d > maxD) { maxD = d; idx = i }
-  }
-  if (maxD > tol) {
-    const l = simplify(pts.slice(0, idx+1), tol)
-    const r = simplify(pts.slice(idx), tol)
-    return [...l.slice(0,-1), ...r]
-  }
-  return [pts[0], pts[pts.length-1]]
-}
 const raw = JSON.parse(await readFile(path.join(ROOT, "data-raw/boroughs.geojson"), "utf8"))
-const boroughs = []
-for (const f of raw.features) {
-  const id = f.properties.borocode || f.properties.BoroCode
-  const name = f.properties.boroname || f.properties.BoroName || f.properties.boro_name
-  const rings = []
-  const coords = f.geometry.type === "Polygon" ? [f.geometry.coordinates] : f.geometry.coordinates
-  for (const poly of coords) {
-    const outer = poly[0].map(project)
-    rings.push(simplify(outer, 50))
-  }
-  boroughs.push({ id: String(id), name, rings })
-}
+const f = raw.features.find(f => String(f.properties.borocode || f.properties.BoroCode) === "1")
+if (!f) { console.error("no Manhattan (borocode 1) in data-raw/boroughs.geojson"); process.exit(1) }
+const name = f.properties.boroname || f.properties.BoroName || f.properties.boro_name
+const scope = await buildScope()
+const boroughs = [{ id: "1", name, rings: [scope.bounds.clip] }]
 const out = path.join(ROOT, "apps/web/public/data")
 await mkdir(out, { recursive: true })
-await writeFile(path.join(out, "boroughs.json"), JSON.stringify({ boroughs }))
-console.log(`Wrote ${boroughs.length} boroughs`)
+const json = JSON.stringify({ boroughs })
+await writeFile(path.join(out, "boroughs.json"), json)
+console.log(`Wrote 1 borough (${name}, the scope: ${scope.bounds.clip.length} vertices), ${(json.length / 1024).toFixed(1)} KB`)
+await writeBounds()

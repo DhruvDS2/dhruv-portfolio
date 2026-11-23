@@ -4,7 +4,8 @@
  *
  *   node scripts/data/fetch.mjs                          # everything (what `npm run data` runs)
  *   node scripts/data/fetch.mjs --only buildings,boroughs # just these sources
- *     sources: buildings (Manhattan), outer (Bronx/Brooklyn/Queens/Staten Island), boroughs, gtfs
+ *     sources: buildings (Manhattan), haze (outer-borough towers, the haze field only), boroughs, gtfs,
+ *              scope (the 110th St centerline, bounds.mjs)
  *
  * Datasets verified 2026-11-20 (URLs re-verified live):
  *   NYC Building Footprints  ID: 5zhs-2jue (Socrata)  Height field: height_roof (feet)
@@ -40,25 +41,43 @@
  * so Manhattan's record order in city.bin barely moves, and :id makes ties stable across pages):
  *   buildings.geojson        Manhattan, all footprints: base_bbl like '1%'
  *                            (45,172 rows on 2026-11-21; 10,000 per page)
- *   buildings-outer.geojson  Bronx, Brooklyn, Queens, Staten Island scenery (v1 part 5 + lane SI,
- *                            rules in outer.mjs): borough 2/3/4/5 AND (height_roof ≥ 98 ft  OR
- *                            (inside that borough's full-detail box AND height_roof ≥ 65 ft)).
- *                            Staten Island has no box, so it's only the ≥ 98 ft branch. The
- *                            server filter is a SUPERSET (98 ft < 30 m, 65 ft < 20 m, within_box
- *                            tests the polygon, not its centroid); build-city.mjs applies the
- *                            exact rule. Only the columns build/stats use. (3,269 rows on
- *                            2026-11-21 without Staten Island; 1,000 per page.)
+ *   buildings-outer.geojson  the HAZE source since lane C1 (city final run, decision 1: the outer
+ *                            boroughs aren't rendered any more; haze.mjs turns their towers into the
+ *                            out-of-focus "more city" beyond the scope). The query is v1 part 5 +
+ *                            lane SI's outer-borough download, unchanged so the file (and haze.bin)
+ *                            rebuild byte-identically: borough 2/3/4/5 AND (height_roof ≥ 98 ft OR
+ *                            (inside that borough's full-detail box AND height_roof ≥ 65 ft)), the
+ *                            boxes and floors below (were scripts/data/outer.mjs, deleted by C1).
+ *                            Only the columns build-city/haze use. (3,309 rows on 2026-11-22; 1,000
+ *                            per page.)
+ *   scope-streets.geojson    the 110th St centerline (NYC Street Centerline inkn-q76z), bounds.mjs
+ *                            fetchScopeStreets(); dataset id and fields in bounds.mjs's header.
+ *
+ * Retired by lane C1: the outer boroughs + Staten Island as rendered scenery (city.bin, boroughs.json,
+ * subway.json are cropped to Manhattan south of 110th St; decision 46).
  */
 import { mkdir, writeFile } from "fs/promises"
 import { execSync } from "child_process"
 import path from "path"
-import { OUTER_BOROUGHS, FULL_DETAIL_BOXES, OUTER_MIN_HEIGHT_M, FULL_DETAIL_MIN_HEIGHT_M } from "./outer.mjs"
+import { fetchScopeStreets } from "./bounds.mjs"
+
+// The haze source query (v1 part 5 + lane SI's outer-borough rules; outer.mjs until lane C1).
+// Borough codes = base_bbl's first digit (2 Bronx, 3 Brooklyn, 4 Queens, 5 Staten Island).
+const HAZE_BOROUGHS = [2, 3, 4, 5]
+const HAZE_MIN_HEIGHT_M = 30          // towers ≥ 30 m everywhere
+const HAZE_BOX_MIN_HEIGHT_M = 20      // ≥ 20 m inside the full-detail boxes
+// Downtown Brooklyn: 40.680–40.705 N, −74.005…−73.970 (the Brooklyn Bridge Park piers whole);
+// Long Island City: 40.735–40.757 N, −73.965…−73.925 (Hunters Point South at −73.9615…−73.9604).
+const HAZE_BOXES = [
+  { name: "Downtown Brooklyn", borough: 3, south: 40.68, north: 40.705, west: -74.005, east: -73.97 },
+  { name: "Long Island City", borough: 4, south: 40.735, north: 40.757, west: -73.965, east: -73.925 },
+]
 
 const ROOT = new URL("../../", import.meta.url).pathname
 const RAW = path.join(ROOT, "data-raw")
 await mkdir(RAW, { recursive: true })
 
-const SOURCES = ["buildings", "outer", "boroughs", "gtfs"]
+const SOURCES = ["buildings", "haze", "boroughs", "gtfs", "scope"]
 const onlyArg = process.argv.indexOf("--only")
 const only = onlyArg >= 0 ? (process.argv[onlyArg + 1] ?? "").split(",").filter(Boolean) : SOURCES
 for (const s of only) if (!SOURCES.includes(s)) { console.error(`unknown source "${s}" (use ${SOURCES.join(", ")})`); process.exit(1) }
@@ -111,17 +130,16 @@ if (only.includes("buildings")) {
   await downloadPaged({ where: "base_bbl like '1%'", pageSize: 10000, dest: path.join(RAW, "buildings.geojson") })
 }
 
-if (only.includes("outer")) {
-  // Feet thresholds rounded DOWN (a superset): build-city.mjs applies the exact metres rule.
+if (only.includes("haze")) {
+  // Feet thresholds rounded DOWN (98 ft < 30 m, 65 ft < 20 m): the same server-side superset as part 5.
   const ft = (m) => Math.floor(m / 0.3048)
-  const borough = OUTER_BOROUGHS.map(b => `starts_with(base_bbl,'${b}')`).join(" OR ")
+  const borough = HAZE_BOROUGHS.map(b => `starts_with(base_bbl,'${b}')`).join(" OR ")
   // within_box(col, top-left lat, top-left lon, bottom-right lat, bottom-right lon)
   const inBox = (b) => `within_box(the_geom, ${b.north}, ${b.west}, ${b.south}, ${b.east})`
-  const boxes = FULL_DETAIL_BOXES.map(b =>
-    `(starts_with(base_bbl,'${b.borough}') AND ${inBox(b)}` +
-    (FULL_DETAIL_MIN_HEIGHT_M > 0 ? ` AND height_roof >= ${ft(FULL_DETAIL_MIN_HEIGHT_M)})` : ")")).join(" OR ")
+  const boxes = HAZE_BOXES.map(b =>
+    `(starts_with(base_bbl,'${b.borough}') AND ${inBox(b)} AND height_roof >= ${ft(HAZE_BOX_MIN_HEIGHT_M)})`).join(" OR ")
   await downloadPaged({
-    where: `(${borough}) AND (height_roof >= ${ft(OUTER_MIN_HEIGHT_M)} OR ${boxes})`,
+    where: `(${borough}) AND (height_roof >= ${ft(HAZE_MIN_HEIGHT_M)} OR ${boxes})`,
     select: "the_geom, base_bbl, bin, name, height_roof, feature_code",
     pageSize: 1000,
     dest: path.join(RAW, "buildings-outer.geojson"),
@@ -144,4 +162,5 @@ if (only.includes("gtfs")) {
   await mkdir(path.join(RAW, "gtfs"), { recursive: true })
   execSync(`unzip -o "${path.join(RAW, "gtfs.zip")}" -d "${path.join(RAW, "gtfs")}"`, { stdio: "inherit" })
 }
+if (only.includes("scope")) await fetchScopeStreets()
 console.log("Done. Run build-city.mjs, build-subway.mjs, build-boroughs.mjs next.")
