@@ -194,3 +194,26 @@ export const THEME = {
 /** Decision 6: a SOFT glow on these four crowns ONLY (the one exception to RULES' no-glow). ?landmarkGlow=0 turns it off. */
 export const LANDMARK_GLOW = { param: "landmarkGlow", defaultOn: true, ids: ["esb", "owtc", "jpmc", "chrysler"] } as const
 
+// ── REALISM RUN (docs/REALISM-RUN.md). FROZEN names (Phase 0, Nov 22, 2026); values marked "tuning" belong
+// to the named lane, which records changes in its handoff. ──
+/** Navigation model (decision 68). Seconds. */
+export const NAV = {
+  mode: "platform" as "platform" | "split",  // ?travel=split brings back C4's layer split (dormant)
+  toPlatform: { dive: 1.2, stairs: 1.1 },    // tuning (R4): one continuous move map → entrance → down the stairs
+  train: { arrive: 1.9, doors: 0.55, doorClip: 0.75 }, // arrive = decel into the platform; doorClip = next platform grows from the door rect
+  exit: { stairs: 0.9, pullOut: 1.1 },       // tuning (R4): up the stairs, then out to the overview
+  phoneScale: 0.8,
+} as const
+/** The platform scene (R3). Metres (scene units = metres). Real IRT/BMT side platforms run ~150 m (8–10 cars). */
+export const PLATFORM = {
+  lengthM: 150, widthM: 9, depthM: 11,       // depth below street to the platform floor (tuning: R3)
+  stairWidthM: 2.2, ceilingM: 3.6,
+  tactileEdgeM: 0.6,                          // the yellow edge strip
+} as const
+/** Night bloom (decision 65): threshold-based, night only. Tuning (R1). */
+export const BLOOM = { param: "bloom", aliasParam: "landmarkGlow", threshold: 0.8, intensity: 0.9, radius: 0.55, nightOnly: true } as const
+/** Night window density (R1 tuning): Midtown/FiDi 55–70% lit, elsewhere lower. */
+export const NIGHT = { windowsLitCore: 0.62, windowsLitElse: 0.42 } as const
+/** Committed asset budgets (decision 66). */
+export const ASSET_BUDGET = { orthoMB: 30, texturesMB: 12 } as const
+

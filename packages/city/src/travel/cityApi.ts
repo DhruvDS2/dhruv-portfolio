@@ -47,6 +47,9 @@ export function createCityApi({ trip, dive, travel, subway, projects }: CityApiD
     },
     setRidePose() { /* deprecated (city final run): T2's descend/ride camera is gone; use setTripPose */ },
     setTripPose(path, pose) { setTripPose(trip, path, pose) },
+    setPlatformPose() {},                             // STUB(R4): realism run map ↔ platform
+    setTrainPose() {},                                // STUB(R4): realism run train arrival
+    getPlatformRect() { return null },                // STUB(R3/R4): realism run platform regions
     travelTo() { return Promise.resolve() },         // STUB(T4): the one master timeline
   }
 }

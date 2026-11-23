@@ -5,6 +5,6 @@ export { themeUniforms, getTheme, setTheme, onTheme, palette } from "./theme"
 export { LANDMARKS } from "./data/landmarks"
 export type {
   CityProps, CityApi, SectionId, SectionDef, LandmarkDef, ZoneDef, ZoneRings, ProjectStation, TransitionPhase, ScreenRect,
-  DivePose, TravelTarget, TravelLeg, TravelPath, RideStation, TravelData, RidePose, TripPose, ThemeName, ScopeBounds,
+  DivePose, TravelTarget, TravelLeg, TravelPath, RideStation, TravelData, RidePose, TripPose, ThemeName, ScopeBounds, PlatformDef, PlatformsData, PlatformPose, TrainPose,
   BuildingRecord, SubwayData, BoroughData,
 } from "./types"

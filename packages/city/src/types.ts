@@ -72,6 +72,25 @@ export interface RidePose { descend: number; ride: number }
 /** One trip's progress, 0..1 each, already eased by the master timeline (decision 4: SEPARATE → RIDE → REJOIN/SWOOP). */
 export interface TripPose { separate: number; ride: number; rejoin: number }
 export type ThemeName = "dark" | "light"
+
+// REALISM RUN (docs/REALISM-RUN.md). FROZEN contract (Phase 0, Nov 22, 2026).
+/** One section's station in 3D (public/data/platforms.json, lane R3): street entrance → stairs → platform,
+ *  in scene units (shared projection; y up, street level = 0, the platform below it). Real locations: the
+ *  section's GTFS station (RIDE_STATIONS) and its nearest real street entrance. */
+export interface PlatformDef {
+  id: SectionId
+  stopId: string            // GTFS parent stop
+  name: string              // GTFS stop_name (the station sign)
+  routes: string[]          // GTFS route_ids serving it (the sign's bullets)
+  entrance: { x: number; z: number; heading: number }            // street-level stair top; heading = descent direction (rad, scene)
+  stairs: { top: [number, number, number]; bottom: [number, number, number]; widthM: number }
+  platform: { x: number; y: number; z: number; heading: number; lengthM: number; widthM: number } // centre at floor level; heading = track direction
+}
+export interface PlatformsData { platforms: PlatformDef[] }
+/** Map → platform progress, 0..1 each, eased by the master timeline (R4): dive to the entrance, then down the stairs onto the platform. */
+export interface PlatformPose { dive: number; stairs: number }
+/** Section → section on the platform (R4): the train arrives (decel), then its doors open. */
+export interface TrainPose { arrive: number; doors: number }
 /** public/data/bounds.json (C1): the rendered scope, Manhattan from the Battery to 110th St, in scene units. */
 export interface ScopeBounds {
   clip: [number, number][]           // the clip polygon (Manhattan ∩ south of the 110th St centerline), scene [x, z], open ring
@@ -104,8 +123,16 @@ export interface CityApi {
   /** Called every frame by the master timeline: descend → ride along `path`, lead train light, line dimming. */
   /** @deprecated City final run: replaced by setTripPose (C4). */
   setRidePose(path: TravelPath, pose: Readonly<RidePose>): void
-  /** City final run (C4): every frame of a trip, from the master timeline: layer split, ride, rejoin + swoop. No tween of its own. */
+  /** City final run (C4): every frame of a trip, from the master timeline: layer split, ride, rejoin + swoop. No tween of its own.
+   *  Realism run: dormant behind ?travel=split. */
   setTripPose(path: TravelPath, pose: Readonly<TripPose>): void
+  // Realism run (R3/R4). All pose setters are called every frame by the master timeline; no tweens of their own.
+  /** Map ↔ platform: dive to `id`'s street entrance, then down the stairs (pose 0,0 = the map view; reverse = Exit). */
+  setPlatformPose(id: SectionId, pose: Readonly<PlatformPose>): void
+  /** On `id`'s platform: the train arriving and opening its doors. */
+  setTrainPose(id: SectionId, pose: Readonly<TrainPose>): void
+  /** Screen rects (viewport CSS px) of the platform regions the DOM aligns to: the far wall (posters = page content), the LED countdown board (navigation), the train's door opening (the next platform's clip-path origin). null when not on that platform. */
+  getPlatformRect(id: SectionId, region: "wall" | "board" | "door" | "exit"): ScreenRect | null
   /** THE navigation entry point (nav, zone clicks, project stations, links, keyboard). T4 builds the one
    *  master timeline here: [unfold if a page is open] → descend → ride → dive → fold. Retargets mid-ride. */
   travelTo(target: TravelTarget, opts?: { instant?: boolean }): Promise<void>
@@ -125,7 +152,7 @@ export interface CityProps {
   layerGap?: number                    // default LAYERS.gapDefault
   verticalScale?: number               // default VERTICAL.scaleDefault
   reducedMotion?: boolean
-  theme?: ThemeName                    // city final run (C5): "dark" (default) | "light"
+  theme?: ThemeName                    // city final run (C5): "dark" (default) | "light"; realism run: night (R1) | Google-Earth morning (R2)
   paused?: boolean                     // true → frameloop "never" (page uses IntersectionObserver)
   onReady?: () => void                 // after the first frame with data
   onProgress?: (p: number) => void     // 0..1 data-loading progress
