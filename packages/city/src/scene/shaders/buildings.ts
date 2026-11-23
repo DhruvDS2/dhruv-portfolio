@@ -20,6 +20,9 @@ export const buildingsVertexShader = /* glsl */ `
   attribute vec4 aBox;      // city.bin fields 1–4: centre x, z (scene units), width, depth
   attribute vec4 aMeta;     // fields 5–8: angle (rotation.y), height (m), delay 0–1 from Times Square, borough code
   attribute float aHidden;  // 1 = replaced by a landmark model (B5): collapsed once the model is drawn
+  attribute float aZone;    // ZONES index (zones/state.ts buildingZones), 255 = in no zone
+  uniform float uZoneLevel[6]; // hover/focus level per ZONES index, 0..1 (zones/state.ts zoneLevels)
+  flat varying float vZoneLevel;
   uniform float uHideReplaced; // 1 once the landmark models are on screen (they mount at idle, part 6)
   uniform float uRise;      // intro progress 0 → 1; holds at 1
   uniform float uVScale;    // verticalScale × UNITS_PER_METRE
@@ -69,6 +72,7 @@ export const buildingsVertexShader = /* glsl */ `
     vWinP = windowDensity(aHeight, vOrigin, aOuter) * smoothstep(0.85, 1.0, eased);
     vWorldPos = (modelMatrix * vec4(local, 1.0)).xyz;
     vOuter = aOuter;
+    vZoneLevel = aZone < 6.0 ? uZoneLevel[int(aZone)] : 0.0;
 
     gl_Position = projectionMatrix * modelViewMatrix * vec4(local, 1.0);
   }
@@ -92,6 +96,8 @@ export const buildingsFragmentShader = /* glsl */ `
   flat varying float vWinP;
   flat varying uint vSeed;
   flat varying float vOuter;
+  flat varying float vZoneLevel;
+  uniform float uZoneBoost;     // ZONE_STYLE.windowBoostHover: window brightness × this in the hovered zone
   ${WINDOW_LIGHTS_GLSL}
 
   // Base darkening (contact-shadow feel): -8% at the ground, fading to 0 at 15% of the height.
@@ -118,6 +124,8 @@ export const buildingsFragmentShader = /* glsl */ `
       color *= 1.0 - OUTER_DIM * vOuter;
       vec4 win = windowLight(vWorldPos, n, vOrigin, vFaceHalfW, vSeed, vHeight, vStreetY,
                              uVScale, vWinP, WINDOW_GRID, vec3(0.0, 0.0, 1.0));
+      // Lane E's zone hover/focus: the windows of the hovered zone brighten, still below white (no glow).
+      win.rgb = min(win.rgb * mix(1.0, uZoneBoost, vZoneLevel), vec3(0.95));
       color = mix(color, win.rgb, win.a);
     }
     gl_FragColor = vec4(color, 1.0);

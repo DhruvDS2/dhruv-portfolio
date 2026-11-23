@@ -3,13 +3,16 @@ import { useEffect, useLayoutEffect, useMemo, useRef } from "react"
 import { useFrame, useThree } from "@react-three/fiber"
 import * as THREE from "three"
 import type { CityData } from "../loaders"
-import { CAMERA, COLORS, INTRO, UNITS_PER_METRE, VERTICAL } from "../constants"
+import { CAMERA, COLORS, INTRO, UNITS_PER_METRE, VERTICAL, ZONE_STYLE } from "../constants"
 import { buildingsFragmentShader, buildingsVertexShader } from "./shaders/buildings"
 import { createWindowUniforms, updateWindowUniforms } from "./shaders/windows"
 import { landmarkScene } from "./landmarks/sites"
 import { sceneState } from "./landmarks/state"
+import { zoneLevels, zoneScene } from "../zones/state"
+import { zoneAt } from "../zones/data"
 
 // city.bin field order: cx, cz, w, d, angle, h, delay, borough (the shader reads all eight).
+const ZONE_SLICE_MS = 4 // per-frame budget for the building → zone assignment (window boost on zone hover)
 const F_W = 2, F_D = 3, F_ANGLE = 4, F_H = 5
 
 // A design token as a uniform holding its sRGB components (written to the screen as-is).
@@ -136,6 +139,8 @@ export function CityBuildings({
     geo.setAttribute("aMeta", new THREE.InterleavedBufferAttribute(records, 4, 4))
     // Boxes replaced by a hand-built landmark model (B5, landmarks/sites.ts): 255 → collapsed.
     geo.setAttribute("aHidden", new THREE.InstancedBufferAttribute(landmarkScene(city).hidden, 1, true))
+    // ZONES index per building (255 = none), filled once the zone layer has zones.json (e-to-i #3).
+    geo.setAttribute("aZone", new THREE.InstancedBufferAttribute(new Uint8Array(count).fill(255), 1))
     return { geometry: geo, p90: manhattanP90(city), light: cityLight(city) }
   }, [city])
 
@@ -146,6 +151,8 @@ export function CityBuildings({
     uniforms: {
       uRise: { value: reducedMotion ? 1 : 0 },
       uHideReplaced: { value: 0 }, // 1 once LandmarkModels is on screen (landmarks/state.ts)
+      uZoneLevel: { value: new Float32Array(6) }, // zones/state.ts zoneLevels(scene): hover/focus level per ZONES index
+      uZoneBoost: { value: ZONE_STYLE.windowBoostHover },
       uVScale: { value: verticalScale * UNITS_PER_METRE },
       uP90: { value: p90 },
       uLightXZ: { value: light },
@@ -180,6 +187,8 @@ export function CityBuildings({
   const { gl, camera, scene } = useThree()
   const ready = useRef(false)
   const drawnFlag = useRef(false)
+  const zoneFilled = useRef(false)
+  const zoneFill = useRef<{ next: number; out: Uint8Array | null }>({ next: 0, out: null })
   useLayoutEffect(() => {
     const mesh = meshRef.current
     if (!mesh) return
@@ -208,6 +217,29 @@ export function CityBuildings({
     time.current = reducedMotion ? 0 : clock.elapsedTime // static lights under reduced motion
     const shared = sceneState(city)
     material.uniforms.uHideReplaced.value = shared.modelsShown ? 1 : 0
+    // Zone hover/focus window boost (Lane E, e-to-i #3): the levels array is updated in place by
+    // the zone layer; the per-building zone index arrives once zones.json has loaded.
+    material.uniforms.uZoneLevel.value = zoneLevels(scene)
+    // Same assignment as zones/state.ts buildingZones (zoneAt on each footprint centre), but sliced:
+    // at most ZONE_SLICE_MS per frame, so the 43k point-in-polygon tests never form a long task.
+    if (!zoneFilled.current) {
+      const polys = zoneScene(scene).polys
+      if (polys) {
+        const f = zoneFill.current, { count, data } = city
+        const stride = count > 0 ? data.length / count : 8
+        f.out ??= new Uint8Array(count).fill(255)
+        const t0 = performance.now()
+        while (f.next < count && performance.now() - t0 < ZONE_SLICE_MS) {
+          const end = Math.min(count, f.next + 1024)
+          for (let i = f.next; i < end; i++) { const k = zoneAt(polys, data[i * stride], data[i * stride + 1]); if (k >= 0) f.out[i] = k }
+          f.next = end
+        }
+        if (f.next >= count) {
+          const attr = geometry.getAttribute("aZone") as THREE.InstancedBufferAttribute
+          attr.copyArray(f.out); attr.needsUpdate = true; zoneFilled.current = true
+        }
+      }
+    }
     // First frame with the buildings on screen: the page's loading poster can go (apps/web
     // components/fallback, PERF-RUN item 3).
     if (ready.current && !drawnFlag.current) {

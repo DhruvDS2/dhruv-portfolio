@@ -213,6 +213,7 @@ export function LandmarkLabels({
     //    spot first, and a hidden or moving label needs extra room, so nothing flickers.
     s.boxes.length = 0
     const cap = L.capEm * fontPx, desc = L.descentEm * fontPx
+    const zoneBoxes = (cam.userData.zoneLabelBoxes as Box[] | undefined) ?? [] // CSS px, y up (e-to-i #4)
     for (let i = 0; i < n; i++) {
       const m = members.current[i]
       if (!m) continue
@@ -238,6 +239,8 @@ export function LandmarkLabels({
           const grow = s.shown[i] && k === s.side[i] ? 0 : L.showPadPx - L.padPx
           let clear = true
           for (const b of s.boxes) if (hit(box, b, grow)) { clear = false; break }
+          // Zone slabs draw over the labels (Lane E: a zone sign always wins), so keep off them.
+          if (clear) for (const b of zoneBoxes) if (hit(box, b, grow)) { clear = false; break }
           if (clear) for (let j = 0; j < n; j++) {
             const mk = s.marks[j]
             if (j !== i && mk && hit(box, mk, grow)) { clear = false; break }

@@ -217,6 +217,7 @@ export function City({
   ref,
   data,
   sections,
+  focus,          // keyboard zone focus (ZoneKeys → CityHero), mirrored by the zone layer (e-to-i #1)
   onFocus,
   onSectionOpen,
   projects,
@@ -365,7 +366,7 @@ export function City({
             {cityData && stage >= 2 && <LandmarkModels city={cityData} reducedMotion={reducedMotion} verticalScale={vs} />}
             {sections && <SectionSlabs sections={sections} onFocus={onFocus} />}
             {/* Zones v2 mount points (contract): Lane E owns ./zones, Lane C owns ./projectLine. */}
-            {data.zones && <Zones url={data.zones} verticalScale={vs} reducedMotion={reducedMotion} onOpen={onSectionOpen} />}
+            {data.zones && <Zones url={data.zones} verticalScale={vs} reducedMotion={reducedMotion} onOpen={onSectionOpen} focus={focus} />}
             {projects && projects.length > 0 && stage >= 2 && <ProjectLine projects={projects} reducedMotion={reducedMotion} onOpen={onProjectOpen} subway={subwayData} />}
             {cityData && stage >= 2 && <LandmarkLabels city={cityData} landmarks={data.landmarks} verticalScale={vs} reducedMotion={reducedMotion} stations={subwayData?.stations} />}
           </group>
