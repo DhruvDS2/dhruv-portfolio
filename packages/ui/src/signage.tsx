@@ -1,4 +1,5 @@
 import type { CSSProperties, ElementType, ReactNode } from "react";
+import { bulletInk } from "./ink";
 
 /*
  * MTA / Vignelli signage primitives (DESIGN.md §4). Server-safe: no hooks, no effects.
@@ -6,12 +7,8 @@ import type { CSSProperties, ElementType, ReactNode } from "react";
  * (band + bullets) and docs/reference/preview.html (sizes); details.so log in docs/INSPIRATION.md.
  */
 
-// MTA prints a black letter on the yellow N Q R W bullet and a white letter on every other route color.
-const BLACK_LETTER_BULLETS = new Set(["#FCCC0A", "#F6BC26"]);
-
-export function bulletInk(color: string): string {
-  return BLACK_LETTER_BULLETS.has(color.toUpperCase()) ? "#0B0B0B" : "#FFFFFF";
-}
+// Letter colour: the contrast rule in ./ink.ts (white or #0B0B0B, whichever reads better).
+export { bulletInk } from "./ink";
 
 /**
  * A route bullet: filled circle, one bold letter. Decorative (aria-hidden); pair it with a text label.

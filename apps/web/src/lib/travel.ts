@@ -220,6 +220,19 @@ function setHomeFade(v: number) {
   if (el) el.style.opacity = v >= 1 ? "" : String(Math.max(0, v))
 }
 
+// ── Focus back on the map (lane P3, a11y) ────────────────────────────────────
+// A trip back to the map removes the element that started it (the footer link, the page's h1).
+// If the keyboard drove it (Esc, Enter on "Back to the map", a key-driven history back), focus goes
+// to the zone key of the station you left, so Tab carries on from the map and the zone layer
+// announces where you are. A pointer trip parks focus on #content instead: no ring, nothing opens.
+let keyboardInput = false
+function focusOnMap(station: SectionId) {
+  const a = document.activeElement
+  if (a && a !== document.body && a.isConnected) return
+  const key = keyboardInput ? document.querySelector<HTMLElement>(`[data-zone-key="${station}"]`) : null
+  ;(key ?? document.getElementById("content"))?.focus({ preventScroll: true })
+}
+
 function publishStation() {
   // "You are here": the station the next trip leaves from (for the scene's marker, S1/E).
   document.documentElement.dataset.travelAt = stationOf(rest)
@@ -646,11 +659,8 @@ function complete(t: Trip) {
   setHomeFade(1)
   publishStation()
   endRecord(t, null)
-  if (rest.kind === "map") {
-    // Back on the map: the link that started it is gone; give focus a home that doesn't scroll.
-    const a = document.activeElement
-    if (!a || a === document.body) document.getElementById("content")?.focus({ preventScroll: true })
-  }
+  // Back on the map: the link that started it is gone; give focus a home that doesn't scroll.
+  if (rest.kind === "map") focusOnMap(stationOf(rest))
   t.resolve()
 }
 
@@ -824,7 +834,13 @@ export function routeCommitted(pathname: string) {
   committed = pathname
   if (!B) return // the page shell can report before <TravelRoot> binds; bindTravel replays it
   if (lastReported === pathname) return
+  const prev = lastReported
   lastReported = pathname
+  // A plain navigation back to "/" (no WebGL, map not loaded): the same focus home as a trip's end.
+  if (pathname === "/" && prev !== null && prev !== "/" && !(trip && !trip.done)) {
+    const d = destForPath(prev)
+    focusOnMap(d && d !== "map" ? sectionOf(d) : stationOf(rest))
+  }
   if (pathname !== "/") setHomeFade(1)
   const t = trip
   if (t && !t.done) {
@@ -956,6 +972,14 @@ export function bindTravel(binding: TravelBinding): () => void {
   }
   // (The band's render region follows the page scroll and pauses off-screen inside S1's renderer.)
 
+  // Input modality for focusOnMap(): the last key press (not a lone modifier) vs the last pointer press.
+  const onKeyDown = (e: KeyboardEvent) => {
+    if (e.key !== "Shift" && e.key !== "Control" && e.key !== "Alt" && e.key !== "Meta") keyboardInput = true
+  }
+  const onPointerDown = () => { keyboardInput = false }
+
+  window.addEventListener("keydown", onKeyDown, true)
+  window.addEventListener("pointerdown", onPointerDown, true)
   window.addEventListener("click", onClick, true)
   window.addEventListener("popstate", onPop, true)
   window.__travel = debugHook()
@@ -967,6 +991,8 @@ export function bindTravel(binding: TravelBinding): () => void {
   else window.setTimeout(preload, 1500)
 
   return () => {
+    window.removeEventListener("keydown", onKeyDown, true)
+    window.removeEventListener("pointerdown", onPointerDown, true)
     window.removeEventListener("click", onClick, true)
     window.removeEventListener("popstate", onPop, true)
     if (B === binding) B = null

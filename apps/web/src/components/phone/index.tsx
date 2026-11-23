@@ -15,7 +15,7 @@
 // Grayscale except the route bullets (DESIGN.md §1–2). No blur, glow or shadow.
 import Link from "next/link"
 import { usePathname } from "next/navigation"
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type PointerEvent, type MouseEvent, type ReactNode } from "react"
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type FocusEvent, type PointerEvent, type MouseEvent, type ReactNode } from "react"
 import { RouteBullet } from "@dhruv/ui"
 import { SECTIONS, type SectionId } from "@/lib/sections"
 import { TravelLink } from "@/components/travel/TravelLink"
@@ -122,6 +122,12 @@ export function PhoneNav({ hud = null }: PhoneNavProps) {
     if (!open && d.dy <= -OPEN_DRAG_PX) setOpen(true)
     else if (open && d.dy >= CLOSE_DRAG_PX) setOpen(false)
   }
+  // Keyboard focus leaving the open sheet (Tab past the last row, Shift+Tab back into the page)
+  // collapses it, so focus never lands on content hidden under the dim layer (WCAG 2.4.11, lane P3).
+  const onSheetBlur = (e: FocusEvent<HTMLElement>) => {
+    const to = e.relatedTarget as Node | null
+    if (open && to && !e.currentTarget.contains(to)) setOpen(false)
+  }
   const onClickCapture = (e: MouseEvent) => {
     if (performance.now() < swallowUntil.current) { e.preventDefault(); e.stopPropagation() }
   }
@@ -173,6 +179,7 @@ export function PhoneNav({ hud = null }: PhoneNavProps) {
         onPointerUp={onPointerEnd}
         onPointerCancel={onPointerEnd}
         onClickCapture={onClickCapture}
+        onBlur={onSheetBlur}
       >
         {/* Grabber: a 14px strip above the signage rule; the hit area reaches 30px up over the map. */}
         <button

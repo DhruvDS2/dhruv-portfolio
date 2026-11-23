@@ -80,6 +80,9 @@ export function CityHero({ layerGap, verticalScale, projects, focus, paused, sho
   const gap = useGapOverride()
   return (
     <div className="absolute inset-0 overflow-hidden">
+      {/* The canvas is decorative for assistive tech: every zone is also a real link (ZoneKeys,
+          the nav, the HTML index), so only the map's box is hidden, not the RESET VIEW button. */}
+      <div aria-hidden="true" className="absolute inset-0">
       <City
         ref={cityRef}
         data={DATA}
@@ -93,6 +96,7 @@ export function CityHero({ layerGap, verticalScale, projects, focus, paused, sho
         layerGap={gap ?? layerGap}
         verticalScale={verticalScale}
       />
+      </div>
       {showReset && zoomed && (
         <button
           type="button"
