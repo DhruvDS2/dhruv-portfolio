@@ -5,13 +5,15 @@
 //     and remembers it, <html data-theme> is set before the body parses (no flash), storage that
 //     throws doesn't break anything, and without JS the tokens follow the OS.
 import { expect, test, type Page } from "@playwright/test"
-import { DESKTOP, PHONE, SECTION_ROUTES, watchPage } from "./helpers"
+import { DESKTOP, PHONE, SECTION_ROUTES, waitForDrawn, watchPage } from "./helpers"
 
 const KEY = "dp-theme"
 const BG = { dark: "rgb(5, 6, 7)", light: "rgb(228, 232, 236)" } as const
 
 const theme = (page: Page) => page.evaluate(() => document.documentElement.getAttribute("data-theme"))
 const bodyBg = (page: Page) => page.evaluate(() => getComputedStyle(document.body).backgroundColor)
+/** The client islands have hydrated (TravelRoot binds window.__travel in a layout effect). */
+const hydrated = (page: Page) => page.waitForFunction(() => "__travel" in window, null, { timeout: 60_000 })
 
 async function scrollMetrics(page: Page) {
   return page.evaluate(() => {
@@ -35,8 +37,8 @@ test.describe("home: one screen", () => {
       await page.mouse.wheel(0, 1200)
       await page.waitForTimeout(300)
       expect(await page.evaluate(() => window.scrollY)).toBe(0)
-      // Still true once the client islands have hydrated (the sheet, the zone keys, the map).
-      await page.waitForLoadState("networkidle").catch(() => {})
+      // Still true once the map has drawn (the sheet, the zone keys and the canvas are all in).
+      await waitForDrawn(page)
       const after = await scrollMetrics(page)
       expect(after.scrollHeight, JSON.stringify(after)).toBe(after.innerHeight)
     })
@@ -100,6 +102,7 @@ test.describe("theme", () => {
     const page = await ctx.newPage()
     const w = watchPage(page, baseURL!)
     await page.goto("/", { waitUntil: "load" })
+    await hydrated(page)
     const toggle = page.getByRole("button", { name: "Light mode" })
     await expect(toggle).toHaveAttribute("aria-pressed", "false")
     // Keyboard: Tab to it and press Space.
@@ -113,6 +116,7 @@ test.describe("theme", () => {
     // Remembered across documents, even though the OS still says dark.
     await page.goto("/experience", { waitUntil: "load" })
     expect(await theme(page)).toBe("light")
+    await hydrated(page)
     await expect(page.getByRole("button", { name: "Light mode" })).toHaveAttribute("aria-pressed", "true")
     // And back.
     await page.getByRole("button", { name: "Light mode" }).click()
@@ -126,7 +130,7 @@ test.describe("theme", () => {
     const ctx = await browser.newContext({ colorScheme: "dark", viewport: DESKTOP })
     const page = await ctx.newPage()
     await page.goto("/about", { waitUntil: "load" })
-    await page.waitForLoadState("networkidle").catch(() => {})
+    await hydrated(page)
     expect(await theme(page)).toBe("dark")
     await page.emulateMedia({ colorScheme: "light" })
     await expect.poll(() => theme(page)).toBe("light")
@@ -153,6 +157,7 @@ test.describe("theme", () => {
     const w = watchPage(page, baseURL!)
     await page.goto("/", { waitUntil: "load" })
     expect(await theme(page)).toBe("light")
+    await hydrated(page)
     await page.getByRole("button", { name: "Light mode" }).click()
     expect(await theme(page)).toBe("dark")
     expect(w.errors).toEqual([])
@@ -163,6 +168,7 @@ test.describe("theme", () => {
     const ctx = await browser.newContext({ colorScheme: "dark", viewport: PHONE, hasTouch: true, isMobile: true })
     const page = await ctx.newPage()
     await page.goto("/", { waitUntil: "load" })
+    await hydrated(page)
     await page.getByRole("button", { name: "Show all stations" }).click()
     const sheet = page.locator("#phone-stations")
     const toggle = sheet.getByRole("button", { name: "Light mode" })
@@ -182,6 +188,7 @@ test.describe("theme", () => {
     const ctx = await browser.newContext({ colorScheme: "dark", reducedMotion: "reduce", viewport: DESKTOP })
     const page = await ctx.newPage()
     await page.goto("/about", { waitUntil: "load" })
+    await hydrated(page)
     await page.getByRole("button", { name: "Light mode" }).click()
     expect(await bodyBg(page)).toBe(BG.light)
     expect(await page.evaluate(() => getComputedStyle(document.querySelector('[data-shell="panel"]')!).backgroundColor)).toBe(BG.light)

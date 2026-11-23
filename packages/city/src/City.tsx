@@ -17,7 +17,7 @@ import { SectionSlabs } from "./scene/SectionSlabs"
 import { Zones } from "./zones"
 import { ProjectLine } from "./projectLine"
 import { LandmarkLabels } from "./scene/LandmarkLabels"
-import { CAMERA, COLORS, CORE_BOUNDS_LATLON, LAYERS, UNITS_PER_METRE, VERTICAL } from "./constants"
+import { CAMERA, COLORS, CORE_BOUNDS_LATLON, LAYERS, THEME, UNITS_PER_METRE, VERTICAL } from "./constants"
 import { useDevParams } from "./hooks/useDevParams"
 import { useCityData } from "./hooks/useCityData"
 import { whenIdle } from "./scene/landmarks/state"
@@ -278,10 +278,12 @@ export function City({
   }, [dev.cam, gap, vs])
   const pitchDeg = tune?.pitchDeg ?? CAMERA.pitchDeg
   const yawDeg = tune?.yawDeg ?? CAMERA.yawDeg
+  // Light theme (C5, provisional until C4 themes the slabs): the planes are the day water, the grid ink.
+  const day = theme === "light"
   const look = {
-    planeColor: tune?.planeColor ?? COLORS.planeFill,
-    planeOpacity: tune?.planeOpacity ?? COLORS.planeFillOpacity,
-    gridColor: tune?.gridColor ?? "#ffffff",
+    planeColor: tune?.planeColor ?? (day ? THEME.light.water : COLORS.planeFill),
+    planeOpacity: tune?.planeOpacity ?? (day ? 0.85 : COLORS.planeFillOpacity),
+    gridColor: tune?.gridColor ?? (day ? THEME.light.ink : "#ffffff"),
     gridL1: tune?.gridL1 ?? COLORS.gridL1,
     gridL2: tune?.gridL2 ?? COLORS.gridL2,
     boroughLineL1: tune?.boroughLineL1 ?? COLORS.boroughLineL1,
