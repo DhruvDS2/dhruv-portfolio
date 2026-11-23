@@ -253,10 +253,14 @@ export function CityBuildings({
   // Compile without blocking the main thread (KHR_parallel_shader_compile via compileAsync), and draw
   // only once ready (PERF-RUN, part 6). Without this the first frame waited on the link synchronously
   // (three's checkShaderErrors → getProgramInfoLog). The far-tile program is only needed zoomed in, so it
-  // compiles later, at idle; until then far tiles use the full program (same pixels, more work).
+  // compiles the first time the view zooms into tiles (never on a visit that stays at the overview);
+  // until it's ready far tiles use the full program (same pixels, more work).
   const { gl, camera, scene } = useThree()
   const ready = useRef(false)
   const farReady = useRef(false)
+  const farStarted = useRef(false)
+  const alive = useRef(true)
+  useEffect(() => { alive.current = true; return () => { alive.current = false } }, [])
   const drawnFlag = useRef(false)
   const zoneFilled = useRef(false)
   const zoneFill = useRef({ next: 0 })
@@ -272,23 +276,26 @@ export function CityBuildings({
     const done = gl.compileAsync(whole, camera, scene)
     whole.visible = false
     farReady.current = false
-    let cancelIdle = () => {}
-    done.catch(() => {}).then(() => {
-      if (!live) return
-      ready.current = true
-      cancelIdle = whenIdle(() => {
-        if (!live) return
-        const t = parts[0].mesh
-        t.material = farMaterial
-        t.visible = true
-        const far = gl.compileAsync(t, camera, scene)
-        t.visible = false
-        t.material = material
-        far.catch(() => {}).then(() => { if (live) farReady.current = true })
-      }, 3000)
-    })
-    return () => { live = false; cancelIdle() }
+    farStarted.current = false
+    done.catch(() => {}).then(() => { if (live) ready.current = true })
+    return () => { live = false }
   }, [gl, camera, scene, whole, parts, material, farMaterial])
+
+  // The far program, compiled off the main thread at the first idle moment after the view first zooms in.
+  const startFar = () => {
+    farStarted.current = true
+    whenIdle(() => {
+      const t = parts[0]?.mesh
+      if (!t || !alive.current) return
+      const shown = t.visible
+      t.material = farMaterial
+      t.visible = true
+      const far = gl.compileAsync(t, camera, scene)
+      t.visible = shown
+      t.material = material
+      far.catch(() => {}).then(() => { if (alive.current) farReady.current = true })
+    }, 1000)
+  }
 
   // Window uniforms right before each draw, so they match this frame's camera exactly (the pixel
   // snapping depends on it). Street level = the mesh's world y.
@@ -346,6 +353,7 @@ export function CityBuildings({
           if (p.inView) inView++
         }
         if (inView > MAX_TILE_DRAWS) tiled = false
+        if (tiled && !farStarted.current) startFar()
       }
       whole.visible = !tiled
       const fx = win.uWinFocusXZ.value.x, fz = win.uWinFocusXZ.value.y
