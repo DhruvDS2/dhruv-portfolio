@@ -45,6 +45,7 @@ import { regionBox, regionBoxOf, type DiveState } from "./dive"
 import type { PlatformState } from "./platform"
 import { setViewCamera } from "../view"
 import { registerPlatformView } from "../platform/runtime"
+import { stationLook } from "./Doorway"
 
 // ── State ───────────────────────────────────────────────────────────────────
 /** Shared, mutable trip state: one per <City>. setTripPose writes the pose; the frame loop reads it. */
@@ -498,6 +499,9 @@ export function CityRenderer({ dive = null, platform = null, street = [] }: {
         const cr = gl.domElement.getBoundingClientRect()
         registerPlatformView(cam, { width: cr.width, height: cr.height, left: cr.left, top: cr.top })
       }
+      // Two platforms in play (the train trip): R3's shared materials wear the main pass's station.
+      const two = !!platform?.prepared && platform.prepared !== platform.id
+      if (two) stationLook(gl, platform!.id)
       const fn = scene.userData[RENDER_KEY] as CityRenderFn | undefined
       if (fn) fn(gl, scene, cam, delta)
       else gl.render(scene, cam)
@@ -517,7 +521,9 @@ export function CityRenderer({ dive = null, platform = null, street = [] }: {
           gl.setScissor(x, c.height - y - h, w, h)
           scissor = true
           setViewCamera(platform!.insetCamera, gl)
+          stationLook(gl, inset.id) // the next station's signs, mosaic and environment heading
           gl.render(scene, platform!.insetCamera)
+          if (two) stationLook(gl, platform!.id)
           setViewCamera(cam, gl)
         }
       }

@@ -1,7 +1,7 @@
 // The train's state (REALISM RUN lane R4): CityApi.setTrainPose(id, { arrive, doors }) and the sign. Refs
 // only: the master timeline writes, Train.tsx reads per frame. Pose 0/0 = no train (0 draw calls).
 import type { ScreenRect, SectionId, TrainPose } from "../types"
-import { CAR_Y, CARS, DOOR, familyFor, noseX, stopDoorU, type CarSpec } from "./consist"
+import { CAR_Y, CARS, DOOR, doorUs, familyFor, noseX, type CarSpec } from "./consist"
 import { platformRectOf, toWorld, type PlatformGeo, type PlatformState } from "../travel/platform"
 import { platformEstablishingView, stairFootLocal } from "../platform/layout"
 
@@ -58,13 +58,20 @@ export function trainStop(g: PlatformGeo, spec: CarSpec) {
   }
   const a = loc(v.position), b = loc(v.target)
   const t = Math.abs(b.z - a.z) > 1e-6 ? (face - a.z) / (b.z - a.z) : 0
-  return { doorX: a.x + (b.x - a.x) * t, tau, face }
+  const doorX = a.x + (b.x - a.x) * t
+  // The door that stops there: the first one far enough back that the cab has passed the camera (the car side
+  // then runs from the frame's edge to the vanishing point: the platform photo's composition, ~40% of the frame).
+  const ahead = (doorX - a.x) * -tau // the camera → door distance along the platform
+  const stopU = doorUs(spec).find(u => -u >= ahead + PASS_M) ?? doorUs(spec)[doorUs(spec).length - 1]!
+  return { doorX, tau, face, stopU }
 }
+/** How far the stopped cab stands past the camera (m). */
+const PASS_M = 2.5
 
 /** Platform-local x of the lead nose for `arrive` (see consist.ts noseX). */
 export function trainNoseX(g: PlatformGeo, spec: CarSpec, arrive: number) {
   const st = trainStop(g, spec)
-  return noseX(spec, st.tau, st.doorX, arrive)
+  return noseX(spec, st.tau, st.doorX, arrive, st.stopU)
 }
 
 /**
@@ -76,7 +83,7 @@ export function trainDoorRect(t: TrainState, p: PlatformState, id: SectionId): S
   if (!g || t.id !== id || !p.active || p.id !== id) return null
   const spec = specFor(t)
   const st = trainStop(g, spec)
-  const x = trainNoseX(g, spec, t.arrive) + st.tau * stopDoorU(spec)
+  const x = trainNoseX(g, spec, t.arrive) + st.tau * st.stopU
   const rail = g.railY - g.origin[1]
   const hd = DOOR.widthM / 2
   const pts: [number, number, number][] = []

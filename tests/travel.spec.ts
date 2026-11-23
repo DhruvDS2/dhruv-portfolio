@@ -2,7 +2,7 @@
 // lives on as the dormant ?travel=split check at the end):
 //   map → page        nav / zone click / keys → DIVE → STAIRS → REVEAL (one camera move down to the platform)
 //   page → page       ARRIVE → DOORS → DOORCLIP (the train; the next platform grows out of its door)
-//   page → map (Exit) CONCEAL → EXIT-STAIRS → PULLOUT (Esc, the footer link, browser back)
+//   page → map (Exit) CONCEAL → EXIT-STAIRS → PULLOUT (Esc, the platform's Exit sign, browser back, the phone pill)
 //
 //   BASE_URL=http://localhost:3174 npx playwright test tests/travel.spec.ts
 //
@@ -223,11 +223,21 @@ test.describe("platform navigation end to end (desktop 1440×900)", () => {
     await pageOnScreen(page)
     await onPlatform(page, "about")
 
-    // The footer's "Back to the map" is an Exit too.
-    await page.locator('[data-shell="footer"]').getByRole("link", { name: /Back to the map/ }).click()
-    const foot = await tripEnded(page, 8)
-    expect(foot.source).toBe("footer")
-    expect(names(foot)).toEqual(["conceal", "exit-stairs", "pullout"])
+    // The platform's own navigation (lane R3's DOM on the wall): an LED board row is a train trip ...
+    const board = page.getByRole("navigation", { name: /^Next trains from/ })
+    await expect(board).toBeVisible()
+    const row = board.getByRole("link").first()
+    const href = await row.getAttribute("href")
+    await row.click()
+    const boardTrip = await tripEnded(page, 8)
+    expect(boardTrip.source).toBe("platform-board")
+    expect(names(boardTrip)).toEqual(["arrive", "doors", "doorclip"])
+    expect(boardTrip.url).toBe(href)
+    // ... and the Exit sign goes up the stairs and out to the map.
+    await page.getByRole("link", { name: /back to the map/ }).click()
+    const exitSign = await tripEnded(page, 9)
+    expect(exitSign.source).toBe("platform-exit")
+    expect(names(exitSign)).toEqual(["conceal", "exit-stairs", "pullout"])
     await expect(page).toHaveURL(/\/$/)
     await onMap(page)
   })

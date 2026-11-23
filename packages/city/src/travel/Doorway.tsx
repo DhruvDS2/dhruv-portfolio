@@ -7,6 +7,9 @@
 // scene takes that platform over (setActivePlatform at the doorway's end), so no frame misses it.
 import { useEffect, useRef, useState, useSyncExternalStore } from "react"
 import { useFrame } from "@react-three/fiber"
+import type { CanvasTexture, WebGLRenderer } from "three"
+import { mosaicAtlas, signAtlas, signFontReady } from "../platform/atlas"
+import { platformMaterials, setEnvHeading } from "../platform/materials"
 import type { SectionId } from "../types"
 import { PlatformScene } from "../platform/PlatformScene"
 import { getActivePlatform, getPlatformDef, onPlatformChange } from "../platform/runtime"
@@ -38,4 +41,33 @@ export function DoorwayPlatform({ state }: { state: PlatformState }) {
   })
   const def = shown ? (getPlatformDef(shown) as PlatformRecord | null) : null
   return def ? <PlatformScene def={def} /> : null
+}
+
+// ── Two platforms, one set of materials ────────────────────────────────────
+// Lane R3's materials are shared per renderer (platform/materials.ts): the sign and mosaic atlases and the
+// environment heading belong to ONE station at a time, and each <PlatformScene> sets them to its own on mount.
+// While two platforms are in play (the train trip: the current one and the doorway's next one), CityRenderer sets
+// them per pass with stationLook(): this station's own atlases (built here with R3's atlas functions, cached per
+// station once the sign font is in) and heading.
+const looks = new Map<SectionId, { sign: CanvasTexture; mosaic: CanvasTexture }>()
+let fontIn = false
+let fontAsked = false
+export function stationLook(gl: WebGLRenderer, id: SectionId | null): void {
+  if (!id) return
+  const def = getPlatformDef(id) as PlatformRecord | null
+  if (!def) return
+  if (!fontAsked) { fontAsked = true; void signFontReady().then(() => { fontIn = true; looks.clear() }) }
+  let look = looks.get(id)
+  if (!look) {
+    const bullets = def.bullets ?? def.routes.map(r => ({ label: r, color: "#808183" }))
+    const sign = signAtlas(bullets), mosaic = mosaicAtlas(def.name, bullets[0]?.color ?? "#808183")
+    sign.channel = 1
+    mosaic.channel = 1
+    look = { sign, mosaic }
+    if (fontIn) looks.set(id, look)
+  }
+  const mats = platformMaterials(gl)
+  if (mats.sign.map !== look.sign) mats.sign.map = look.sign
+  if (mats.mosaic.map !== look.mosaic) mats.mosaic.map = look.mosaic
+  setEnvHeading(mats, def.platform.heading)
 }

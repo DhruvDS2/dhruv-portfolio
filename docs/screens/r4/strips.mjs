@@ -103,22 +103,23 @@ async function stripLeg(browser, page, vp, theme, leg) {
     const steps = ["reveal", "conceal"].includes(s.name) ? 2 : 12
     for (let k = 1; k <= steps; k++) plan.push({ t: s.start + (k / steps) * (s.end - s.start), label: `${s.name} ${k}/${steps}` })
   }
-  const shots = []
-  for (const [k, f] of plan.entries()) {
-    await seekTo(page, rec, leg.to, f.t)
-    const file = path.join(OUT, "frames", `strip-${TN(theme)}-${vp.name}-${leg.id}-${String(k).padStart(3, "0")}.jpg`)
-    await page.screenshot({ path: file, type: "jpeg", quality: 80 })
-    shots.push({ ...f, file, ...(await caption(page)) })
-  }
-  // The stills (desktop): the train at half its braking speed, the doors open, the doorway at 50%.
+  // The stills (desktop), taken in time order with the frames (the trip completes at its last frame): the train at
+  // half its braking speed, stopped with the doors open (the along view), the doorway at 50%.
+  const stills = []
   if (vp.name === "desktop" && leg.id === "about-projects") {
     const arrive = rec.segments.find((s) => s.name === "arrive"), doors = rec.segments.find((s) => s.name === "doors"), clip = rec.segments.find((s) => s.name === "doorclip")
     // consist.ts: speed ∝ (1 − arrive)^(BRAKE_EXP − 1) = 1.2 → half speed at arrive = 1 − 0.5^(1/1.2).
     const half = 1 - Math.pow(0.5, 1 / 1.2)
-    for (const [name, t] of [["train-decel50", arrive.start + half * (arrive.end - arrive.start)], ["doors-open", doors.end - 0.001], ["doorclip50", clip.start + 0.5 * (clip.end - clip.start)]]) {
-      await seekTo(page, rec, leg.to, t)
-      await page.screenshot({ path: path.join(OUT, `still-${TN(theme)}-${name}.png`) })
-    }
+    stills.push({ still: "train-decel50", t: arrive.start + half * (arrive.end - arrive.start) }, { still: "doors-open", t: doors.end - 0.001 }, { still: "doorclip50", t: clip.start + 0.5 * (clip.end - clip.start) })
+  }
+  const shots = []
+  let k = 0
+  for (const f of [...plan, ...stills].sort((a, b) => a.t - b.t || (a.still ? -1 : 1))) {
+    await seekTo(page, rec, leg.to, f.t)
+    if (f.still) { await page.screenshot({ path: path.join(OUT, `still-${TN(theme)}-${f.still}.png`) }); continue }
+    const file = path.join(OUT, "frames", `strip-${TN(theme)}-${vp.name}-${leg.id}-${String(k++).padStart(3, "0")}.jpg`)
+    await page.screenshot({ path: file, type: "jpeg", quality: 80 })
+    shots.push({ ...f, file, ...(await caption(page)) })
   }
   await page.evaluate(() => window.__travel.play())
   await page.waitForFunction(() => !window.__travel.busy(), null, { timeout: 30000 })

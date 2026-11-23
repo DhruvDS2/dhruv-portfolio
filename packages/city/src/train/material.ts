@@ -1,9 +1,11 @@
-// The car's one material (REALISM RUN lane R4): three's MeshStandardMaterial (so the scene's lights, R3's
-// station lights and the fog reach it) with the colour, metalness, roughness and emission picked per vertex
+// The car's one material (REALISM RUN lane R4): three's MeshStandardMaterial, lit like lane R3's platform (its
+// station environment map only: the fluorescent tubes reflect in the stainless; no direct or ambient city light
+// underground; the same night/day tint), with the colour, metalness, roughness and emission picked per vertex
 // by `aKind` (geometry.ts KIND) from small uniform tables. The lit interior, window band, head and marker
 // lights are emissive (night: bright enough for R1's threshold bloom to catch; day ×0.7). Cab details show
 // only on a cab end (instanced aCab). The door-leaf variant slides each leaf along its car (aSlide × uDoors).
 import * as THREE from "three"
+import { themeUniforms } from "../theme"
 import { DOOR } from "./consist"
 import { KIND, KINDS } from "./geometry"
 
@@ -11,7 +13,7 @@ interface KindLook { color: string; emit?: [string, number]; metal: number; roug
 
 /** Tuning (R4): sRGB colours, emissive colour × intensity (linear), metalness, roughness. */
 export const CAR_LOOK: Readonly<Record<keyof typeof KIND, KindLook>> = {
-  steel: { color: "#D6D4CC", metal: 0.35, rough: 0.34 },       // brushed stainless (weathered in the shader)
+  steel: { color: "#D9D7D0", metal: 0.78, rough: 0.33 },       // brushed stainless (weathered in the shader)
   glass: { color: "#1B2026", emit: ["#FFF0D0", 1.15], metal: 0.1, rough: 0.12 }, // the lit interior through the windows
   wall: { color: "#D8DBDE", emit: ["#FFF4DE", 0.5], metal: 0, rough: 0.6 },
   ceiling: { color: "#FFFFFF", emit: ["#FFF6E6", 1.45], metal: 0, rough: 0.5 }, // the light strips
@@ -23,9 +25,9 @@ export const CAR_LOOK: Readonly<Record<keyof typeof KIND, KindLook>> = {
   headlight: { color: "#FFFFFF", emit: ["#FFF8EC", 2.4], metal: 0, rough: 0.3 },
   marker: { color: "#FFB347", emit: ["#FFB347", 1.3], metal: 0, rough: 0.3 },
   innerGlass: { color: "#0E1216", emit: ["#1A2128", 0.2], metal: 0.1, rough: 0.15 },
-  leaf: { color: "#CFCDC5", metal: 0.35, rough: 0.36 },
+  leaf: { color: "#D2D0C8", metal: 0.74, rough: 0.35 },
   leafGlass: { color: "#1B2026", emit: ["#FFF0D0", 0.9], metal: 0.1, rough: 0.12 },
-  roof: { color: "#8E9399", metal: 0.4, rough: 0.55 },
+  roof: { color: "#9A9EA3", metal: 0.6, rough: 0.5 },
   gasket: { color: "#7D6A48", metal: 0.1, rough: 0.6 },          // the gold-brown window rubber
   flagRed: { color: "#B22234", metal: 0, rough: 0.6 },
   flagWhite: { color: "#EDEDED", metal: 0, rough: 0.6 },
@@ -67,11 +69,16 @@ export function carUniforms(): CarUniforms {
   }
 }
 
+/** The station light's tint (linear RGB × intensity), as the platform's (R3, platform/materials.ts). */
+const STATION_TINT = { night: "vec3(1.00, 0.90, 0.76) * 0.98", day: "vec3(0.93, 0.97, 1.04) * 1.35" }
+
 /** `leaves`: the door-leaf variant (instanced aSlide) instead of the body (instanced aCab). */
 export function createCarMaterial(u: CarUniforms, leaves: boolean): THREE.MeshStandardMaterial {
   const m = new THREE.MeshStandardMaterial({ color: 0xffffff, metalness: 0.5, roughness: 0.4 })
+  m.fog = false
   m.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, u)
+    shader.uniforms.uDay = themeUniforms.uDay
     shader.vertexShader = shader.vertexShader
       .replace("#include <common>", `#include <common>
 attribute float aKind;
@@ -111,6 +118,14 @@ if (kindI == ${KIND.steel} || kindI == ${KIND.leaf}) {
       .replace("#include <metalnessmap_fragment>", "float metalnessFactor = uKindMR[kindI].x;")
       .replace("#include <emissivemap_fragment>", `#include <emissivemap_fragment>
 totalEmissiveRadiance += uKindEmit[kindI] * uEmit;`)
+      // Station light only: the environment map (IBL) tinted night/day; no ambient, no direct (city) light.
+      .replace("#include <lights_fragment_begin>", THREE.ShaderChunk.lights_fragment_begin
+        .replace("getAmbientLightIrradiance( ambientLightColor )", "vec3( 0.0 )"))
+      .replace("#include <lights_fragment_maps>", `#include <lights_fragment_maps>
+{ vec3 stTint = mix(${STATION_TINT.night}, ${STATION_TINT.day}, uDay); iblIrradiance *= stTint; radiance *= stTint; }`)
+      .replace("#include <lights_fragment_end>", `#include <lights_fragment_end>
+reflectedLight.directDiffuse = vec3( 0.0 ); reflectedLight.directSpecular = vec3( 0.0 );`)
+    shader.fragmentShader = "uniform float uDay;\n" + shader.fragmentShader
   }
   m.customProgramCacheKey = () => (leaves ? "r4-car-leaves" : "r4-car-body")
   return m

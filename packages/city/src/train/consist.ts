@@ -77,6 +77,13 @@ export const arriveSpeed = (arrive: number) => ARRIVE_M * BRAKE_EXP * Math.pow(1
  * Train-local x of the consist origin (the lead nose) so that the stop door ends at train-local doorX,
  * `arrive` of the way in. The group itself is placed at the platform's track centre (Train.tsx).
  */
-export function noseX(spec: CarSpec, tau: 1 | -1, doorX: number, arrive: number): number {
-  return doorX - tau * stopDoorU(spec) + tau * arriveOffset(arrive)
+export function noseX(spec: CarSpec, tau: 1 | -1, doorX: number, arrive: number, stopU: number = stopDoorU(spec)): number {
+  return doorX - tau * stopU + tau * arriveOffset(arrive)
+}
+
+/** Every door pair's u (centre, along the travel direction from the nose), nearest the nose first. */
+export function doorUs(spec: CarSpec): number[] {
+  const out: number[] = []
+  for (let i = 0; i < CONSIST_CARS; i++) for (const d of spec.doors) out.push(carCentreU(spec, i) + d)
+  return out.sort((a, b) => b - a)
 }

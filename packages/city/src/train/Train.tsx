@@ -24,6 +24,7 @@ import { FRONT_SIGN_HALF, buildCarBody, buildDoorLeaf, sideSign } from "./geomet
 import { DAY_EMIT, carUniforms, createCarMaterial } from "./material"
 import { specFor, trainNoseX, trainStop, type TrainState } from "./state"
 import { toWorld, type PlatformState } from "../travel/platform"
+import { platformMaterials } from "../platform/materials"
 
 // troika reads a member's colour as sRGB hex bytes but unpacks them as linear (as SectionSlabs notes).
 function batchHex(css: string) {
@@ -82,7 +83,14 @@ export function Train({ train, platform }: { train: TrainState; platform: Platfo
   const group = useRef<THREE.Group>(null)
   const nose = useRef<THREE.Group>(null)
   const uniforms = useMemo(() => carUniforms(), [])
-  const mats = useMemo(() => ({ body: createCarMaterial(uniforms, false), leaves: createCarMaterial(uniforms, true) }), [uniforms])
+  const gl = useThree(s => s.gl)
+  const mats = useMemo(() => {
+    const body = createCarMaterial(uniforms, false), leaves = createCarMaterial(uniforms, true)
+    // Lane R3's station environment (the tiled room with its tube rows), turned with the platform's heading.
+    const station = platformMaterials(gl)
+    for (const m of [body, leaves]) { m.envMap = station.env; m.envMapRotation = station.envRotation; m.envMapIntensity = 1.1 }
+    return { body, leaves }
+  }, [uniforms, gl])
   const bulletMat = useMemo(() => new THREE.MeshBasicMaterial({ color: "#D82233", toneMapped: false }), [])
   const textMat = useMemo(() => new THREE.MeshBasicMaterial({ transparent: true, toneMapped: false, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), [])
   const batch = useMemo(() => { const b = new BatchedText(); b.material = textMat; b.renderOrder = 2; return b }, [textMat])
