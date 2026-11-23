@@ -3,7 +3,11 @@
 // layer (L2) group, so y = 0 is street level.
 //
 //   markers  one instanced mesh: a 6px teal square on each landmark's roof, plus the red
-//            "you are here" ring at Times Square (2s loop, off under reduced motion)
+//            "you are here" ring (2s loop, off under reduced motion) at the station the next
+//            trip leaves from: <html data-travel-at="<section>"> (lane T4, apps/web lib/travel.ts)
+//            → that section's RIDE_STATIONS stop, the centroid of its GTFS stops in subway.json.
+//            One ring instance per section, only the active one visible; Times Sq (about)
+//            before any trip, or if subway.json is missing (then on the Times Square marker)
 //   labels   drei <Text> (troika SDF, self-hosted JetBrains Mono) batched by troika's
 //            BatchedText into ONE draw call, billboarded upright, a constant 11 CSS px
 //            (10 on phones), drawn on top of the buildings (depthTest off), kept off the
@@ -22,10 +26,10 @@ import { useFrame } from "@react-three/fiber"
 import { Text } from "@react-three/drei"
 import * as THREE from "three"
 import { BatchedText, type Text as TroikaText } from "troika-three-text"
-import type { LandmarkDef } from "../types"
+import type { LandmarkDef, Station } from "../types"
 import type { CityData } from "../loaders"
 import { LANDMARKS } from "../data/landmarks"
-import { FRAMING, VERTICAL } from "../constants"
+import { FRAMING, RIDE_STATIONS, VERTICAL } from "../constants"
 import { LABEL_STYLE as L, MARKER_STYLE as M } from "./labels/config"
 import { anchorY, labelSpecs } from "./labels/anchors"
 import { createMarkerMesh, pulseAt, type MarkerInstance } from "./labels/markers"
@@ -50,6 +54,22 @@ const hit = (a: Box, b: Box, grow: number) =>
 // Candidate placements around the marker, in order of preference: [x dir, y dir] (y up).
 const PLACES = [[1, 1], [-1, 1], [1, -1], [-1, -1]] as const
 
+// "You are here": one ring per RIDE_STATIONS section, at the centroid of its GTFS stops
+// (street level). Sections whose stops aren't in subway.json are left out.
+type HereSection = keyof typeof RIDE_STATIONS
+function hereStops(stations: readonly Station[] | undefined): { section: HereSection; x: number; z: number }[] {
+  if (!stations) return []
+  const out: { section: HereSection; x: number; z: number }[] = []
+  for (const section of Object.keys(RIDE_STATIONS) as HereSection[]) {
+    const ids: readonly string[] = RIDE_STATIONS[section].stopIds
+    const at = stations.filter(s => ids.includes(s.id))
+    if (!at.length) continue
+    out.push({ section, x: at.reduce((a, s) => a + s.x, 0) / at.length, z: at.reduce((a, s) => a + s.y, 0) / at.length })
+  }
+  return out
+}
+const travelAt = () => (typeof document === "undefined" ? undefined : document.documentElement.dataset.travelAt)
+
 // Scratch (no per-frame allocation).
 const _v = new THREE.Vector3()
 const _right = new THREE.Vector3()
@@ -60,28 +80,37 @@ export function LandmarkLabels({
   landmarks = LANDMARKS,
   verticalScale = VERTICAL.scaleDefault,
   reducedMotion = false,
+  stations,
 }: {
   city: CityData | null
   landmarks?: readonly LandmarkDef[]
   verticalScale?: number
   reducedMotion?: boolean
+  /** subway.json stations, for the "you are here" ring at RIDE_STATIONS stops (part 6). */
+  stations?: readonly Station[]
 }) {
   const groupRef = useRef<THREE.Group>(null)
   const specs = useMemo(() => labelSpecs(landmarks, city), [landmarks, city])
   const n = specs.length
 
-  // Marker instance i = spec i; pulse rings follow (ringOf[i] = instance index or −1).
-  const { markers, ringOf } = useMemo(() => {
+  // Marker instance i = spec i; then the "you are here" rings: one per RIDE_STATIONS section
+  // (hereRings), or, without stations, the old ring on the Times Square marker (ringOf).
+  const here = useMemo(() => hereStops(stations), [stations])
+  const { markers, ringOf, hereRings } = useMemo(() => {
     const inst: MarkerInstance[] = specs.map(s => ({
       x: s.x, y: anchorY(s, verticalScale), z: s.z, ring: false, liftPx: s.topM > 0 ? M.liftPx : 0,
     }))
     const ring = specs.map(s => {
-      if (!s.pulse) return -1
+      if (!s.pulse || here.length) return -1
       inst.push({ x: s.x, y: anchorY(s, verticalScale), z: s.z, ring: true, liftPx: 0 })
       return inst.length - 1
     })
-    return { markers: createMarkerMesh(inst), ringOf: ring }
-  }, [specs, verticalScale])
+    const rings = here.map(h => {
+      inst.push({ x: h.x, y: 0, z: h.z, ring: true, liftPx: 0 })
+      return { section: h.section as string, index: inst.length - 1 }
+    })
+    return { markers: createMarkerMesh(inst), ringOf: ring, hereRings: rings }
+  }, [specs, verticalScale, here])
   useEffect(() => () => markers.dispose(), [markers])
 
   // One BatchedText holds every label: a single draw call, drawn over the buildings.
@@ -166,6 +195,9 @@ export function LandmarkLabels({
       const h = M.sizePx / 2 + 1
       s.marks[i] = a > 0.5 ? [sx - h, sy - h, sx + h, sy + h] : null
     }
+    // The ring at the station the next trip leaves from (Times Sq = about before any trip).
+    const at = travelAt() ?? "about"
+    for (const r of hereRings) alphaArr[r.index] = reducedMotion || r.section !== at ? 0 : intro
     markers.alpha.needsUpdate = true
     if (!reducedMotion) {
       const p = pulseAt(t - s.start)
@@ -181,6 +213,7 @@ export function LandmarkLabels({
     //    spot first, and a hidden or moving label needs extra room, so nothing flickers.
     s.boxes.length = 0
     const cap = L.capEm * fontPx, desc = L.descentEm * fontPx
+    const zoneBoxes = (cam.userData.zoneLabelBoxes as Box[] | undefined) ?? [] // CSS px, y up (e-to-i #4)
     for (let i = 0; i < n; i++) {
       const m = members.current[i]
       if (!m) continue
@@ -206,6 +239,8 @@ export function LandmarkLabels({
           const grow = s.shown[i] && k === s.side[i] ? 0 : L.showPadPx - L.padPx
           let clear = true
           for (const b of s.boxes) if (hit(box, b, grow)) { clear = false; break }
+          // Zone slabs draw over the labels (Lane E: a zone sign always wins), so keep off them.
+          if (clear) for (const b of zoneBoxes) if (hit(box, b, grow)) { clear = false; break }
           if (clear) for (let j = 0; j < n; j++) {
             const mk = s.marks[j]
             if (j !== i && mk && hit(box, mk, grow)) { clear = false; break }

@@ -1,0 +1,129 @@
+{
+ "url": "/about",
+ "lighthouse": "13.6.0",
+ "formFactor": "mobile",
+ "throttling": "simulate",
+ "cpuSlowdown": 4,
+ "performance": 85,
+ "fcp": "1.0 s",
+ "lcp": "1.0 s",
+ "tbt": "600 ms",
+ "si": "2.2 s",
+ "cls": "0",
+ "tti": "6.2 s",
+ "longTasks": [
+  {
+   "url": "/_next/static/chunks/39_j1bdzreq0m.js",
+   "start": 5981,
+   "duration": 441
+  },
+  {
+   "url": "/about",
+   "start": 898,
+   "duration": 225
+  },
+  {
+   "url": "/about",
+   "start": 1123,
+   "duration": 175
+  },
+  {
+   "url": "/_next/static/chunks/2p-2co6jra26d.js",
+   "start": 5830,
+   "duration": 151
+  },
+  {
+   "url": "/_next/static/chunks/17s2sxopx61_b.js",
+   "start": 6422,
+   "duration": 138
+  },
+  {
+   "url": "/_next/static/chunks/turbopack-2u1d16houkiyo.js",
+   "start": 3425,
+   "duration": 86
+  },
+  {
+   "url": "/_next/static/chunks/2p-2co6jra26d.js",
+   "start": 6560,
+   "duration": 79
+  },
+  {
+   "url": "Unattributable",
+   "start": 752,
+   "duration": 73
+  },
+  {
+   "url": "/_next/static/chunks/2lk4odd-fzaei.js",
+   "start": 6726,
+   "duration": 70
+  }
+ ],
+ "mainThread": [
+  [
+   "Script Evaluation",
+   2607
+  ],
+  [
+   "Other",
+   626
+  ],
+  [
+   "Style & Layout",
+   339
+  ],
+  [
+   "Script Parsing & Compilation",
+   103
+  ],
+  [
+   "Rendering",
+   74
+  ],
+  [
+   "Parse HTML & CSS",
+   46
+  ],
+  [
+   "Garbage Collection",
+   40
+  ]
+ ],
+ "bootup": [
+  {
+   "url": "/_next/static/chunks/2p-2co6jra26d.js",
+   "total": 1640,
+   "scripting": 1534,
+   "parse": 52
+  },
+  {
+   "url": "/about",
+   "total": 722,
+   "scripting": 234,
+   "parse": 9
+  },
+  {
+   "url": "/_next/static/chunks/39_j1bdzreq0m.js",
+   "total": 642,
+   "scripting": 569,
+   "parse": 12
+  },
+  {
+   "url": "Unattributable",
+   "total": 336,
+   "scripting": 12,
+   "parse": 0
+  },
+  {
+   "url": "/_next/static/chunks/2lk4odd-fzaei.js",
+   "total": 246,
+   "scripting": 81,
+   "parse": 7
+  },
+  {
+   "url": "/_next/static/chunks/turbopack-2u1d16houkiyo.js",
+   "total": 87,
+   "scripting": 84,
+   "parse": 1
+  }
+ ]
+}

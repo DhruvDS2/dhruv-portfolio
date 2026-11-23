@@ -1,0 +1,99 @@
+{
+ "suite": "zoomfps",
+ "base": "http://localhost:3266",
+ "gpu": "ANGLE (Apple, ANGLE Metal Renderer: Apple M2, Unspecified Version)",
+ "when": "2026-11-23T00:04:15.801Z",
+ "captures": {
+  "midtown-z3 dpr2": {
+   "frames": 121,
+   "drawnFrames": 121,
+   "drawCallsMedian": 23,
+   "drawCallsMax": 23,
+   "fps": 60,
+   "offscreenMax": 0,
+   "errors": [],
+   "warnings": [
+    "THREE.Clock: This module has been deprecated. Please use THREE.Timer instead."
+   ],
+   "pageErrors": [],
+   "external": [],
+   "failed": []
+  },
+  "midtown-z3 dpr1": {
+   "frames": 121,
+   "drawnFrames": 121,
+   "drawCallsMedian": 23,
+   "drawCallsMax": 23,
+   "fps": 60,
+   "offscreenMax": 0,
+   "errors": [],
+   "warnings": [
+    "THREE.Clock: This module has been deprecated. Please use THREE.Timer instead."
+   ],
+   "pageErrors": [],
+   "external": [],
+   "failed": []
+  },
+  "esb-z5 dpr2": {
+   "frames": 121,
+   "drawnFrames": 121,
+   "drawCallsMedian": 23,
+   "drawCallsMax": 23,
+   "fps": 60,
+   "offscreenMax": 0,
+   "errors": [],
+   "warnings": [
+    "THREE.Clock: This module has been deprecated. Please use THREE.Timer instead."
+   ],
+   "pageErrors": [],
+   "external": [],
+   "failed": []
+  },
+  "esb-z5 dpr1": {
+   "frames": 117,
+   "drawnFrames": 117,
+   "drawCallsMedian": 23,
+   "drawCallsMax": 23,
+   "fps": 58,
+   "offscreenMax": 0,
+   "errors": [],
+   "warnings": [
+    "THREE.Clock: This module has been deprecated. Please use THREE.Timer instead."
+   ],
+   "pageErrors": [],
+   "external": [],
+   "failed": []
+  },
+  "default dpr2": {
+   "frames": 119,
+   "drawnFrames": 119,
+   "drawCallsMedian": 23,
+   "drawCallsMax": 23,
+   "fps": 59,
+   "offscreenMax": 0,
+   "errors": [],
+   "warnings": [
+    "THREE.Clock: This module has been deprecated. Please use THREE.Timer instead."
+   ],
+   "pageErrors": [],
+   "external": [],
+   "failed": []
+  },
+  "default dpr1": {
+   "frames": 121,
+   "drawnFrames": 121,
+   "drawCallsMedian": 23,
+   "drawCallsMax": 23,
+   "fps": 60,
+   "offscreenMax": 0,
+   "errors": [],
+   "warnings": [
+    "THREE.Clock: This module has been deprecated. Please use THREE.Timer instead."
+   ],
+   "pageErrors": [],
+   "external": [],
+   "failed": []
+  }
+ },
+ "seconds": 49.4
+}

@@ -245,7 +245,12 @@ export function SubwayLines({ routes, dim }: { routes: SubwayRoute[]; dim?: Floa
   const defaultZoom = useDefaultZoom()
   useDevZoomProbe()
   const width = useMemo(() => ribbonWidth(1, REF_WIDTH_PX), [])
+  const drawn = useRef(false)
   useFrame(({ camera, size }) => {
+    // Build order (PERF-RUN item 3): the ribbons draw in the first data frame, with the land, so
+    // the page's loading poster gives way here and the buildings then rise into the live map
+    // (Buildings.tsx sets the same attribute if the subway never loads).
+    if (!drawn.current) { drawn.current = true; document.documentElement.setAttribute("data-city", "drawn") }
     const zoom = (camera as THREE.OrthographicCamera).zoom || 1
     const u = material.uniforms
     const w = ribbonWidth(zoom / defaultZoom(camera), size.width, width)

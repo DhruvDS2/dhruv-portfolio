@@ -20,6 +20,7 @@ import { LandmarkLabels } from "./scene/LandmarkLabels"
 import { CAMERA, COLORS, CORE_BOUNDS_LATLON, LAYERS, UNITS_PER_METRE, VERTICAL } from "./constants"
 import { useDevParams } from "./hooks/useDevParams"
 import { useCityData } from "./hooks/useCityData"
+import { whenIdle } from "./scene/landmarks/state"
 import { useOnScreen } from "./hooks/useOnScreen"
 import { PerfOverlay, PerfProbe } from "./controls/Perf"
 import type { TuneValues } from "./controls/TunePanel"
@@ -61,6 +62,10 @@ function landRect(boroughs: BoroughData | null): PlaneRect | null {
 // for the height. Nothing is hardcoded.
 function computeBounds(city: CityData | null, layerGap: number, vs: number, land: PlaneRect | null = null): CityBounds | null {
   if (!city) return null
+  if (city.meta) { // CTY3: the same min/max, precomputed from the records by build-city.mjs (part 6)
+    const b = city.meta.bounds, maxY = layerGap + b.maxHM * vs * UNITS_PER_METRE
+    return land ? { ...land, maxY } : { minX: b.minX, maxX: b.maxX, minZ: b.minZ, maxZ: b.maxZ, maxY }
+  }
   let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity, maxH = 0
   const { count, stride, data } = city
   for (let i = 0; i < count; i++) {
@@ -133,6 +138,24 @@ function lifecycleLog() {
   return (window.__cityLifecycle ??= { progress: [], readyAt: null })
 }
 
+// Build order (PERF-RUN item 3, part 6). Stage 0 is everything that draws the map's ground: the
+// planes, land, subway ribbons and entrances (plus the slabs and zones). Stage 1 mounts the
+// buildings, whose GPU rise then reveals them outward from Times Square (aDelay = distance), so
+// they stream in by distance with no per-building JS. Stage 2 mounts the iconic models, the
+// project line and the landmark labels. Each stage waits for an idle moment after the previous
+// one committed, so no single commit holds the main thread (trains, the models' geometry and
+// the label text defer themselves further). The ride/dive layering is untouched: every stage
+// mounts inside the same L1 / between / L2 groups as before.
+const LAST_STAGE = 2
+function useBuildStage(ready: boolean): number {
+  const [stage, setStage] = useState(0)
+  useEffect(() => {
+    if (!ready || stage >= LAST_STAGE) return
+    return whenIdle(() => setStage(s => s + 1), 300)
+  }, [ready, stage])
+  return stage
+}
+
 // Fires onReady after the first frame that rendered with all data settled.
 function ReadyProbe({ ready, onReady }: { ready: boolean; onReady: () => void }) {
   const frames = useRef(0)
@@ -194,6 +217,7 @@ export function City({
   ref,
   data,
   sections,
+  focus,          // keyboard zone focus (ZoneKeys → CityHero), mirrored by the zone layer (e-to-i #1)
   onFocus,
   onSectionOpen,
   projects,
@@ -217,6 +241,7 @@ export function City({
     onProgress?.(p)
   }, [dev.perf, onProgress])
   const { city: cityData, subway: subwayData, boroughs: boroughData, settled } = useCityData(data, progress)
+  const stage = useBuildStage(settled)
 
   // ── Subway ride (lane T2) + the CityApi ref ──────────────────────────────
   // travel.json loads once the map's own data has settled (it never competes with city.bin).
@@ -337,13 +362,13 @@ export function City({
               gridColor={look.gridColor} gridOpacity={look.gridL2} edgeOpacity={PLANE_EDGE_L2} />
             {boroughData && <Boroughs data={boroughData} rect={plane} y={-1} order={-4}
               lineOpacity={look.boroughLine} fillOpacity={COLORS.boroughFill} />}
-            {cityData && <CityBuildings city={cityData} reducedMotion={reducedMotion} verticalScale={vs} />}
-            {cityData && <LandmarkModels city={cityData} reducedMotion={reducedMotion} verticalScale={vs} />}
+            {cityData && stage >= 1 && <CityBuildings city={cityData} reducedMotion={reducedMotion} verticalScale={vs} />}
+            {cityData && stage >= 2 && <LandmarkModels city={cityData} reducedMotion={reducedMotion} verticalScale={vs} />}
             {sections && <SectionSlabs sections={sections} onFocus={onFocus} />}
             {/* Zones v2 mount points (contract): Lane E owns ./zones, Lane C owns ./projectLine. */}
-            {data.zones && <Zones url={data.zones} verticalScale={vs} reducedMotion={reducedMotion} onOpen={onSectionOpen} />}
-            {projects && projects.length > 0 && <ProjectLine projects={projects} reducedMotion={reducedMotion} onOpen={onProjectOpen} subway={subwayData} />}
-            {cityData && <LandmarkLabels city={cityData} landmarks={data.landmarks} verticalScale={vs} reducedMotion={reducedMotion} />}
+            {data.zones && <Zones url={data.zones} verticalScale={vs} reducedMotion={reducedMotion} onOpen={onSectionOpen} focus={focus} />}
+            {projects && projects.length > 0 && stage >= 2 && <ProjectLine projects={projects} reducedMotion={reducedMotion} onOpen={onProjectOpen} subway={subwayData} />}
+            {cityData && stage >= 2 && <LandmarkLabels city={cityData} landmarks={data.landmarks} verticalScale={vs} reducedMotion={reducedMotion} stations={subwayData?.stations} />}
           </group>
           <ReadyProbe ready={settled} onReady={fireReady} />
           {dev.perf && <PerfProbe overlay={perfRef} />}

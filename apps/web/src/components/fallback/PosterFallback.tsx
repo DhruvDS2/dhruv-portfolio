@@ -14,8 +14,8 @@ import styles from "./poster.module.css"
  *   anything else   hidden
  *
  * Decorative only (aria-hidden): the HTML copy is the content. With WebGL it is also the loading
- * state (PERF-RUN item 3, part 6): it covers the canvas until the scene first draws its buildings
- * (html[data-city="drawn"], set by @dhruv/city's Buildings), then fades out. Without JavaScript the
+ * state (PERF-RUN item 3, part 6): it covers the canvas until the map first draws
+ * (html[data-city="drawn"], set by @dhruv/city's SubwayLines with the land, or Buildings), then fades out. Without JavaScript the
  * <noscript> copy shows it (no JS means no map either).
  */
 export function PosterFallback() {
