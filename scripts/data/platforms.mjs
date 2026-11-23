@@ -18,6 +18,7 @@
  *     calendar.txt   service_id, monday … sunday              the one Mon–Fri service ("Weekday")
  *     trips.txt      route_id, trip_id, service_id, shape_id
  *     stop_times.txt trip_id, stop_id, departure_time
+ *     routes.txt     route_id, route_short_name, route_color   the sign's bullets (sidecar `bullets`)
  *     shapes.txt     shape_id, shape_pt_sequence, shape_pt_lat, shape_pt_lon
  *   data-raw/streets.geojson  NYC Street Centerline (CSCL) inkn-q76z, Manhattan, constructed (the download and the
  *                             field meanings are in streets.mjs's header; verified live 2026-11-22). Used here:
@@ -60,7 +61,7 @@
  *   the descent direction (down the stairs) in the same convention.
  *   Sidecar fields (not in the frozen PlatformDef): entrance.source "mta", entrance.type (entrance_type),
  *   entrance.street (the street the stair runs along, null = along the track), track { x, y, z } (rail-top centre opposite the platform centre) + track.offsetM (from the GTFS shape),
- *   shapeId.
+ *   shapeId, bullets [{ label, color }] (route_short_name + route_color, one per name: 6X shows as the 6).
  */
 import { readFileSync, writeFileSync, mkdirSync, existsSync } from "fs"
 import path from "path"
@@ -138,6 +139,7 @@ for (const id of SECTIONS) {
   if (!s || s.location_type !== "1") throw new Error(`stops.txt: ${sid} is not a parent stop`)
 }
 const wanted = new Set(chosen.values())
+const routeInfo = new Map(readGtfs(GTFS, "routes.txt", ["route_id", "route_short_name", "route_color"]).map(r => [r.route_id, r]))
 const trips = new Map(readGtfs(GTFS, "trips.txt", ["route_id", "trip_id", "service_id", "shape_id"])
   .filter(t => t.service_id === weekday[0]).map(t => [t.trip_id, t]))
 const routeTrips = new Map() // stop → Map(route → n)
@@ -299,6 +301,9 @@ for (const id of SECTIONS) {
     platform: { x: r2(C.x), y: -depthM, z: r2(C.z), heading: r4(heading), lengthM, widthM },
     track: { x: r2(T.x), y: r2(-depthM - RAIL_TOP_BELOW_FLOOR_M), z: r2(T.z), offsetM: r2(trackOffset) },
     shapeId,
+    // The sign's bullets: route_short_name + route_color (routes.txt), one per name; the diamond expresses (6X, 7X, FX) show as their base bullet, as on the platform signs.
+    bullets: [...new Map(routes.map(r => routeInfo.get(r)).filter(Boolean).map(r => [r.route_short_name.replace(/^(\w+)X$/, "$1"), `#${r.route_color.toUpperCase()}`])).entries()]
+      .map(([label, color]) => ({ label, color })),
   })
   lines.push(
     `${id.padEnd(11)} ${stopId.padEnd(4)} ${stop.stop_name.padEnd(15)} routes ${routes.join(" ").padEnd(6)} shape ${shapeId.padEnd(11)}` +

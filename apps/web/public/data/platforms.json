@@ -62,7 +62,21 @@
     "z": 303.08,
     "offsetM": 2.92
    },
-   "shapeId": "1..N15R"
+   "shapeId": "1..N15R",
+   "bullets": [
+    {
+     "label": "1",
+     "color": "#D82233"
+    },
+    {
+     "label": "2",
+     "color": "#D82233"
+    },
+    {
+     "label": "3",
+     "color": "#D82233"
+    }
+   ]
   },
   {
    "id": "interests",
@@ -106,7 +120,13 @@
     "z": -2891.53,
     "offsetM": 9.33
    },
-   "shapeId": "1..N15R"
+   "shapeId": "1..N15R",
+   "bullets": [
+    {
+     "label": "1",
+     "color": "#D82233"
+    }
+   ]
   },
   {
    "id": "life",
@@ -151,7 +171,13 @@
     "z": -1737.85,
     "offsetM": 1.99
    },
-   "shapeId": "6..N03R"
+   "shapeId": "6..N03R",
+   "bullets": [
+    {
+     "label": "6",
+     "color": "#009952"
+    }
+   ]
   },
   {
    "id": "projects",
@@ -198,7 +224,21 @@
     "z": 2597.62,
     "offsetM": 10.13
    },
-   "shapeId": "5..N46R"
+   "shapeId": "5..N46R",
+   "bullets": [
+    {
+     "label": "4",
+     "color": "#009952"
+    },
+    {
+     "label": "5",
+     "color": "#009952"
+    },
+    {
+     "label": "6",
+     "color": "#009952"
+    }
+   ]
   },
   {
    "id": "experience",
@@ -243,7 +283,17 @@
     "z": 5693.81,
     "offsetM": 6.16
    },
-   "shapeId": "3..N01R"
+   "shapeId": "3..N01R",
+   "bullets": [
+    {
+     "label": "2",
+     "color": "#D82233"
+    },
+    {
+     "label": "3",
+     "color": "#D82233"
+    }
+   ]
   },
   {
    "id": "say-hi",
@@ -287,7 +337,13 @@
     "z": 6199.66,
     "offsetM": 0.54
    },
-   "shapeId": "1..N15R"
+   "shapeId": "1..N15R",
+   "bullets": [
+    {
+     "label": "1",
+     "color": "#D82233"
+    }
+   ]
   }
  ]
 }
