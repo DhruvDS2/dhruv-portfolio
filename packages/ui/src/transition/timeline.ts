@@ -12,6 +12,7 @@ import type { gsap } from "gsap"
 import { TRANSITION } from "@dhruv/city/constants"
 import { clamp01, easeInOut, easeOut, smoothstep } from "./ease"
 import { STATION_STYLE as S, bandRect, centreRect } from "./style"
+import { growInset } from "./clip"
 import {
   POSE_OF, STATE_AFTER, STATE_BEFORE, applyStationState, bandHeightPx, clearRow, hideRow, num, px, viewportOf,
 } from "./state"
@@ -104,14 +105,9 @@ function diveDriver(ctx: DriverCtx, id: SectionId, dir: "in" | "out", rectSrc: (
       geo ??= measure(els)
       const { r, W, H, s0, dx0, dy0 } = geo
       const q = 1 - v
-      const top = Math.max(0, r.y) * q
-      const left = Math.max(0, r.x) * q
-      const right = Math.max(0, W - r.x - r.width) * q
-      const bottom = Math.max(0, H - r.y - r.height) * q
-      const radius = radiusFrom + (S.radiusTo - radiusFrom) * v
       els.overlay.style.visibility = dir === "out" && v <= 0 ? "hidden" : "visible"
       els.overlay.style.opacity = ""
-      els.clip.style.clipPath = `inset(${px(top)} ${px(right)} ${px(bottom)} ${px(left)} round ${px(radius)})`
+      els.clip.style.clipPath = growInset(r, W, H, v, radiusFrom, S.radiusTo) // clip.ts (shared with the doorway)
       els.tint.style.opacity = num(S.tintFrom + (S.tintTo - S.tintFrom) * v)
       els.label.style.opacity = ""
       els.label.style.transform = `translate3d(${px(dx0 * q)}, ${px(dy0 * q)}, 0) scale(${num(s0 + (1 - s0) * v)})`

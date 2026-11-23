@@ -11,3 +11,5 @@ export {
   deepLinkDive, defaultBandRect, hasDiveExtras, projectPoint, slabRect, DIVE_REGION_FPS,
 } from "./dive"
 export type { CityDiveExtras } from "./dive"
+export { SPLIT as PLATFORM_SPLIT, pathS, poseAt, hasPlatformExtras } from "./platformPose"
+export type { CityPlatformExtras, PlatformStatus } from "./platformPose"

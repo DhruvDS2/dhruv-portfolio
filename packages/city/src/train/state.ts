@@ -1,0 +1,77 @@
+// The train's state (REALISM RUN lane R4): CityApi.setTrainPose(id, { arrive, doors }) and the sign. Refs
+// only: the master timeline writes, Train.tsx reads per frame. Pose 0/0 = no train (0 draw calls).
+import type { ScreenRect, SectionId, TrainPose } from "../types"
+import { CAR_Y, CARS, DOOR, familyFor, noseX, stopDoorU, type CarSpec } from "./consist"
+import { PLATFORM_VIEW, platformRectOf, toWorld, viewLocal, type PlatformGeo, type PlatformState } from "../travel/platform"
+
+export interface TrainSign { routeId: string; color: string; destination: string }
+
+export interface TrainState {
+  id: SectionId | null
+  arrive: number
+  doors: number
+  sign: TrainSign | null
+  /** Bumped when the sign changes (Train.tsx re-renders its text only then). */
+  version: number
+  listeners: Set<() => void>
+  invalidate: (() => void) | null
+}
+
+export const createTrainState = (): TrainState => ({
+  id: null, arrive: 0, doors: 0, sign: null, version: 0, listeners: new Set(), invalidate: null,
+})
+
+const finite01 = (v: number) => (Number.isFinite(v) ? Math.min(1, Math.max(0, v)) : 0)
+
+export function setTrainPose(s: TrainState, id: SectionId, pose: Readonly<TrainPose>) {
+  s.arrive = finite01(pose.arrive)
+  s.doors = finite01(pose.doors)
+  s.id = s.arrive > 0 || s.doors > 0 ? id : null
+  s.invalidate?.()
+}
+
+export function setTrainSign(s: TrainState, sign: TrainSign | null) {
+  const same = s.sign && sign && s.sign.routeId === sign.routeId && s.sign.color === sign.color && s.sign.destination === sign.destination
+  if (same || (!s.sign && !sign)) return
+  s.sign = sign ? { ...sign } : null
+  s.version++
+  for (const fn of s.listeners) fn()
+  s.invalidate?.()
+}
+
+/** The car family for the current sign (A Division R142 / B Division R160). */
+export const specFor = (s: TrainState): CarSpec => CARS[familyFor(s.sign?.routeId ?? "1")]
+
+/** Where the train stops on platform g: platform-local x of the stop door, the travel direction, the car face z. */
+export function trainStop(g: PlatformGeo, spec: CarSpec) {
+  const vl = viewLocal(g)
+  const face = g.trackZ + spec.widthM / 2
+  const yaw = PLATFORM_VIEW.view.yawDeg * Math.PI / 180
+  const doorX = vl.x + g.sigma * Math.tan(yaw) * (vl.z - face)
+  // The train comes from the end the viewpoint is turned towards (sigma) and runs the other way.
+  const tau = (-g.sigma) as 1 | -1
+  return { doorX, tau, face }
+}
+
+/** Platform-local x of the lead nose for `arrive` (see consist.ts noseX). */
+export function trainNoseX(g: PlatformGeo, spec: CarSpec, arrive: number) {
+  const st = trainStop(g, spec)
+  return noseX(spec, st.tau, st.doorX, arrive)
+}
+
+/**
+ * The stop door's opening on screen (viewport CSS px) through the platform camera: where the next platform
+ * grows from (lib/travel.ts doorway). null unless the train is at `id` and the platform camera is live.
+ */
+export function trainDoorRect(t: TrainState, p: PlatformState, id: SectionId): ScreenRect | null {
+  const g = p.geo.get(id)
+  if (!g || t.id !== id || !p.active || p.id !== id) return null
+  const spec = specFor(t)
+  const st = trainStop(g, spec)
+  const x = trainNoseX(g, spec, t.arrive) + st.tau * stopDoorU(spec)
+  const rail = g.railY - g.origin[1]
+  const hd = DOOR.widthM / 2
+  const pts: [number, number, number][] = []
+  for (const dx of [-hd, hd]) for (const y of [CAR_Y.floor, CAR_Y.doorTop]) pts.push(toWorld(g, x + dx, rail + y, st.face))
+  return platformRectOf(p, pts)
+}

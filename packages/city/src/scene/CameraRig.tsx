@@ -8,6 +8,7 @@ import { camParams } from "../travel/pose"
 import { diveNeedsView, diveView, publishCamera, stepDive, type DiveState } from "../travel/dive"
 import { tripCamera, tripView } from "../travel/camera"
 import type { TripState } from "../travel/TripLayer"
+import { stepPlatform, type PlatformState, type PlatformView } from "../travel/platform"
 import { HULL_XZ, inHull } from "./hull"
 
 const DEG = Math.PI / 180
@@ -69,6 +70,9 @@ const _trip = tripView()
 // Dive (lane S1): what is applied while diving, and the view it is framed in.
 const _dive = camParams()
 const _view = diveView()
+// Map ↔ platform (lane R4): the orthographic stand-in of the platform camera, and its view.
+const _plat = camParams()
+const _pview: PlatformView = { width: 1, height: 1, phone: false }
 
 function basis(pitch: number, yaw: number) {
   _euler.set(pitch, yaw, 0, "YXZ")
@@ -103,6 +107,7 @@ export function CameraRig({
   startView = null,
   trip = null,
   dive = null,
+  platform = null,
 }: {
   reducedMotion: boolean
   pitchDeg?: number
@@ -116,6 +121,10 @@ export function CameraRig({
   trip?: TripState | null
   /** The station dive (travel/dive.ts), blended after the trip: pose 0/0 → the camera above, untouched. */
   dive?: DiveState | null
+  /** Map ↔ platform (travel/platform.ts, lane R4), after the dive: pose 0/0 → the camera above, untouched;
+   *  otherwise the frame is drawn through platform.camera (CityRenderer) and this rig applies its
+   *  orthographic equivalent (same look point, view and visible height) for everything that reads it. */
+  platform?: PlatformState | null
 }) {
   const { camera, gl, size } = useThree()
   const invalidate = useThree(s => s.invalidate)
@@ -294,6 +303,13 @@ export function CameraRig({
     dive.canvas = gl.domElement
     return () => { dive.invalidate = null; dive.canvas = null }
   }, [dive, invalidate, gl])
+  useEffect(() => {
+    if (!platform) return
+    platform.invalidate = invalidate
+    platform.canvas = gl.domElement
+    return () => { platform.invalidate = null; platform.canvas = null; gl.domElement.style.pointerEvents = "" }
+  }, [platform, invalidate, gl])
+  const onPlatform = useRef(false)
 
   // Apply zoom + placement (+ eased parallax) every frame. Refs only, no React state.
   useFrame(() => {
@@ -336,6 +352,16 @@ export function CameraRig({
       publishCamera(dive, _map, c, size.width, size.height, pivot[1] * 2, fitted.current)
     }
     if (trip) Object.assign(trip.applied, c)
+    // Map ↔ platform (lane R4), last: idle → `c` itself (the map exactly).
+    if (platform) {
+      _pview.width = size.width; _pview.height = size.height; _pview.phone = size.width < FRAMING.mobileBreakpointPx
+      c = stepPlatform(platform, c, _pview, _plat)
+      // Off the map, the canvas takes no input (no zoom / pan / zone clicks behind the platform's page).
+      if (platform.active !== onPlatform.current) {
+        onPlatform.current = platform.active
+        gl.domElement.style.pointerEvents = platform.active ? "none" : ""
+      }
+    }
     const z = c.zoom
     if (Math.abs(ortho.zoom - z) > 1e-4) { ortho.zoom = z; ortho.updateProjectionMatrix() }
     camera.userData.zoomFactor = z / fitZoom.current

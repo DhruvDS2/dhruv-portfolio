@@ -42,6 +42,7 @@ import { rideGeometry, sampleRide, type RideGeometry, type RideSample, type Ride
 import { scheduleFor, tripSchedule, type TripSchedule } from "./schedule"
 import { camParams, evalTrip, tripFrame, tripFrom, type CamParams, type TripFrame, type TripFrom } from "./pose"
 import { regionBox, regionBoxOf, type DiveState } from "./dive"
+import type { PlatformState } from "./platform"
 
 // ── State ───────────────────────────────────────────────────────────────────
 /** Shared, mutable trip state: one per <City>. setTripPose writes the pose; the frame loop reads it. */
@@ -443,7 +444,15 @@ export function setCityRender(scene: THREE.Scene, fn: CityRenderFn | null) {
 }
 
 /** Takes over r3f's render (priority 1). See the file header. */
-export function CityRenderer({ dive = null }: { dive?: DiveState | null }) {
+export function CityRenderer({ dive = null, platform = null, street = [] }: {
+  dive?: DiveState | null
+  /** Map ↔ platform (lane R4, travel/platform.ts): while active, the frame is drawn through its perspective
+   *  camera (fog shifted to the same depth; off and the street layers skipped once the eye is underground),
+   *  and the doorway draws the next platform's view inside its rect, over the first pass. */
+  platform?: PlatformState | null
+  /** Groups not drawn while the platform camera is underground (the street and subway-slab layers). */
+  street?: readonly RefObject<THREE.Object3D | null>[]
+}) {
   const gl = useThree(s => s.gl)
   const box = useMemo(() => regionBoxOf(), [])
   // A composer renders several passes per frame: count them all (the ?perf probe reads gl.info).
@@ -456,20 +465,56 @@ export function CityRenderer({ dive = null }: { dive?: DiveState | null }) {
   useFrame(({ gl, scene, camera }, delta) => {
     gl.info.reset()
     let scissor = false
-    if (dive?.region) {
+    if (dive?.region && !platform?.active) {
       const rect = gl.domElement.getBoundingClientRect()
       const region = regionBox(dive, rect, window.scrollY, gl.getPixelRatio(), box)
       if (region && !region.visible) return
       if (region) { gl.setScissorTest(true); gl.setScissor(region.x, region.y, region.w, region.h); scissor = true }
     }
+    const p = platform?.active ? platform : null
+    const fog = scene.fog instanceof THREE.Fog ? scene.fog : null
+    const fogNear = fog?.near ?? 0, fogFar = fog?.far ?? 0
+    // Hide = skip the groups for this frame's pass(es) only; their own visibility comes back after.
+    const was = street.map(r => r.current?.visible ?? false)
+    const hide = (on: boolean) => { street.forEach((r, i) => { if (r.current) r.current.visible = on ? false : was[i]! }) }
     try {
+      let cam: THREE.Camera = camera
+      if (p) {
+        cam = p.camera
+        // What scene parts read off the camera they are drawn with (zoomFactor, focus, fitZoom: CameraRig).
+        Object.assign(cam.userData, camera.userData)
+        if (fog) {
+          if (p.underground) { fog.near = 1e8; fog.far = 2e8 }
+          else { fog.near = fogNear + p.fogOffset; fog.far = fogFar + p.fogOffset }
+        }
+        if (p.underground) hide(true)
+      }
       const fn = scene.userData[RENDER_KEY] as CityRenderFn | undefined
-      if (fn) fn(gl, scene, camera, delta)
-      else gl.render(scene, camera)
+      if (fn) fn(gl, scene, cam, delta)
+      else gl.render(scene, cam)
+
+      // The doorway (platform → platform): the next platform's end view inside the door rect, over the first
+      // pass (its own clear inside the scissor). No post-processing in the inset.
+      const inset = platform?.inset
+      if (inset) {
+        const c = gl.domElement.getBoundingClientRect()
+        const x = Math.max(0, inset.rect.x - c.left), y = Math.max(0, inset.rect.y - c.top)
+        const w = Math.min(c.width - x, inset.rect.width), h = Math.min(c.height - y, inset.rect.height)
+        if (w > 0.5 && h > 0.5) {
+          hide(platform!.insetUnderground)
+          if (fog && platform!.insetUnderground) { fog.near = 1e8; fog.far = 2e8 }
+          Object.assign(platform!.insetCamera.userData, camera.userData)
+          gl.setScissorTest(true)
+          gl.setScissor(x, c.height - y - h, w, h)
+          scissor = true
+          gl.render(scene, platform!.insetCamera)
+        }
+      }
     } finally {
       if (scissor) { gl.setScissorTest(false); gl.setScissor(0, 0, gl.domElement.clientWidth, gl.domElement.clientHeight) }
+      hide(false)
+      if (fog) { fog.near = fogNear; fog.far = fogFar }
     }
   }, 1)
   return null
 }
-

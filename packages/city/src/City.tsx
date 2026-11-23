@@ -33,6 +33,8 @@ import { CityRenderer, RouteDraw, TripDriver, TripLines, createTripState } from 
 import { createCityApi } from "./travel/cityApi"
 import { DIVE_REGION_FPS, createDiveState, regionMode, type DiveState, type RegionMode } from "./travel/dive"
 import { palette, setTheme } from "./theme"
+import { createPlatformState, loadPlatforms, setPlatformData, stubPlatforms } from "./travel/platform"
+import { PlatformStandIn, Train, createTrainState } from "./train"
 
 // The Leva panel (and leva itself) is a separate chunk, only in development and only
 // rendered with ?tune. `process.env.NODE_ENV` is inlined at build time, so the
@@ -266,8 +268,24 @@ export function City({
   // Station dive (lane S1): setDivePose / frameBand / setRenderRegion / getLabelRect state.
   const dive = useMemo(() => createDiveState({ subway: subwayRef, travel: travelRef, projects: projectsRef }), [])
   const region = useRegionMode(dive)
-  useImperativeHandle(ref, () => createCityApi({ trip, dive, travel: travelRef, subway: subwayRef, projects: projectsRef }), [trip, dive])
+  // Map ↔ platform + the train (lane R4): platforms.json (lane R3) once the map has settled; until it is in (or
+  // if it is missing) stand-ins from travel.json's stations.
+  const platform = useMemo(() => createPlatformState(), [])
+  const train = useMemo(() => createTrainState(), [])
+  useEffect(() => {
+    if (!settled) return
+    let live = true
+    loadPlatforms(data.subway.replace(/[^/]*$/, "platforms.json")).then(p => {
+      if (!live) return
+      if (p) setPlatformData(platform, p, "file")
+      else loadTravel(travelUrl).then(t => { if (live && t) setPlatformData(platform, stubPlatforms(t.data), "stub") })
+    })
+    return () => { live = false }
+  }, [settled, platform, travelUrl, data.subway])
+  useImperativeHandle(ref, () => createCityApi({ trip, dive, travel: travelRef, subway: subwayRef, projects: projectsRef, platform, train }), [trip, dive, platform, train])
+  const l1Ref = useRef<THREE.Group>(null)
   const l2Ref = useRef<THREE.Group>(null)
+  const streetLayers = useMemo(() => [l1Ref, l2Ref] as const, [])
 
   // Precedence: live ?tune panel > URL (?gap, ?vs) > props > defaults.
   // City final run (decisions 3 + 4, lane C4): the street layer RESTS on the subway slab (rest gap 0:
@@ -347,6 +365,7 @@ export function City({
             startView={startView}
             trip={trip}
             dive={dive}
+            platform={platform}
           />
           {/* C2: distance fog into the haze (after the rig: reads this frame's camera) + adaptive DPR */}
           <SceneFog />
@@ -354,12 +373,12 @@ export function City({
           {/* The trip (lane C4): pose → frame (and the street layer's lift) before everything else; the
               single render pass (band region, post-processing hook) after. */}
           <TripDriver state={trip} subway={subwayData} travel={travelRef} lift={lift} street={l2Ref} />
-          <CityRenderer dive={dive} />
+          <CityRenderer dive={dive} platform={platform} street={streetLayers} />
           {region === "on" && !paused && <RegionClock fps={DIVE_REGION_FPS} />}
           {/* L1 — the subway slab. Plane and outlines sit just below the ribbons (y −2/−1). The network,
               trains and the trip's route are hidden at rest (decision 3: 0 draw calls) and fade in only
               while the street layer is lifted. */}
-          <group position={[0, 0, 0]}>
+          <group ref={l1Ref} position={[0, 0, 0]}>
             <GridPlane rect={plane} step={GRID_STEP} y={-2} order={-10}
               fillColor={look.planeColor} fillOpacity={look.planeOpacity}
               gridColor={look.gridColor} gridOpacity={look.gridL1} edgeOpacity={PLANE_EDGE_L1} />
@@ -389,6 +408,10 @@ export function City({
             {projects && projects.length > 0 && stage >= 2 && <ProjectLine projects={projects} reducedMotion={reducedMotion} onOpen={onProjectOpen} subway={subwayData} />}
             {cityData && stage >= 2 && <LandmarkLabels city={cityData} landmarks={data.landmarks} verticalScale={vs} reducedMotion={reducedMotion} stations={subwayData?.stations} />}
           </group>
+          {/* The train (lane R4): at the section's platform, 0 draw calls unless setTrainPose shows it. */}
+          <Train train={train} platform={platform} />
+          {/* R4 stand-in for R3's platform scene (LANE I: delete with train/StandIn.tsx once R3's mounts). */}
+          <PlatformStandIn state={platform} />
           <ReadyProbe ready={settled} onReady={fireReady} />
           {dev.perf && <PerfProbe overlay={perfRef} />}
         </Suspense>

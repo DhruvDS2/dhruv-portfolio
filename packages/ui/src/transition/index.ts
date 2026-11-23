@@ -10,7 +10,8 @@ export {
   applyStationState, applyOverlayState, applyPanelState, STATE_AFTER, POSE_OF, type ApplyStateOptions,
 } from "./state"
 export { createStubCamera, type StubCamera, type StubCameraOptions, type StubCameraCall } from "./stubCamera"
-export { STATION_STYLE, bandRect, bandVh } from "./style"
+export { STATION_STYLE, bandRect, bandVh, centreRect } from "./style"
+export { growInset, growRect } from "./clip"
 export { cubicBezier, easeInOut, easeOut, type EaseFn } from "./ease"
 export type {
   BuildStationOptions, DivePose, Gsap, PhaseEdge, StationCamera, StationLayerElements, StationOverlayElements,

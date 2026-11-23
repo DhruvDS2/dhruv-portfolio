@@ -6,6 +6,9 @@
 //   real (S1)     getLabelRect, frameBand, setRenderRegion, setDivePose (travel/dive.ts), plus two extras
 //                 not in the frozen CityApi yet (CityDiveExtras: getStationRect, setDiveStation;
 //                 docs/handoffs/s1-to-i.md #1)
+//   real (R4)     setPlatformPose (travel/platform.ts: map ↔ entrance ↔ stairs ↔ platform camera), setTrainPose
+//                 (train/state.ts), plus extras not in the frozen CityApi yet (CityPlatformExtras: setPlatformClip,
+//                 getTrainDoorRect, setTrainSign, platformSource; docs/handoffs/r4-to-i.md)
 //   stubs (T4)    travelTo → resolved, flyTo(section) → resolved (travelTo replaces every flyTo)
 //   stub (E/F)    setFocus → no-op (the zone focus is still the `focus` prop)
 // Every stub is marked "STUB(<lane>)" so the lane that owns it finds it.
@@ -13,6 +16,9 @@ import type { RefObject } from "react"
 import type { CityApi, ProjectStation, SubwayData } from "../types"
 import { getTravelPath, type TravelIndex } from "./data"
 import { setTripPose, type TripState } from "./TripLayer"
+import { setPlatformClip, setPlatformPose, type PlatformState } from "./platform"
+import type { CityPlatformExtras } from "./platformPose"
+import { setTrainPose, setTrainSign, trainDoorRect, type TrainState } from "../train/state"
 import {
   frameBand, labelRect, setDivePose, setDiveStation, setRenderRegion, stationRect, type CityDiveExtras, type DiveState,
 } from "./dive"
@@ -23,11 +29,13 @@ export interface CityApiDeps {
   travel: RefObject<TravelIndex | null>
   subway: RefObject<SubwayData | null>
   projects: RefObject<readonly ProjectStation[] | null | undefined>
+  platform: PlatformState
+  train: TrainState
 }
 
 const resetView = () => window.dispatchEvent(new CustomEvent("city:reset-view"))
 
-export function createCityApi({ trip, dive, travel, subway, projects }: CityApiDeps): CityApi & CityDiveExtras {
+export function createCityApi({ trip, dive, travel, subway, projects, platform, train }: CityApiDeps): CityApi & CityDiveExtras & CityPlatformExtras {
   return {
     flyTo(id) {
       if (id === "home") resetView()
@@ -47,8 +55,20 @@ export function createCityApi({ trip, dive, travel, subway, projects }: CityApiD
     },
     setRidePose() { /* deprecated (city final run): T2's descend/ride camera is gone; use setTripPose */ },
     setTripPose(path, pose) { setTripPose(trip, path, pose) },
-    setPlatformPose() {},                             // STUB(R4): realism run map ↔ platform
-    setTrainPose() {},                                // STUB(R4): realism run train arrival
+    setPlatformPose(id, pose) { setPlatformPose(platform, id, pose) },
+    setTrainPose(id, pose) { setTrainPose(train, id, pose) },
+    setPlatformClip(id, rect) { setPlatformClip(platform, id, rect) },
+    getTrainDoorRect(id) { return trainDoorRect(train, platform, id) },
+    setTrainSign(sign) { setTrainSign(train, sign) },
+    platformSource() { return platform.source },
+    platformStatus() {
+      const c = platform.active ? platform.camera.position : null
+      return {
+        id: platform.id, dive: platform.dive, stairs: platform.stairs, active: platform.active, underground: platform.underground,
+        eye: c ? [c.x, c.y, c.z] : null, inset: platform.inset?.id ?? null,
+        train: { id: train.id, arrive: train.arrive, doors: train.doors, routeId: train.sign?.routeId ?? null, destination: train.sign?.destination ?? null },
+      }
+    },
     getPlatformRect() { return null },                // STUB(R3/R4): realism run platform regions
     travelTo() { return Promise.resolve() },         // STUB(T4): the one master timeline
   }
