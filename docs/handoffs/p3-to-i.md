@@ -1,31 +1,31 @@
-# P3 → I (accessibility pass + test suite + `npm run verify`, 2026-11-22): PAUSED (city final run)
+# P3 → I (QA lane for the city final run: a11y in both themes, the suite, `npm run verify`; 2026-11-22)
 
-Branch `lane/p3-a11y-tests`. `next` @31299f8 is merged in, and `npm run check` passed after the merge. No new dependency, no package.json or lockfile edit, nothing in `components/pages/**`, `content/*` or `packages/city/**`.
+Branch `lane/p3-qa` (from `next` @c08d164). P3 never merged anything. No new dependency, and no package.json or lockfile edit. Nothing in `packages/city/**` (C2, C3 and C4 are working there) or in `tests/travel.spec.ts` (C4's). `npm run check` passes.
 
-## Done
-- **Bullet-ink rule (accepted by I):** `packages/ui/src/ink.ts`. The letter is white or #0B0B0B, whichever contrasts more with the fill, and every GTFS colour comes out at 5.0:1 or better. `RouteBullet` and the ride HUD's `routeSign().ink` both use it. Lane I updates DESIGN.md §2/§4 at merge.
-- **Focus fixes:**
-  - **StationFocus fallback:** the timer is now cancelled on `station:fold-end`, and it never takes focus the user has moved since. Before, it pulled focus back to the h1 about 2 s after a trip.
-  - **Back to the map:** a keyboard trip back to the map focuses the zone key you left. A pointer trip parks focus on `#content`.
-  - **Bug (b), the Esc zone key off-screen:** not reproduced on the merged build. `docs/screens/p3/probe-esc.mjs` shows scrollY 0 and the key at y 832–868 of 900. The likely cause was the old fallback stealing focus back to the h1. The keyboard spec still needs a re-run to confirm.
-  - **Phone sheet:** the open sheet collapses when focus leaves it.
-  - **Zone keys:** they sit above the phone sheet, and the hint has a solid backing.
-  - **Fixed bars:** `html` scroll-padding keeps focused elements out from under the fixed bars.
-- **Other fixes:** the map canvas is aria-hidden. The footer's label and href come from content/pages.ts `footer.backToMap` (P2's request).
-- **Suites written:** `tests/{helpers,smoke,nowebgl,nojs,reduced-motion,keyboard,a11y}.spec.ts`, alongside T4's `travel.spec.ts`.
-  - **Run so far:** reduced motion 4/4. Keyboard was 7/9 before the fixes above.
-  - **Not run yet:** smoke, no-WebGL, no-JS and a11y.
-  - **verify:** `scripts/verify.mjs` has been run with its data steps only, offline, and those passed.
+Report: **docs/gates/a11y-1122.md** (pass/fail per check, both themes, contrast tables, the `networkidle` finding, Lighthouse, suite). Captures: **docs/screens/p3/** (`shots.mjs`, both themes).
 
-## Left (after the city lanes merge)
-1. Update the keyboard, home and travel tests for the final run:
-   - the one-screen home with no index below the hero (`nojs` and `keyboard` expect `.sg-index__open`);
-   - the light/dark toggle in the nav (Tab order);
-   - the new travel camera.
-2. Run the whole suite on a production build, then `node scripts/verify.mjs --owner p3` end to end, Lighthouse included.
-3. Write `docs/gates/a11y-1122.md` and capture `docs/screens/p3/shots.mjs`.
-4. Requests:
-   - **Root package.json:** add `"verify": "node scripts/verify.mjs"`.
-   - **Scroll margins:** P2 can trim the anchors' `scroll-mt-*` by about 80px (they now add to the scroll-padding).
-5. PROGRESS line, to finalise once the runs are done:
-   `- **P3 a11y + tests:** bullet letters ≥ 4.5:1 (ink.ts), keyboard path fixes (h1 focus fallback, focus back on the zone key, sheet, scroll-padding), canvas aria-hidden; Playwright suite (smoke, no-WebGL, no-JS, reduced motion, keyboard, a11y) + scripts/verify.mjs.`
+## What landed (this branch, on top of the earlier P3 work already in `next`)
+- **`packages/ui/src/transition/style.ts`:** the page reveal's big name takes `--sg-ink`.
+  - By day it was the night ink over a 25% teal tint on the light map: 1.34:1.
+  - Now ≥ 3.23:1 (large text) across the whole dive, in both themes.
+- **Tests:**
+  - `tests/a11y.spec.ts`:
+    - the every-route audit and the open phone sheet, in both themes;
+    - the theme toggle's name, state and ring;
+    - a mid-ride HUD contrast check in both themes;
+    - the reveal's ink;
+    - axe-core in both themes.
+  - `tests/reduced-motion.spec.ts`: the theme switch is a cut.
+  - `tests/nowebgl.spec.ts`: light theme.
+  - `tests/helpers.ts`: `trackRequests()` replaces `networkidle` (see §6 of the report).
+  - `tests/smoke.spec.ts`: now fails if an http(s) request never finishes.
+- **`scripts/verify.mjs`:**
+  - Lighthouse runs per theme through C5's one-visit `?theme=`: budgets on / and /about by night, a11y on both by day, and both themes on the other sections;
+  - the lock poll is now every 2 s.
+- **Probes:** `docs/screens/p3/probe-requests.mjs` (the stuck request) and `probe-esc.mjs` (focus after Esc).
+
+## Requests
+{{REQUESTS}}
+
+## PROGRESS line
+{{PROGRESS}}

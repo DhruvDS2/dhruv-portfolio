@@ -16,8 +16,8 @@
  *   5. Playwright                the whole tests/ suite against it (BASE_URL)
  *   6. Lighthouse                mobile preset (simulated 4× CPU, slow 4G), Playwright's Chromium:
  *                                "/" and "/about" (night theme, ?theme=dark) against the TASKS M3 budgets
- *                                (perf ≥ 85, a11y ≥ 95, best practices ≥ 95, SEO ≥ 95); a11y ≥ 95 by day
- *                                on both, and in both themes on every other section page
+ *                                (perf ≥ 85, a11y ≥ 95, best practices ≥ 95, SEO ≥ 95), and a11y ≥ 95 by day
+ *                                on both (--lh-all: also every other section page in both themes)
  *   7. teardown                  stops the server by its port, removes the lock (only if it took it)
  *   8. summary                   one line per step; exit 1 if anything failed
  *
@@ -27,6 +27,7 @@
  *   --skip-tests        skip step 5          --grep <re>   only the Playwright tests matching <re>
  *   --skip-lighthouse   skip step 6          --lh-runs N   runs per route for the budgets (median; default 1,
  *                                                          and a perf miss on 1 run is re-run twice)
+ *   --lh-all            Lighthouse a11y on every section page in both themes too
  *   --port N            server port (default: a free one; 3200 is refused)
  *   --owner NAME        written to <lock>/owner (default "verify")
  *   --have-lock         the caller already holds the lock: don't take or remove it
@@ -326,9 +327,11 @@ async function main() {
         ` (${runs.length} run${runs.length > 1 ? "s, median" : ""}; TBT ${runs.map((r) => r.tbt).join("/")})` +
         (miss.length ? ` · under budget: ${miss.join(", ")}` : "") + (a11yFails.length ? ` · a11y audits failing: ${a11yFails.join(", ")}` : ""), s)
     }
+    // By default only the day look of the budget routes; --lh-all adds every other section in both
+    // themes (the Playwright a11y suite already runs axe on all of them in both themes).
     const a11yRuns = [
       ...BUDGET_ROUTES.map((r) => [r, "light"]),
-      ...A11Y_ROUTES.flatMap((r) => [[r, "dark"], [r, "light"]]),
+      ...(flag("lh-all") ? A11Y_ROUTES.flatMap((r) => [[r, "dark"], [r, "light"]]) : []),
     ]
     for (const [route, theme] of a11yRuns) {
       s = Date.now()
