@@ -297,7 +297,7 @@ const jpmc: ModelSpec = {
   windows: { density: 1.0 },
   place: "box",
   lights: [
-    { kind: "flood", color: C.ledWhite, intensity: 1, y: [JPMC_TOP * (0.89 + 0.11 * 0.45), JPMC_TOP + 1], bottom: 0.5, top: 1, piers: [3, 0.28, 0.5], glow: 1 },
+    { kind: "flood", color: C.ledWhite, intensity: 1, y: [JPMC_TOP * (0.89 + 0.11 * 0.45), JPMC_TOP + 1], bottom: 0.5, top: 1, piers: [3, 0.28, 0.5], glow: 0.6 }, // the largest lit surface: a smaller glow share keeps its bloom soft
   ],
   build(m, fp) {
     const W = fp.w, D = fp.d
