@@ -48,3 +48,4 @@ Saved verbatim from Dhruv's message, so a crash can't lose it (the Nov 21 queue 
 - 18:17 CITY FINAL RUN (P0) started: P6 + P3 paused and their WIP merged; Phase −1 + Phase 0 contracts committed; next: C1, C3, C4, C5 (C2 after C1).
 - 18:26 Dhruv: HOLD C2/C3/C4 (C3, C4 told to commit WIP + stop); C1 + C5 continue; Mapbox spike MB (45 min, dp-mb, spike/mapbox, never merged). Lighthouse before: / 71, /about 70.
 - 18:53 Dhruv chose r3f. Resuming C3 (postprocessing installed) + C4; C2 starts when C1 lands.
+- 18:57 C1 merged. Next: C2 (needs C1's data) takes C1's slot.
