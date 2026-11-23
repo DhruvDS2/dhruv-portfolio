@@ -16,11 +16,9 @@
 // crownLight() draws flood bands, spires + beacon, chamfer edges and chevrons keyed to the
 // model's real heights. Theme: uDay (theme.ts, 0 night / 1 day) mixes the body colours to the
 // light palette and fades the crown lights to DAY_LIGHT.
-// Glow (CrownGlow.tsx): landmarkVertexShader({ glow: true }) + landmarkFragmentShader(specs,
-// { glow: true }) are the bloom source, drawn over the lit triangles only with depthFunc LEQUAL
-// against the frame's depth, nudged GLOW_DEPTH_BIAS world units toward the camera. (EQUAL with
-// `invariant gl_Position` held at close range but not at the overview on ANGLE/Metal: the two
-// programs differ in their live varyings, and the position math rounds differently.)
+// Glow (CrownGlow.tsx): landmarkFragmentShader(specs, { glow }) is the bloom source: the whole
+// landmark mesh drawn into the glow pass's own target, crown light only (× the light's glow
+// share, LANDMARK_GLOW models only), every other fragment black, so the models still occlude.
 import { WINDOW_COMMON_GLSL, WINDOW_LIGHTS_GLSL } from "../shaders/windows"
 import { PART, PART_STRIDE } from "./mesh"
 import type { ModelSpec } from "./models"
@@ -82,12 +80,8 @@ function tables(specs: ModelSpec[]) {
   `
 }
 
-/** World units the glow source is pulled toward the camera (depth step ≈ 0.007 units at ±60 km). */
-const GLOW_DEPTH_BIAS = 1.5
-
-export function landmarkVertexShader(opts: { glow?: boolean } = {}) {
+export function landmarkVertexShader() {
   return /* glsl */ `
-  invariant gl_Position;
   attribute vec4 aSite;   // model origin x, z (L2 group space), roof metres, rise delay
   attribute vec3 aFace;   // window face: x, z of a point on its centre line, half width (0 = unbounded; < 0 = unbounded, |z| for crown edges)
   attribute vec2 aStyle;  // model index, part + ${PART_STRIDE} × crown light slot
@@ -147,14 +141,19 @@ export function landmarkVertexShader(opts: { glow?: boolean } = {}) {
     vWinP = vPart == ${PART.mast} ? 0.0 : windowDensity(aSite.z, origin, 0.0) * smoothstep(0.85, 1.0, eased);
 
     gl_Position = projectionMatrix * viewMatrix * wp;
-    ${opts.glow ? `gl_Position.z += projectionMatrix[2][2] * ${f(GLOW_DEPTH_BIAS)} * gl_Position.w; // glow source: a hair toward the camera` : ""}
   }
 `
 }
 
-export function landmarkFragmentShader(specs: ModelSpec[], opts: { glow?: boolean } = {}) {
+/**
+ * `glow`: the bloom source variant; per placed model (same order as `specs`), whether it may glow
+ * (LANDMARK_GLOW.ids): every other model draws black there (it still occludes).
+ */
+export function landmarkFragmentShader(specs: ModelSpec[], opts: { glow?: readonly boolean[] } = {}) {
+  const glowModel = specs.map((_, i) => (opts.glow?.[i] ? "1.0" : "0.0"))
   return /* glsl */ `
-  ${opts.glow ? "#define LM_GLOW" : ""}
+  ${opts.glow ? `#define LM_GLOW
+  const float LM_GLOW_MODEL[${Math.max(1, specs.length)}] = float[${Math.max(1, specs.length)}](${(glowModel.length ? glowModel : ["0.0"]).join(", ")});` : ""}
   uniform vec3 uTop;
   uniform vec3 uTopTall;
   uniform vec3 uSideA;
@@ -272,10 +271,14 @@ export function landmarkFragmentShader(specs: ModelSpec[], opts: { glow?: boolea
     vec2 dU = vec2(dFdx(u), dFdy(u));
 
   #ifdef LM_GLOW
-    // Bloom source: the crown light alone (the glow mesh holds lit triangles only), faded by day.
-    int li = LM_LIGHT_BASE[vModel] + max(vLight, 1) - 1;
-    vec4 e = crownLight(li, n, u, hw, lit, dH, dU);
-    gl_FragColor = vec4(e.rgb * (e.a * LM_LIGHT_GLOW[li] * (1.0 - uDay)), 1.0);
+    // Bloom source: the crown light alone, faded by day; everything else black (still occludes).
+    vec3 glow = vec3(0.0);
+    if (vLight > 0 && LM_GLOW_MODEL[vModel] > 0.5) {
+      int li = LM_LIGHT_BASE[vModel] + vLight - 1;
+      vec4 e = crownLight(li, n, u, hw, lit, dH, dU);
+      glow = e.rgb * (e.a * LM_LIGHT_GLOW[li] * (1.0 - uDay));
+    }
+    gl_FragColor = vec4(glow, 1.0);
   #else
     vec3 cTop = mix(uTop, uTopDay, uDay);
     vec3 cTopTall = mix(uTopTall, uTopTallDay, uDay);

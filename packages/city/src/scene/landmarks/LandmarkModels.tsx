@@ -5,8 +5,9 @@
 //
 // C3 (city final run, decision 6): the crowns are lit inside that same draw (lights.ts,
 // modelShader.ts), the body colours follow the theme (themeUniforms.uDay), and, unless
-// ?landmarkGlow=0, a second small mesh of the lit crown triangles (layer GLOW_LAYER only, never
-// drawn by the city's own passes) feeds CrownGlow's bloom on the four LANDMARK_GLOW crowns.
+// ?landmarkGlow=0, two meshes on layer GLOW_LAYER only (never drawn by the city's own passes) feed
+// CrownGlow's bloom on the four LANDMARK_GLOW crowns: this geometry again with the glow-source
+// material, and the tall buildings that could hide a crown (occluders.ts).
 import { Suspense, lazy, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
 import { useFrame, useThree } from "@react-three/fiber"
 import * as THREE from "three"
@@ -19,7 +20,8 @@ import { landmarkFragmentShader, landmarkVertexShader } from "./modelShader"
 import { landmarkScene, type LandmarkScene } from "./sites"
 import { sceneState, whenIdle } from "./state"
 import { PART_STRIDE } from "./mesh"
-import { GLOW_LAYER, readGlowFlag } from "./lights"
+import { GLOW_LAYER, GLOW_OCCLUDER_M, readGlowFlag } from "./lights"
+import { occluderGeometry, occluderMaterial } from "./occluders"
 
 // The bloom pass (and postprocessing with it) is its own chunk, fetched only when the glow is on.
 const CrownGlow = lazy(() => import("./CrownGlow"))
@@ -41,35 +43,29 @@ export function LandmarkModels(props: LandmarkModelsProps) {
   return go ? <Models {...props} /> : null
 }
 
-/** The glow source: the lit triangles of the LANDMARK_GLOW models whose light has glow > 0, copied verbatim. */
-function glowGeometry(scene: LandmarkScene): THREE.BufferGeometry | null {
-  const glowIds: readonly string[] = LANDMARK_GLOW.ids
-  const keep: number[] = []
-  const tris = scene.style.length / 6
-  for (let t = 0; t < tris; t++) {
-    const model = scene.models[Math.round(scene.style[t * 6])]
-    const slot = Math.floor((Math.round(scene.style[t * 6 + 1]) / PART_STRIDE))
+/**
+ * Per glow model, the box (L2 group space; y in REAL metres, scaled by the shader) around its
+ * glowing lights: CrownGlow skips its passes while none of them is on screen.
+ */
+function glowBoxes(scene: LandmarkScene, glowIds: readonly string[]): THREE.Box3[] {
+  const boxes = new Map<number, THREE.Box3>()
+  const v = new THREE.Vector3()
+  for (let i = 0; i < scene.style.length / 2; i++) {
+    const model = scene.models[Math.round(scene.style[i * 2])]
+    const slot = Math.floor(Math.round(scene.style[i * 2 + 1]) / PART_STRIDE)
     const light = slot > 0 ? model?.spec.lights?.[slot - 1] : undefined
-    if (model && light && light.glow > 0 && glowIds.includes(model.id)) keep.push(t)
+    if (!model || !light || light.glow <= 0 || !glowIds.includes(model.id)) continue
+    let b = boxes.get(model.index)
+    if (!b) boxes.set(model.index, (b = new THREE.Box3()))
+    b.expandByPoint(v.fromArray(scene.position, i * 3))
   }
-  if (keep.length === 0) return null
-  const pick = (src: Float32Array, size: number) => {
-    const out = new Float32Array(keep.length * 3 * size)
-    keep.forEach((t, i) => out.set(src.subarray(t * 3 * size, (t + 1) * 3 * size), i * 3 * size))
-    return new THREE.BufferAttribute(out, size)
-  }
-  const geo = new THREE.BufferGeometry()
-  geo.setAttribute("position", pick(scene.position, 3))
-  geo.setAttribute("normal", pick(scene.normal, 3))
-  geo.setAttribute("aFace", pick(scene.face, 3))
-  geo.setAttribute("aSite", pick(scene.site, 4))
-  geo.setAttribute("aStyle", pick(scene.style, 2))
-  return geo
+  return [...boxes.values()]
 }
 
 function Models({ city, reducedMotion = false, verticalScale = VERTICAL.scaleDefault }: LandmarkModelsProps) {
   const meshRef = useRef<THREE.Mesh>(null)
   const glowRef = useRef<THREE.Mesh>(null)
+  const occRef = useRef<THREE.Mesh>(null)
   // ?landmarkGlow=0: crowns stay lit, no bloom (read once on mount).
   const [glowOn] = useState(() => readGlowFlag(LANDMARK_GLOW.param, LANDMARK_GLOW.defaultOn))
   const riseStart = useRef<number | null>(null)
@@ -118,28 +114,29 @@ function Models({ city, reducedMotion = false, verticalScale = VERTICAL.scaleDef
     },
   }), [scene]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Glow source: the same vertex shader (+ a tiny depth bias toward the camera) and the SAME uniform
-  // objects as the main material, depth LEQUAL against the frame (CrownGlow.tsx). Never in the
-  // city's own passes: its only layer is GLOW_LAYER.
+  // Glow source (CrownGlow.tsx): this geometry with the LM_GLOW fragment shader and the SAME
+  // uniform objects, plus the occluder boxes; both on GLOW_LAYER only, drawn in the glow pass alone.
   const glow = useMemo(() => {
     if (!glowOn) return null
-    const geo = glowGeometry(scene)
-    if (!geo) return null
+    const glowIds: readonly string[] = LANDMARK_GLOW.ids
+    const boxes = glowBoxes(scene, glowIds)
+    if (boxes.length === 0) return null
     const mat = new THREE.ShaderMaterial({
-      vertexShader: landmarkVertexShader({ glow: true }),
-      fragmentShader: landmarkFragmentShader(scene.models.map(m => m.spec), { glow: true }),
+      vertexShader: landmarkVertexShader(),
+      fragmentShader: landmarkFragmentShader(scene.models.map(m => m.spec), { glow: scene.models.map(m => glowIds.includes(m.id)) }),
       uniforms: material.uniforms,
-      depthFunc: THREE.LessEqualDepth,
-      depthWrite: false,
     })
-    return { geo, mat }
-  }, [glowOn, scene, material])
-  useEffect(() => () => { glow?.geo.dispose(); glow?.mat.dispose() }, [glow])
+    const occGeo = occluderGeometry(city, scene, GLOW_OCCLUDER_M)
+    const occMat = occGeo ? occluderMaterial({ uRise: material.uniforms.uRise, uVScale: material.uniforms.uVScale }) : null
+    return { mat, occGeo, occMat, boxes }
+  }, [glowOn, scene, material, city])
+  useEffect(() => () => { glow?.mat.dispose(); glow?.occGeo?.dispose(); glow?.occMat?.dispose() }, [glow])
   useLayoutEffect(() => {
-    const g = glowRef.current
-    if (!g) return
-    g.layers.set(GLOW_LAYER)
-    g.raycast = () => {}
+    for (const m of [glowRef.current, occRef.current]) {
+      if (!m) continue
+      m.layers.set(GLOW_LAYER)
+      m.raycast = () => {}
+    }
   }, [glow])
 
   // Dev only: ?theme=light|dark sets the scene theme for captures (the same param C5's app reads;
@@ -202,9 +199,10 @@ function Models({ city, reducedMotion = false, verticalScale = VERTICAL.scaleDef
   return (
     <>
       <mesh ref={meshRef} geometry={geometry} material={material} frustumCulled={false} visible={false}>
-        {glow && <mesh ref={glowRef} geometry={glow.geo} material={glow.mat} frustumCulled={false} />}
+        {glow && <mesh ref={glowRef} geometry={geometry} material={glow.mat} frustumCulled={false} />}
+        {glow?.occGeo && glow.occMat && <mesh ref={occRef} geometry={glow.occGeo} material={glow.occMat} frustumCulled={false} />}
       </mesh>
-      {glow && <Suspense fallback={null}><CrownGlow source={glowRef} /></Suspense>}
+      {glow && <Suspense fallback={null}><CrownGlow source={glowRef} boxes={glow.boxes} verticalScale={material.uniforms.uVScale} /></Suspense>}
     </>
   )
 }

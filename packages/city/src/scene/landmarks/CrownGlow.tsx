@@ -3,26 +3,27 @@
 // Chrysler crowns ONLY, the one exception to RULES' no-glow. `?landmarkGlow=0` leaves the crowns
 // lit (modelShader.ts) and mounts none of this.
 //
-// Why not <EffectComposer><SelectiveBloom/></EffectComposer>: SelectiveBloomEffect masks the
-// selection against the depth texture of the composer's OWN main render pass, so the composer has
-// to render the whole city into a linear render target. Every city ShaderMaterial (buildings,
-// landmarks, lines, planes, windows…) writes display-referred sRGB values straight to the canvas,
-// while the troika labels and the entrances are colour-managed by three: through a composer one
-// of the two groups comes out wrong (washed out or too dark), and the composer would also fight
-// LayerRenderer's render takeover (travel/RideLayer.tsx) during rides and dives.
+// Why not <EffectComposer><SelectiveBloom/></EffectComposer>: SelectiveBloomEffect masks its
+// selection against the depth texture of the composer's OWN main render pass, so the composer
+// would have to render the whole city into a (linear) render target. Every city ShaderMaterial
+// (buildings, landmarks, lines, planes, windows…) writes display-referred sRGB values straight to
+// the canvas, while the troika labels and the entrances are colour-managed by three: through a
+// composer one of the two groups comes out wrong (washed out or too dark). It would also replace
+// LayerRenderer's render takeover (travel/RideLayer.tsx, being rewritten by C4) and add a full-
+// screen copy of the frame.
 //
-// So the city keeps rendering exactly as before, and this pass runs right after it (useFrame
-// priority 2, after any priority-1 render takeover) using postprocessing's BloomEffect (the same
-// mipmap-blur bloom SelectiveBloomEffect extends) on a selection we mask ourselves:
-//   1. keep the finished frame: canvas → texture (copyTexSubImage2D, not a draw call);
-//   2. clear the canvas COLOUR only and draw the glow source (the lit crown triangles, the crown
-//      light alone) against the frame's own depth buffer (LEQUAL, the source nudged 1.5 units
-//      toward the camera): only crown pixels that are front-most in the real frame light up, so
-//      towers in front occlude the glow, like SelectiveBloom's EqualDepth mask;
-//   3. canvas → source texture; BloomEffect.update() blurs it (mipmap blur, no luminance pass);
-//   4. one full-screen draw puts back frame + bloom × intensity (display space, no colour change).
-// Skipped (zero cost) in daytime (uDay ≈ 1) and on frames that aren't frameloop "always" (S1's
-// render region: only the page header band is drawn then, see the C4 notes in docs/handoffs/c3-to-i.md).
+// So the city's frame is untouched and the bloom is postprocessing's BloomEffect (the mipmap-blur
+// bloom SelectiveBloomEffect itself extends) on a selection drawn here:
+//   BEFORE the frame (useFrame priority 0.5: after the camera / rise updates at 0, before the
+//   priority-1 render takeover): into a small offscreen target with its own depth, draw layer
+//   GLOW_LAYER: the landmark mesh with the glow-source shader (crown light × glow share, LANDMARK_GLOW
+//   models only; everything else black, so the models occlude) and the tall buildings that could
+//   hide a crown (occluders.ts, black). BloomEffect.update() blurs it (no luminance pass).
+//   AFTER the frame (priority 2): ONE additive full-screen draw of the bloom onto the canvas.
+// The canvas is never copied or re-opened mid-frame (an earlier version copied it twice and cost
+// 1.6–3.6 ms a frame in MSAA load/stores; docs/handoffs/c3-to-i.md).
+// Skipped entirely (zero cost) while no glowing crown is in view, in daytime (uDay ≈ 1) and on
+// frames that aren't frameloop "always" (S1's render region: only the page band is drawn then).
 import { useEffect, useMemo, type RefObject } from "react"
 import { useFrame } from "@react-three/fiber"
 import * as THREE from "three"
@@ -35,30 +36,36 @@ const compositeVertex = /* glsl */ `
   void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }
 `
 const compositeFragment = /* glsl */ `
-  uniform sampler2D uFrame;
   uniform sampler2D uBloom;
+  uniform sampler2D uSource;
   uniform float uIntensity;
   uniform float uCore;      // share of the bloom kept over the lit crown itself (keeps its colours)
-  uniform sampler2D uSource;
   varying vec2 vUv;
   void main() {
     vec3 src = texture2D(uSource, vUv).rgb;
     float onCrown = clamp(max(src.r, max(src.g, src.b)) * 3.0, 0.0, 1.0);
-    vec3 glow = texture2D(uBloom, vUv).rgb * uIntensity * mix(1.0, uCore, onCrown);
-    gl_FragColor = vec4(texture2D(uFrame, vUv).rgb + glow, 1.0);
+    gl_FragColor = vec4(texture2D(uBloom, vUv).rgb * uIntensity * mix(1.0, uCore, onCrown), 1.0);
   }
 `
 
-export default function CrownGlow({ source }: { source: RefObject<THREE.Mesh | null> }) {
+interface CrownGlowProps {
+  /** The glow-source mesh (a child of the landmark mesh, on GLOW_LAYER). */
+  source: RefObject<THREE.Mesh | null>
+  /** Per glowing crown, its box in the mesh's space with y in real metres (on-screen test). */
+  boxes: THREE.Box3[]
+  /** The landmark material's uVScale (verticalScale × units per metre). */
+  verticalScale: THREE.IUniform<number>
+}
+
+export default function CrownGlow({ source, boxes, verticalScale }: CrownGlowProps) {
   const pass = useMemo(() => {
-    const G = GLOW
-    const bloom = new BloomEffect({ mipmapBlur: true, levels: G.levels, radius: G.radius, intensity: G.intensity, luminanceThreshold: 0 })
+    const bloom = new BloomEffect({ mipmapBlur: true, levels: GLOW.levels, radius: GLOW.radius, intensity: GLOW.intensity, luminanceThreshold: 0 })
     bloom.luminancePass.enabled = false // the source is crown light only: no threshold needed
     const composite = new THREE.ShaderMaterial({
       vertexShader: compositeVertex,
       fragmentShader: compositeFragment,
-      uniforms: { uFrame: { value: null as THREE.Texture | null }, uBloom: { value: null as THREE.Texture | null }, uIntensity: { value: G.intensity }, uCore: { value: G.core }, uSource: { value: null as THREE.Texture | null } },
-      depthTest: false, depthWrite: false, blending: THREE.NoBlending,
+      uniforms: { uBloom: { value: null as THREE.Texture | null }, uSource: { value: null as THREE.Texture | null }, uIntensity: { value: GLOW.intensity }, uCore: { value: GLOW.core } },
+      blending: THREE.AdditiveBlending, transparent: true, depthTest: false, depthWrite: false,
     })
     const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), composite)
     quad.frustumCulled = false
@@ -66,31 +73,41 @@ export default function CrownGlow({ source }: { source: RefObject<THREE.Mesh | n
     scene.add(quad)
     return {
       bloom, composite, quad, scene, camera: new THREE.OrthographicCamera(),
-      frame: null as THREE.FramebufferTexture | null,
       src: null as THREE.WebGLRenderTarget | null,
-      size: new THREE.Vector2(), w: 0, h: 0, ready: false, intensity: G.intensity,
+      size: new THREE.Vector2(), w: 0, h: 0, ready: false, active: false,
+      frustum: new THREE.Frustum(), m4: new THREE.Matrix4(), box: new THREE.Box3(), pad: new THREE.Vector3(),
       clear: new THREE.Color(),
     }
   }, [])
-  // Dispose AND forget the targets, so a remount (StrictMode's dev double effect) rebuilds them
-  // instead of copying into a deleted texture.
+  // Dispose AND forget the target, so a remount (StrictMode's dev double effect) rebuilds it.
   useEffect(() => () => {
-    pass.bloom.dispose(); pass.composite.dispose(); pass.quad.geometry.dispose()
-    pass.frame?.dispose(); pass.src?.dispose()
-    pass.frame = null; pass.src = null; pass.w = 0; pass.h = 0; pass.ready = false
+    pass.bloom.dispose(); pass.composite.dispose(); pass.quad.geometry.dispose(); pass.src?.dispose()
+    pass.src = null; pass.w = 0; pass.h = 0; pass.ready = false; pass.active = false
   }, [pass])
 
+  // BEFORE the frame: the glow source and its bloom, offscreen.
   useFrame((state, delta) => {
+    pass.active = false
     const mesh = source.current
     // Only once the models are on screen (their mesh is hidden until its program compiled).
     if (!mesh || !mesh.parent?.visible) return
     if (state.frameloop !== "always") return
     if (themeUniforms.uDay.value >= GLOW.dayCutoff) return
     const { gl, scene, camera } = state
-    // Stronger at the overview, where each crown is a few px wide (camera.userData from CameraRig).
-    const zf = typeof camera.userData.zoomFactor === "number" ? camera.userData.zoomFactor : 1
-    const far = 1 - Math.min(1, Math.max(0, (zf - 1) / 2))
-    pass.composite.uniforms.uIntensity.value = pass.intensity * (1 + (GLOW.farBoost - 1) * far * far * (3 - 2 * far))
+
+    // Any glowing crown in view? (this frame's camera: CameraRig ran at priority 0)
+    camera.updateMatrixWorld()
+    pass.frustum.setFromProjectionMatrix(pass.m4.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse))
+    mesh.updateWorldMatrix(true, false)
+    const vs = verticalScale.value
+    let inView = false
+    for (const b of boxes) {
+      const box = pass.box.copy(b)
+      box.min.y *= vs; box.max.y *= vs
+      box.expandByVector(box.getSize(pass.pad).multiplyScalar(0.25)) // the bloom reaches past the crown
+      if (pass.frustum.intersectsBox(box.applyMatrix4(mesh.matrixWorld))) { inView = true; break }
+    }
+    if (!inView) return
 
     if (!pass.ready) {
       const half = gl.extensions.has("EXT_color_buffer_float") || gl.extensions.has("EXT_color_buffer_half_float")
@@ -99,46 +116,49 @@ export default function CrownGlow({ source }: { source: RefObject<THREE.Mesh | n
     }
     gl.getDrawingBufferSize(pass.size)
     const w = Math.max(1, Math.floor(pass.size.x)), h = Math.max(1, Math.floor(pass.size.y))
-    if (w !== pass.w || h !== pass.h || !pass.frame || !pass.src) {
-      pass.frame?.dispose(); pass.src?.dispose()
-      pass.frame = new THREE.FramebufferTexture(w, h)
-      pass.src = new THREE.WebGLRenderTarget(w, h, { depthBuffer: false, type: THREE.UnsignedByteType })
-      gl.initRenderTarget(pass.src)
+    if (w !== pass.w || h !== pass.h || !pass.src) {
+      pass.src?.dispose()
+      pass.src = new THREE.WebGLRenderTarget(w, h, { depthBuffer: true, type: THREE.UnsignedByteType })
       pass.bloom.setSize(w, h)
-      pass.composite.uniforms.uFrame.value = pass.frame
       pass.composite.uniforms.uBloom.value = pass.bloom.texture
       pass.composite.uniforms.uSource.value = pass.src.texture
       pass.w = w; pass.h = h
     }
+    // Stronger at the overview, where each crown is a few px wide (camera.userData from CameraRig).
+    const zf = typeof camera.userData.zoomFactor === "number" ? camera.userData.zoomFactor : 1
+    const far = 1 - Math.min(1, Math.max(0, (zf - 1) / 2))
+    pass.composite.uniforms.uIntensity.value = GLOW.intensity * (1 + (GLOW.farBoost - 1) * far * far * (3 - 2 * far))
 
     const autoClear = gl.autoClear, bg = scene.background, mask = camera.layers.mask
     const clearAlpha = gl.getClearAlpha()
     gl.getClearColor(pass.clear)
     try {
       gl.autoClear = false
-      gl.setRenderTarget(null)
-      // 1. The finished frame.
-      gl.copyFramebufferToTexture(pass.frame)
-      // 2. Glow source on the cleared colour buffer, depth-tested against the frame's depth.
+      gl.setRenderTarget(pass.src)
       gl.setClearColor(0x000000, 1)
-      gl.clear(true, false, false)
-      scene.background = null // a Color background would clear the depth too
+      gl.clear(true, true, false)
+      scene.background = null
       camera.layers.set(GLOW_LAYER)
       gl.render(scene, camera)
-      camera.layers.mask = mask
-      scene.background = bg
-      // 3. Source → bloom.
-      gl.copyFramebufferToTexture(pass.src.texture)
       pass.bloom.update(gl, pass.src, delta)
-      // 4. Frame + bloom back on the canvas.
-      gl.setRenderTarget(null)
-      gl.render(pass.scene, pass.camera)
+      pass.active = true
     } finally {
       camera.layers.mask = mask
       scene.background = bg
+      gl.setRenderTarget(null)
       gl.setClearColor(pass.clear, clearAlpha)
       gl.autoClear = autoClear
     }
+  }, 0.5)
+
+  // AFTER the frame: one additive full-screen draw onto the canvas.
+  useFrame(({ gl }) => {
+    if (!pass.active) return
+    const autoClear = gl.autoClear
+    gl.autoClear = false
+    gl.setRenderTarget(null)
+    gl.render(pass.scene, pass.camera)
+    gl.autoClear = autoClear
   }, 2)
 
   return null

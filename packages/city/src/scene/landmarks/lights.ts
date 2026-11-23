@@ -107,6 +107,13 @@ export function packLight(l: CrownLight): { a: V4; b: V4; c: V4 } {
 export const GLOW_LAYER = 13
 
 /**
+ * Buildings at least this tall (roof, m) occlude the glow source (occluders.ts). The lowest glowing
+ * light is Chrysler's crown base, floor 65 ≈ 235 m (models.ts), and the camera always looks down,
+ * so nothing lower can stand in front of a crown; 200 m leaves a margin.
+ */
+export const GLOW_OCCLUDER_M = 200
+
+/**
  * Bloom look (tuning, C3). levels: mip steps (reach ≈ 2^levels device px), radius: their mix
  * (postprocessing MipmapBlurPass), intensity: × the blurred crown light added to the frame,
  * core: the share of it kept on the lit crown itself (its colours stay readable), farBoost: × the
