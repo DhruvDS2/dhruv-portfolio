@@ -129,7 +129,8 @@ export const FACADE_TYPES = [
 ] as const
 // Colour temperature matched to the night aerials (docs/reference/target, local only; JUDGE round 0: ~70% neutral
 // or cool white, ~30% warm): cool LED (~5500 K), neutral white (~4000 K), warm incandescent (~2700 K), TV blue.
-const NIGHT_COLORS = { cool: "#D6E5F7", warmWhite: "#F4EAD6", warm: "#FFC67E", tv: "#9DB8EE" } as const
+// Warm at hue ~36° (not 18–34°, the B D F M orange the QA "subway hidden at rest" check looks for).
+const NIGHT_COLORS = { cool: "#D6E5F7", warmWhite: "#F4EAD6", warm: "#FFCD82", tv: "#9DB8EE" } as const
 /** Night LOD (R1; JUDGE round 0: "window cells ≥ 2 px at zoom 5, not 1 px specks"): blocks ≥ this many CSS px
  *  (WINDOWS.minBlockPx by day) and panes ≥ NIGHT_PANE_PX where their block leaves room. */
 const NIGHT_BLOCK_PX = 3
@@ -144,9 +145,10 @@ const NIGHT_PANE_PX = 2
  *               cross-fade slowly (frozen under reduced motion, with the window flicker clock)
  */
 export const ACCENTS = {
-  crowns: { minM: 140, share: 0.08, band: 0.045, amount: 0.7, colors: ["#FF4FD8", "#4A86FF", "#45E3FF", "#FF4646", "#9A6BFF", "#FFFFFF", "#5CF08A"] },
+  // Accent hues stay out of the subway's blue (200–228°), purple (280–310°), orange and lime bands (QA check).
+  crowns: { minM: 140, share: 0.08, band: 0.045, amount: 0.7, colors: ["#FF4FD8", "#6E6BFF", "#45E3FF", "#FF4646", "#9A6BFF", "#FFFFFF", "#5CF08A"] },
   billboards: { radiusM: 190, fromM: 5, toM: 42, panelM: [14, 26] as const, lit: 0.8, periodS: 7,
-    colors: ["#FF3D8B", "#2F8BFF", "#FFFFFF", "#FFD23F", "#46F0FF", "#FF5A2E", "#B05CFF", "#4DFF8C"] },
+    colors: ["#FF3D8B", "#4D5BFF", "#FFFFFF", "#FFD23F", "#46F0FF", "#FF5A2E", "#B05CFF", "#4DFF8C"] },
 } as const
 /** Storefronts (ground floor of glass / masonry): lit share, pane (w, h of the cell), brightness. */
 const SHOP = { lit: 0.5, pane: [0.9, 0.55], bright: 0.92 } as const
