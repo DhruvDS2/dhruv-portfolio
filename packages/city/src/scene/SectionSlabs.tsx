@@ -22,6 +22,7 @@ import { COLORS, ZONES } from "../constants"
 import { LABEL_STYLE } from "./labels/config"
 import { ZONE_LABEL } from "../zones/labelAnchor"
 import { ZONE_ORDER, stepZones, zoneScene } from "../zones/state"
+import { pxPerUnitAt, viewCamera } from "../view"
 
 // troika reads a member's colour as sRGB hex bytes, unpacks them as LINEAR values and the material then
 // encodes to sRGB, so pass the linear components to land the token on screen (as LandmarkLabels does).
@@ -51,6 +52,7 @@ const BASE_PX = [D.letterPx, D.namePx, D.subPx] as const
 const _right = new THREE.Vector3()
 const _up = new THREE.Vector3()
 const _anchor = new THREE.Vector3()
+const _world = new THREE.Vector3()
 
 function prefersReducedMotion() {
   return typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches === true
@@ -88,13 +90,13 @@ export function SectionSlabs({ sections }: SectionSlabsProps) {
     if (zs.reducedMotion === null) zs.reducedMotion = prefersReducedMotion() // no zone layer mounted
     const layer = group.parent ?? group
     layer.updateWorldMatrix(true, false)
-    const cam = state.camera as THREE.OrthographicCamera
+    // The camera that draws the frame (decision 77: the perspective map camera, view.ts); r3f's own otherwise.
+    const cam = (viewCamera() ?? state.camera) as THREE.Camera
     cam.updateMatrixWorld()
     stepZones(zs, {
       camera: cam, width: state.size.width, height: state.size.height,
       layerMatrix: layer.matrixWorld, time: state.clock.elapsedTime, delta, frame: state.gl.info.render.frame,
     })
-    const zoom = cam.zoom || 1
     _right.set(1, 0, 0).applyQuaternion(cam.quaternion)
     _up.set(0, 1, 0).applyQuaternion(cam.quaternion)
 
@@ -102,6 +104,9 @@ export function SectionSlabs({ sections }: SectionSlabsProps) {
       const slot = zs.slots[i], l = slot.layout, b = slot.boxes
       const a = shown[i] && l ? zs.alpha[i] : 0
       _anchor.fromArray(zs.anchors, i * 3)
+      // CSS px per world unit at the anchor (perspective: its depth; orthographic: the zoom), view.ts.
+      _world.copy(_anchor).applyMatrix4(layer.matrixWorld)
+      const zoom = pxPerUnitAt(_world.x, _world.y, _world.z) || 1
       for (let k = 0; k < PARTS; k++) {
         const m = members.current[i * PARTS + k]
         if (!m) continue
