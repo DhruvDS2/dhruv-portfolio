@@ -4,31 +4,27 @@
 // they replace are collapsed by CityBuildings (aHidden, from the same cached landmarkScene()).
 //
 // C3 (city final run, decision 6): the crowns are lit inside that same draw (lights.ts,
-// modelShader.ts), the body colours follow the theme (themeUniforms.uDay), and, unless
-// ?landmarkGlow=0, one mesh on layer GLOW_LAYER only (never drawn by the city's own passes) feeds
-// CrownGlow's bloom on the four LANDMARK_GLOW crowns: this geometry again plus the tall buildings
-// that could hide a crown (occluders.ts), with the glow-source material. The models join C2's
+// modelShader.ts), the body colours follow the theme (themeUniforms.uDay). The models join C2's
 // scene fog (fog: true), the crown lights are mixed in after it.
-import { Suspense, lazy, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
+// R1 (REALISM RUN): the crown-only glow (CrownGlow + its glow-source mesh) is gone: the night bloom
+// (scene/NightBloom.tsx) catches every light over the threshold, crowns included, in one pass.
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
 import { useFrame, useThree } from "@react-three/fiber"
 import * as THREE from "three"
 import type { CityData } from "../../loaders"
-import { COLORS, INTRO, LANDMARK_GLOW, THEME, UNITS_PER_METRE, VERTICAL, WINDOWS } from "../../constants"
+import { COLORS, INTRO, THEME, UNITS_PER_METRE, VERTICAL, WINDOWS } from "../../constants"
 import { themeUniforms } from "../../theme"
 import { cityLight, manhattanP90 } from "../Buildings"
-import { createWindowUniforms, updateWindowUniforms } from "../shaders/windows"
+import { NIGHT_TONES, createWindowUniforms, updateWindowUniforms } from "../shaders/windows"
 import { landmarkFragmentShader, landmarkVertexShader } from "./modelShader"
-import { landmarkScene, type LandmarkScene } from "./sites"
+import { landmarkScene } from "./sites"
 import { sceneState, whenIdle } from "./state"
-import { PART_STRIDE } from "./mesh"
-import { GLOW_LAYER, GLOW_OCCLUDER_M, GLOW_SOURCE_SCALE, readGlowFlag } from "./lights"
-import { occluderArrays } from "./occluders"
 import { fogUniforms } from "../shaders/fog"
-
-// The bloom pass (and postprocessing with it) is its own chunk, fetched only when the glow is on.
-const CrownGlow = lazy(() => import("./CrownGlow"))
+import { CROWN_PAD_PX, crownStore } from "../labels/crowns"
+import { viewCamera } from "../../view"
 
 const srgb = (hex: string) => new THREE.Color(hex).convertLinearToSRGB()
+const _c = new THREE.Vector3()
 
 interface LandmarkModelsProps {
   city: CityData
@@ -45,34 +41,21 @@ export function LandmarkModels(props: LandmarkModelsProps) {
   return go ? <Models {...props} /> : null
 }
 
-/**
- * Per glow model, the box (L2 group space; y in REAL metres, scaled by the shader) around its
- * glowing lights: CrownGlow skips its passes while none of them is on screen.
- */
-function glowBoxes(scene: LandmarkScene, glowIds: readonly string[]): THREE.Box3[] {
-  const boxes = new Map<number, THREE.Box3>()
-  const v = new THREE.Vector3()
-  for (let i = 0; i < scene.style.length / 2; i++) {
-    const model = scene.models[Math.round(scene.style[i * 2])]
-    const slot = Math.floor(Math.round(scene.style[i * 2 + 1]) / PART_STRIDE)
-    const light = slot > 0 ? model?.spec.lights?.[slot - 1] : undefined
-    if (!model || !light || light.glow <= 0 || !glowIds.includes(model.id)) continue
-    let b = boxes.get(model.index)
-    if (!b) boxes.set(model.index, (b = new THREE.Box3()))
-    b.expandByPoint(v.fromArray(scene.position, i * 3))
-  }
-  return [...boxes.values()]
-}
-
 function Models({ city, reducedMotion = false, verticalScale = VERTICAL.scaleDefault }: LandmarkModelsProps) {
   const meshRef = useRef<THREE.Mesh>(null)
-  const glowRef = useRef<THREE.Mesh>(null)
-  // ?landmarkGlow=0: crowns stay lit, no bloom (read once on mount).
-  const [glowOn] = useState(() => readGlowFlag(LANDMARK_GLOW.param, LANDMARK_GLOW.defaultOn))
   const riseStart = useRef<number | null>(null)
   const time = useRef(0)
   const win = useMemo(() => createWindowUniforms(), [])
   const scene = useMemo(() => landmarkScene(city), [city])
+
+  // Crown boxes (labels/crowns.ts): per lit model, its lights in the top 40% of its height (crowns, spires, lit
+  // tops), as a local box (x, z around the model's centre; y in real metres).
+  const crowns = useMemo(() => scene.models.flatMap(m => {
+    const ls = (m.spec.lights ?? []).filter(l => l.y[0] >= 0.6 * m.spec.roofM)
+    if (!ls.length) return []
+    const r = 0.5 * Math.max(m.footprint.w, m.footprint.d)
+    return [{ cx: m.centre[0], cz: m.centre[1], r, y0: Math.min(...ls.map(l => l.y[0])), y1: Math.max(...ls.map(l => l.y[1])) }]
+  }), [scene])
 
   const { geometry, p90, light } = useMemo(() => {
     const geo = new THREE.BufferGeometry()
@@ -103,10 +86,10 @@ function Models({ city, reducedMotion = false, verticalScale = VERTICAL.scaleDef
       uVScale: { value: verticalScale * UNITS_PER_METRE },
       uP90: { value: p90 },
       uLightXZ: { value: light },
-      uTop: { value: srgb(THEME.dark.roof) }, // C2: roofs start at THEME.roof, lerp to topTall
-      uTopTall: { value: srgb(COLORS.topTall) },
-      uSideA: { value: srgb(COLORS.sideA) },
-      uSideB: { value: srgb(COLORS.sideB) },
+      uTop: { value: srgb(NIGHT_TONES.roof) }, // R1: the night tones of the boxes around them (windows.ts)
+      uTopTall: { value: srgb(NIGHT_TONES.topTall) },
+      uSideA: { value: srgb(NIGHT_TONES.sideA) },
+      uSideB: { value: srgb(NIGHT_TONES.sideB) },
       uWarm: { value: srgb(WINDOWS.warm) },
       // Theme (C3 + C5's theme.ts): day colours, mixed by the shared uDay uniform (no re-render).
       uTopDay: { value: srgb(THEME.light.roof) },
@@ -117,42 +100,6 @@ function Models({ city, reducedMotion = false, verticalScale = VERTICAL.scaleDef
       ...win,
     },
   }), [scene]) // eslint-disable-line react-hooks/exhaustive-deps
-
-  // Glow source (CrownGlow.tsx): this geometry + the occluder boxes in ONE geometry, with the
-  // LM_GLOW fragment shader and the SAME uniform objects (plus a wider minimum mast: the source is
-  // drawn at half resolution); on GLOW_LAYER only, drawn in the glow pass alone, unfogged.
-  const glow = useMemo(() => {
-    if (!glowOn) return null
-    const glowIds: readonly string[] = LANDMARK_GLOW.ids
-    const boxes = glowBoxes(scene, glowIds)
-    if (boxes.length === 0) return null
-    const occ = occluderArrays(city, scene, GLOW_OCCLUDER_M)
-    const cat = (a: Float32Array, b: Float32Array | undefined) => {
-      if (!b) return a
-      const out = new Float32Array(a.length + b.length)
-      out.set(a); out.set(b, a.length)
-      return out
-    }
-    const geo = new THREE.BufferGeometry()
-    geo.setAttribute("position", new THREE.BufferAttribute(cat(scene.position, occ?.position), 3))
-    geo.setAttribute("normal", new THREE.BufferAttribute(cat(scene.normal, occ?.normal), 3))
-    geo.setAttribute("aFace", new THREE.BufferAttribute(cat(scene.face, occ?.face), 3))
-    geo.setAttribute("aSite", new THREE.BufferAttribute(cat(scene.site, occ?.site), 4))
-    geo.setAttribute("aStyle", new THREE.BufferAttribute(cat(scene.style, occ?.style), 2))
-    const mat = new THREE.ShaderMaterial({
-      vertexShader: landmarkVertexShader(),
-      fragmentShader: landmarkFragmentShader(scene.models.map(m => m.spec), { glow: scene.models.map(m => glowIds.includes(m.id)) }),
-      uniforms: { ...material.uniforms, uMinPxScale: { value: 1 / GLOW_SOURCE_SCALE } },
-    })
-    return { geo, mat, boxes }
-  }, [glowOn, scene, material, city])
-  useEffect(() => () => { glow?.geo.dispose(); glow?.mat.dispose() }, [glow])
-  useLayoutEffect(() => {
-    const m = glowRef.current
-    if (!m) return
-    m.layers.set(GLOW_LAYER)
-    m.raycast = () => {}
-  }, [glow])
 
 
   useEffect(() => {
@@ -193,8 +140,24 @@ function Models({ city, reducedMotion = false, verticalScale = VERTICAL.scaleDef
 
   // Rise intro: on CityBuildings' clock (landmarks/state.ts), so a late mount still rises with
   // the blocks around it; until the buildings start, hold at 0.
-  useFrame(({ clock }) => {
+  useFrame(({ clock, camera: stateCamera, gl: renderer }) => {
+    const camera = viewCamera() ?? stateCamera // the drawing camera (view.ts, decision 78)
     time.current = reducedMotion ? 0 : clock.elapsedTime
+    // Publish the lit crowns' screen boxes (CSS px, y down) for the map UI to avoid (labels/crowns.ts).
+    const mesh = meshRef.current, out = crownStore(root)
+    out.length = 0
+    if (mesh?.visible) {
+      const w = renderer.domElement.clientWidth, h = renderer.domElement.clientHeight, vs = material.uniforms.uVScale.value
+      for (const c of crowns) {
+        let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity
+        for (let k = 0; k < 8; k++) {
+          _c.set(c.cx + (k & 1 ? c.r : -c.r), (k & 2 ? c.y1 : c.y0) * vs, c.cz + (k & 4 ? c.r : -c.r)).applyMatrix4(mesh.matrixWorld).project(camera)
+          const sx = (_c.x * 0.5 + 0.5) * w, sy = (0.5 - _c.y * 0.5) * h
+          x0 = Math.min(x0, sx); x1 = Math.max(x1, sx); y0 = Math.min(y0, sy); y1 = Math.max(y1, sy)
+        }
+        out.push([x0 - CROWN_PAD_PX, y0 - CROWN_PAD_PX, x1 + CROWN_PAD_PX, y1 + CROWN_PAD_PX])
+      }
+    }
     const u = material.uniforms.uRise
     if (reducedMotion || u.value >= 1) return
     const start = sceneState(city).riseStart
@@ -206,10 +169,7 @@ function Models({ city, reducedMotion = false, verticalScale = VERTICAL.scaleDef
   if (scene.models.length === 0) return null
   return (
     <>
-      <mesh ref={meshRef} geometry={geometry} material={material} frustumCulled={false} visible={false}>
-        {glow && <mesh ref={glowRef} geometry={glow.geo} material={glow.mat} frustumCulled={false} />}
-      </mesh>
-      {glow && <Suspense fallback={null}><CrownGlow source={glowRef} boxes={glow.boxes} verticalScale={material.uniforms.uVScale} /></Suspense>}
+      <mesh ref={meshRef} geometry={geometry} material={material} frustumCulled={false} visible={false} />
     </>
   )
 }

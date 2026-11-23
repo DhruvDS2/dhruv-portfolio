@@ -1,0 +1,47 @@
+{
+  "suite": "travel",
+  "base": "http://localhost:3471",
+  "gpu": "ANGLE (Apple, ANGLE Metal Renderer: Apple M2, Unspecified Version)",
+  "extra": "",
+  "when": "2026-11-23T06:25:14.852Z",
+  "captures": {
+    "travel desktop": {
+      "restBefore": {
+        "frames": 121,
+        "drawCallsMedian": 31,
+        "drawCallsMax": 31,
+        "fps": 60,
+        "worstFrameMs": 17
+      },
+      "during": {
+        "frames": 398,
+        "drawCallsMedian": 36,
+        "drawCallsMax": 48,
+        "fps": 59.6,
+        "worstFrameMs": 50
+      },
+      "wallSeconds": 6.685,
+      "errors": [],
+      "pageErrors": []
+    },
+    "travel mobile": {
+      "restBefore": {
+        "frames": 121,
+        "drawCallsMedian": 31,
+        "drawCallsMax": 31,
+        "fps": 60,
+        "worstFrameMs": 17
+      },
+      "during": {
+        "frames": 355,
+        "drawCallsMedian": 38,
+        "drawCallsMax": 48,
+        "fps": 58.4,
+        "worstFrameMs": 133
+      },
+      "wallSeconds": 6.09,
+      "errors": [],
+      "pageErrors": []
+    }
+  }
+}

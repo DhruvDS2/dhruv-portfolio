@@ -5,7 +5,7 @@ import * as THREE from "three"
 import type { CityData } from "../loaders"
 import { CAMERA, INTRO, THEME, UNITS_PER_METRE, VERTICAL, ZONE_STYLE } from "../constants"
 import { buildingsFragmentShader, buildingsVertexShader } from "./shaders/buildings"
-import { createWindowUniforms, updateWindowUniforms } from "./shaders/windows"
+import { NIGHT_TONES, createWindowUniforms, updateWindowUniforms } from "./shaders/windows"
 import { fogUniforms } from "./shaders/fog"
 import { buildTiles, TILE_FIELDS, type CityTiles } from "./tiles"
 import { themeUniforms } from "../theme"
@@ -14,6 +14,7 @@ import { sceneState, whenIdle } from "./landmarks/state"
 import { zoneLevels, zoneScene } from "../zones/state"
 import { zoneAt } from "../zones/data"
 import { useDayBuildings } from "./day/buildingsDay" // R2-LOCAL (Lane I reconciles with R1's hook)
+import { DAY_SWAP_AT, createDayBuildingsMaterial, onDayBuildingsFactory, type DayBuildingsMaterial } from "./dayBuildings"
 
 // city.bin field order: cx, cz, w, d, angle, h, delay, borough (the shader reads all eight).
 // Per-frame budget for the building → zone assignment (window boost on zone hover), checked every
@@ -28,8 +29,9 @@ const ZONE_CHUNK = 128
 export const TILE_ZOOM = 1.6
 // Draw-call budget (RULES: < 50 in all): when the frustum touches more tiles than this (a low, side-on
 // trip camera sees far down the island), the whole mesh is ONE call instead and culling wouldn't skip
-// most of the city anyway.
-export const MAX_TILE_DRAWS = 16
+// most of the city anyway. R1: 16 → 13, paying for the night's own draws (bloom 7, street glow, water + parks,
+// park trees: +10 over C2's frame) so a trip stays under 50.
+export const MAX_TILE_DRAWS = 13
 const CULL_PAD_M = 40
 const _frustum = new THREE.Frustum()
 const _m = new THREE.Matrix4()
@@ -195,7 +197,7 @@ export function CityBuildings({
   // Created once; every later change is a uniform write (no mesh rebuild). One uniforms object shared by
   // the full and the far-tile programs.
   const { material, farMaterial } = useMemo(() => {
-    const pair = (k: "roof" | "topTall" | "sideA" | "sideB") => [srgb(THEME.dark[k]), srgb(THEME.light[k])]
+    const pair = (k: "roof" | "topTall" | "sideA" | "sideB") => [srgb(NIGHT_TONES[k]), srgb(THEME.light[k])] // night: R1's tones
     const uniforms = {
       ...fogUniforms(),
       uDay: themeUniforms.uDay, // shared with every themed material (C5)
@@ -252,6 +254,18 @@ export function CityBuildings({
   useEffect(() => () => built.dispose(), [built])
   useEffect(() => () => { material.dispose(); farMaterial.dispose() }, [material, farMaterial])
 
+  // Day/night split (decision 70): R2's day PBR material (scene/day/*, registered through dayBuildings.ts)
+  // draws these same meshes while uDay ≥ DAY_SWAP_AT; the night material (this file's shaders) otherwise.
+  // Created lazily the first time the theme is day, compiled off the main thread, then swapped in; until
+  // then (and with nothing registered) the night material keeps drawing with its THEME.light tones.
+  const day = useRef<{ mat: DayBuildingsMaterial | null; tried: boolean; ready: boolean }>({ mat: null, tried: false, ready: false })
+  useEffect(() => onDayBuildingsFactory(() => {
+    const d = day.current
+    d.mat?.dispose?.()
+    day.current = { mat: null, tried: false, ready: false }
+  }), [])
+  useEffect(() => () => { day.current.mat?.dispose?.(); day.current = { mat: null, tried: false, ready: false } }, [material])
+
   // Compile without blocking the main thread (KHR_parallel_shader_compile via compileAsync), and draw
   // only once ready (PERF-RUN, part 6). Without this the first frame waited on the link synchronously
   // (three's checkShaderErrors → getProgramInfoLog). The far-tile program is only needed zoomed in, so it
@@ -297,6 +311,32 @@ export function CityBuildings({
       t.material = material
       far.catch(() => {}).then(() => { if (alive.current) farReady.current = true })
     }, 1000)
+  }
+
+  // The day material for this frame (null = the night material draws): see `day` above.
+  const dayMaterial = (): DayBuildingsMaterial | null => {
+    if (themeUniforms.uDay.value < DAY_SWAP_AT) return null
+    const d = day.current
+    if (!d.tried) {
+      d.tried = true
+      d.mat = createDayBuildingsMaterial({ city, uniforms: u, vertexShader: buildingsVertexShader })
+      if (d.mat) {
+        const shown = whole.visible, was = whole.material
+        whole.material = d.mat.material
+        whole.visible = true
+        const done = gl.compileAsync(whole, camera, scene)
+        whole.material = was
+        whole.visible = shown
+        const mine = d
+        done.catch(() => {}).then(() => { if (alive.current && day.current === mine) mine.ready = true })
+      }
+    }
+    return d.ready ? d.mat : null
+  }
+  const dressForDay = (mesh: THREE.Mesh, dm: DayBuildingsMaterial | null) => {
+    mesh.castShadow = !!dm?.castShadow
+    mesh.receiveShadow = !!dm?.receiveShadow
+    mesh.customDepthMaterial = dm?.depthMaterial
   }
 
   // Window uniforms right before each draw, so they match this frame's camera exactly (the pixel
@@ -360,9 +400,14 @@ export function CityBuildings({
       whole.visible = !tiled
       const fx = win.uWinFocusXZ.value.x, fz = win.uWinFocusXZ.value.y
       const farM = win.uWinFar.value.y * UNITS_PER_METRE
+      const dm = dayMaterial()
+      whole.material = dm ? dm.material : material
+      dressForDay(whole, dm)
       for (const p of parts) {
         p.mesh.visible = tiled && p.inView
-        if (p.mesh.visible) p.mesh.material = farReady.current && Math.hypot(p.cx - fx, p.cz - fz) - p.r > farM ? farMaterial : material
+        if (!p.mesh.visible) continue
+        p.mesh.material = dm ? dm.material : farReady.current && Math.hypot(p.cx - fx, p.cz - fz) - p.r > farM ? farMaterial : material
+        dressForDay(p.mesh, dm)
       }
     }
 

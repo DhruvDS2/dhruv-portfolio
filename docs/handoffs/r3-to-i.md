@@ -20,7 +20,14 @@ Branch `lane/r3-platform` (from `next` b6fab0d, `next` merged at 74292cb/71392fc
 - `layout.ts` (pure): local frame; `platformView(def, aspect)` = the resting camera (landscape: eye height 1.6 m, ~23° down the platform from square-on, fov 38, so columns and the edge recede to a vanishing point; portrait: square-on and close, fov 66); `platformEstablishingView` (the photo's 3/4 view down the platform: the money-shot framing for R4's train); `wallLayout(aspect, dir)` (posters on the far wall; landscape: station sign + Exit + LED board hang in a row at `HANG_Z`, in front of the column line, so no column stands between the camera and a DOM-covered sign; portrait: all wall-mounted above the posters); `columnXs(def)` (column phase chosen so no column crosses a sight line to the posters); `regionCorners`, `viewX`, `stairFootLocal`, `worldFromLocal`.
 - `runtime.ts`: `loadPlatforms`, `setActivePlatform(id | null)`, `platformRect(id, region)` = **`CityApi.getPlatformRect`** (travel/cityApi.ts calls it). Rects are measured with the camera that last drew the platform (registered every frame by the scene); null unless `id` is the active, drawn platform. **Extra fields on the frozen ScreenRect** (readers of the contract can ignore them): `quad` = the region's 4 screen corners (tl, tr, br, bl; the rect is their bounds) and `logical` = its size at the resting camera. FOR LANE I: worth typing into CityApi later (`PlatformScreenRect` in layout.ts).
 - `PlatformScene.tsx` + `build.ts`: one merged geometry per material: tile, concrete, ballast, steel, column, tube, sign, mosaic + one troika BatchedText. `Platforms.tsx` (one line in City.tsx) draws only the active platform: 0 calls otherwise.
-- `materials.ts`: lit by a PMREM station environment only (fluorescent tubes in a tiled box), direct + ambient lights zeroed in the shader, so the city's sun never reaches underground; `themeUniforms.uDay` tints it (night warm/dim, day cool/bright). Tubes are unlit and bright, so R1's night bloom catches them.
+- `materials.ts`: the station shader (MeshStandardMaterial + onBeforeCompile, 0 extra draw calls). The city's sun and ambient lights are zeroed, so they never reach underground; lighting comes from:
+  - a PMREM station environment;
+  - analytic **line lights** from the three continuous tube rows (`TUBE_ROWS`: above the yellow edge, over the back half, over the track). They give a diffuse falloff (brighter under the strips, darker between) and a soft specular **floor sheen**;
+  - a small floor bounce on down-facing surfaces;
+  - analytic **AO** at wall/floor joins, column feet and beam/ceiling joins, from `platformUniforms.uCols` (column + beam rhythm);
+  - `platformUniforms.uCamLocal` (the camera in the platform frame), set by PlatformScene each frame.
+
+  `themeUniforms.uDay` tints everything (night warm/dim, day cool/bright, the ceiling included). The tubes are unlit and bright, so R1's night bloom catches them.
 - Textures: `apps/web/public/textures/platform/` (`SOURCES.md`): ambientCG CC0 Tiles010, Concrete047A, Gravel024, PaintedMetal006 → webp 1.06 MB + Inter Tight Bold woff (OFL, from @fontsource) for troika = 1.09 MB (budget 6).
 - `index.ts` of @dhruv/city got one `export * from "./platform"` line (needed by the app; not in R3's list, please keep).
 
@@ -34,7 +41,23 @@ Branch `lane/r3-platform` (from `next` b6fab0d, `next` merged at 74292cb/71392fc
 - `getPlatformRect(id, "door")` returns the rect of a 1.27 m door pair centred on the view, car floor at platform level, car side at local z = track + 1.335. Stop a door pair there, or override "door" in your code.
 - Train path: the `track` sidecar + local ±X.
 
+## 4b. JUDGE round 1 → round 2 (docs/gates/judge/round-1-platform.md)
+- **Ceiling and beams:** warm brown-grey (CEIL/BEAM albedo ≈ #4A3B28 through the concrete map); between-beam median rendered #362618 (rest) / #2B1E13 (along) at night, target #2A2012–#33281A. Beam undersides near a tube are lit.
+- **Strips:** continuous rows of 4 ft tubes (1.22 m, 0.06 m gaps) hung just under the beams.
+- **Track gap:** the far wall is soot concrete below +0.3 m with tile above; a dark edge lip and a sooty edge face. Rest-view band median #140D06.
+- **Cameras:** the resting eye is 1.7 m, pitched ~2° down. The along camera moved 3 m from the edge (same ~23° yaw), so the far rail and ballast show.
+- **Columns:** albedo #38503F (×1.7), rendered #293C26 (target ≈ #323E2F).
+- **Tactile edge:** safety-yellow #E8B800 truncated-dome tiles (sign atlas cell 7, relief baked in), rendered #DEC05A at night. By day it stays yellow; it is no longer on the beige concrete map.
+- **Street entrance:** a sidewalk patch + an open-ironwork railing (painted steel) around the stair opening. Stairwell walls are trapezoids under a smooth soffit.
+- **Dev route:** new views `ceiling`, `stair-foot`, `stair-mid`, `stair-top`. Night bloom with the frozen `BLOOM` constants (`?bloom=0` off) stands in for R1's bloom until it lands on `next` (dev route only; the composer's passes aren't counted in the 9 calls).
+
 ## 5. Numbers, captures, open items
+- **Round 2 (docs/screens/r3/round-2/):**
+  - the round-1 set again: `{about,projects}-rest-{night,day}-{desktop,phone}`, `about-along-{night,day}-desktop`, `about-detail-{night,day}-desktop`, `about-board-night-desktop`, `about-nowebgl-desktop` (night shots taken with `?bloom=0` so they diff cleanly against round 1);
+  - `about-along-night-bloom-desktop` (bloom on);
+  - `about-ceiling-{night,day}-desktop`;
+  - `about-stair-{foot,mid,top}-night-desktop`;
+  - `perf.json`. Still 9 draw calls, 60 fps desktop + 390×844 @3×.
 - **Draw calls:** 9 while a platform is drawn (tile, concrete, ballast, steel, column, tube, sign, mosaic + 1 troika BatchedText for every word on every sign, column plate and LED row), 0 when none is active. ~15k triangles. **60 fps** desktop 1440×900 and 390×844 @3× in every capture (`docs/screens/r3/round-1/perf.json`, Chromium new-headless on the Metal GPU). Real-phone fps not measured (no device); the scene is static geometry with 9 calls, so ≥ 45 is expected.
 - **Captures (JUDGE round 0's list), `docs/screens/r3/round-1/`:**
   1. at rest, `about-rest-{night,day}-{desktop,phone}.png`, `projects-rest-{night,day}-{desktop,phone}.png` (8);

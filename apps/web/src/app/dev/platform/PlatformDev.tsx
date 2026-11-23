@@ -4,11 +4,12 @@
 import dynamic from "next/dynamic"
 import { platformRect, type SectionId } from "@dhruv/city"
 import { PlatformOverlay, type PlatformInfo } from "@/components/platform"
+import type { DevView } from "./PlatformStage"
 
 const PlatformStage = dynamic(() => import("./PlatformStage"), { ssr: false })
 
 export function PlatformDev({ section, view, info }: {
-  section: SectionId; view: "content" | "along" | "detail"; info: Readonly<Partial<Record<SectionId, PlatformInfo>>>
+  section: SectionId; view: DevView; info: Readonly<Partial<Record<SectionId, PlatformInfo>>>
 }) {
   return (
     <>

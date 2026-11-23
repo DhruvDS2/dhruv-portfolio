@@ -7,14 +7,14 @@
 //
 // Registers the camera that draws it every frame (runtime.ts), so CityApi.getPlatformRect measures in that
 // camera. Text: troika (Inter Tight woff, self-hosted), never drei <Html>.
-import { Suspense, useEffect, useLayoutEffect, useMemo, useState } from "react"
+import { Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
 import { useFrame, useThree } from "@react-three/fiber"
 import { Text } from "@react-three/drei"
-import { MeshBasicMaterial, type BufferGeometry } from "three"
+import { MeshBasicMaterial, type BufferGeometry, type Group } from "three"
 import { BatchedText } from "troika-three-text"
 import { buildPlatform } from "./build"
-import { isNarrow, type PlatformRecord } from "./layout"
-import { SIGN_FONT_URL, platformMaterials, setEnvHeading } from "./materials"
+import { L, columnXs, isNarrow, type PlatformRecord } from "./layout"
+import { SIGN_FONT_URL, platformMaterials, platformUniforms, setEnvHeading } from "./materials"
 import { mosaicAtlas, signAtlas, signFontReady } from "./atlas"
 import { clearPlatformView, registerPlatformView } from "./runtime"
 
@@ -46,7 +46,13 @@ export function PlatformScene({ def }: { def: PlatformRecord }) {
     mats.mosaic.map = atlases.mosaic; mats.mosaic.needsUpdate = true
     return () => { atlases.sign.dispose(); atlases.mosaic.dispose() }
   }, [mats, atlases])
-  useLayoutEffect(() => { setEnvHeading(mats, def.platform.heading) }, [mats, def])
+  useLayoutEffect(() => {
+    setEnvHeading(mats, def.platform.heading)
+    // the column / beam rhythm for the shader's AO (beams sit over every column and half way between)
+    const xs = columnXs(def)
+    platformUniforms.uCols.value.set(xs[0] ?? 0, L.columnStep, L.columnZ, xs[0] ?? 0)
+  }, [mats, def])
+  const group = useRef<Group>(null)
 
   // Every word on every sign in one draw call.
   const { batch, textMat } = useMemo(() => {
@@ -60,12 +66,15 @@ export function PlatformScene({ def }: { def: PlatformRecord }) {
   const camera = useThree(s => s.camera)
   useFrame(({ camera: cam, size }) => {
     registerPlatformView(cam, { width: size.width, height: size.height, left: size.left, top: size.top })
+    // the camera in the platform's local frame: the strip reflections in the station shader
+    const g = group.current
+    if (g) { g.updateWorldMatrix(true, false); g.worldToLocal(cam.getWorldPosition(platformUniforms.uCamLocal.value)) }
   })
   useEffect(() => () => clearPlatformView(camera), [camera])
 
   const { x, y, z, heading } = def.platform
   return (
-    <group position={[x, y, z]} rotation-y={heading}>
+    <group ref={group} position={[x, y, z]} rotation-y={heading}>
       {KEYS.map(k => <mesh key={k} geometry={geoms[k]} material={mats[k]} />)}
       <Suspense fallback={null}>
         <primitive object={batch}>

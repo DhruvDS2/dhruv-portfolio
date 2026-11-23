@@ -1,0 +1,653 @@
+{
+  "suite": "round1",
+  "base": "http://localhost:3471",
+  "gpu": "ANGLE (Apple, ANGLE Metal Renderer: Apple M2, Unspecified Version)",
+  "extra": "",
+  "when": "2026-11-23T06:04:48.957Z",
+  "captures": {
+    "overview desktop": {
+      "q": "",
+      "png": "overview-desktop.png",
+      "frames": 117,
+      "drawCallsMedian": 31,
+      "drawCallsMax": 31,
+      "fps": 58,
+      "worstFrameMs": 50,
+      "pixels": {
+        "crop": [
+          620,
+          72,
+          1100,
+          760
+        ],
+        "lumaMean": 0.21,
+        "lumaP95": 0.627,
+        "litPct": 7.07,
+        "warmShareOfLit": 45.6
+      },
+      "errors": [],
+      "pageErrors": []
+    },
+    "overview phone3": {
+      "q": "",
+      "png": "overview-phone3.png",
+      "frames": 106,
+      "drawCallsMedian": 31,
+      "drawCallsMax": 31,
+      "fps": 52.5,
+      "worstFrameMs": 250,
+      "pixels": {
+        "crop": [
+          0,
+          330,
+          390,
+          772
+        ],
+        "lumaMean": 0.204,
+        "lumaP95": 0.733,
+        "litPct": 8.69,
+        "warmShareOfLit": 50.5
+      },
+      "errors": [],
+      "pageErrors": []
+    },
+    "overview-bloom0 desktop": {
+      "q": "bloom=0",
+      "png": "overview-bloom0-desktop.png",
+      "frames": 121,
+      "drawCallsMedian": 24,
+      "drawCallsMax": 24,
+      "fps": 60,
+      "worstFrameMs": 17,
+      "pixels": {
+        "crop": [
+          620,
+          72,
+          1100,
+          760
+        ],
+        "lumaMean": 0.174,
+        "lumaP95": 0.545,
+        "litPct": 5.55,
+        "warmShareOfLit": 48.4
+      },
+      "errors": [],
+      "pageErrors": []
+    },
+    "overview-bloom0 phone3": {
+      "q": "bloom=0",
+      "png": "overview-bloom0-phone3.png",
+      "frames": 98,
+      "drawCallsMedian": 24,
+      "drawCallsMax": 24,
+      "fps": 48.5,
+      "worstFrameMs": 200,
+      "pixels": {
+        "crop": [
+          0,
+          330,
+          390,
+          772
+        ],
+        "lumaMean": 0.149,
+        "lumaP95": 0.518,
+        "litPct": 5.23,
+        "warmShareOfLit": 57.7
+      },
+      "errors": [],
+      "pageErrors": []
+    },
+    "overview-nolabels desktop": {
+      "q": "labels=0",
+      "png": "overview-nolabels-desktop.png",
+      "frames": 114,
+      "drawCallsMedian": 24,
+      "drawCallsMax": 24,
+      "fps": 56.5,
+      "worstFrameMs": 116,
+      "pixels": {
+        "crop": [
+          620,
+          72,
+          1100,
+          760
+        ],
+        "lumaMean": 0.181,
+        "lumaP95": 0.573,
+        "litPct": 6.19,
+        "warmShareOfLit": 57.8
+      },
+      "errors": [],
+      "pageErrors": []
+    },
+    "overview-nolabels phone3": {
+      "q": "labels=0",
+      "png": "overview-nolabels-phone3.png",
+      "frames": 121,
+      "drawCallsMedian": 24,
+      "drawCallsMax": 24,
+      "fps": 60,
+      "worstFrameMs": 17,
+      "pixels": {
+        "crop": [
+          0,
+          330,
+          390,
+          772
+        ],
+        "lumaMean": 0.193,
+        "lumaP95": 0.729,
+        "litPct": 8.26,
+        "warmShareOfLit": 59.6
+      },
+      "errors": [],
+      "pageErrors": []
+    },
+    "overview-bloom0-nolabels desktop": {
+      "q": "bloom=0&labels=0",
+      "png": "overview-bloom0-nolabels-desktop.png",
+      "frames": 114,
+      "drawCallsMedian": 17,
+      "drawCallsMax": 17,
+      "fps": 56.5,
+      "worstFrameMs": 67,
+      "pixels": {
+        "crop": [
+          620,
+          72,
+          1100,
+          760
+        ],
+        "lumaMean": 0.138,
+        "lumaP95": 0.459,
+        "litPct": 4.55,
+        "warmShareOfLit": 63.3
+      },
+      "errors": [],
+      "pageErrors": []
+    },
+    "overview-bloom0-nolabels phone3": {
+      "q": "bloom=0&labels=0",
+      "png": "overview-bloom0-nolabels-phone3.png",
+      "frames": 112,
+      "drawCallsMedian": 17,
+      "drawCallsMax": 17,
+      "fps": 55.5,
+      "worstFrameMs": 150,
+      "pixels": {
+        "crop": [
+          0,
+          330,
+          390,
+          772
+        ],
+        "lumaMean": 0.13,
+        "lumaP95": 0.459,
+        "litPct": 4.43,
+        "warmShareOfLit": 71.4
+      },
+      "errors": [],
+      "pageErrors": []
+    },
+    "times-sq desktop": {
+      "q": "cam=-73.9855,40.7580,5",
+      "png": "times-sq-desktop.png",
+      "frames": 121,
+      "drawCallsMedian": 31,
+      "drawCallsMax": 31,
+      "fps": 60,
+      "worstFrameMs": 17,
+      "pixels": {
+        "crop": [
+          480,
+          72,
+          1440,
+          900
+        ],
+        "lumaMean": 0.262,
+        "lumaP95": 0.824,
+        "litPct": 10.83,
+        "warmShareOfLit": 27.5
+      },
+      "errors": [],
+      "pageErrors": []
+    },
+    "times-sq-nolabels desktop": {
+      "q": "cam=-73.9855,40.7580,5&labels=0",
+      "png": "times-sq-nolabels-desktop.png",
+      "frames": 119,
+      "drawCallsMedian": 24,
+      "drawCallsMax": 24,
+      "fps": 59,
+      "worstFrameMs": 33,
+      "pixels": {
+        "crop": [
+          480,
+          72,
+          1440,
+          900
+        ],
+        "lumaMean": 0.258,
+        "lumaP95": 0.82,
+        "litPct": 10.62,
+        "warmShareOfLit": 28
+      },
+      "errors": [],
+      "pageErrors": []
+    },
+    "wall-st desktop": {
+      "q": "cam=-74.0091,40.7068,5",
+      "png": "wall-st-desktop.png",
+      "frames": 119,
+      "drawCallsMedian": 39,
+      "drawCallsMax": 39,
+      "fps": 59,
+      "worstFrameMs": 34,
+      "pixels": {
+        "crop": [
+          480,
+          72,
+          1440,
+          900
+        ],
+        "lumaMean": 0.206,
+        "lumaP95": 0.718,
+        "litPct": 6.5,
+        "warmShareOfLit": 31.5
+      },
+      "errors": [],
+      "pageErrors": []
+    },
+    "wall-st-nolabels desktop": {
+      "q": "cam=-74.0091,40.7068,5&labels=0",
+      "png": "wall-st-nolabels-desktop.png",
+      "frames": 120,
+      "drawCallsMedian": 32,
+      "drawCallsMax": 32,
+      "fps": 59.5,
+      "worstFrameMs": 34,
+      "pixels": {
+        "crop": [
+          480,
+          72,
+          1440,
+          900
+        ],
+        "lumaMean": 0.202,
+        "lumaP95": 0.722,
+        "litPct": 6.51,
+        "warmShareOfLit": 32.1
+      },
+      "errors": [],
+      "pageErrors": []
+    },
+    "esb desktop": {
+      "q": "cam=-73.9856,40.7483,6",
+      "png": "esb-desktop.png",
+      "frames": 121,
+      "drawCallsMedian": 31,
+      "drawCallsMax": 31,
+      "fps": 60,
+      "worstFrameMs": 17,
+      "pixels": {
+        "crop": [
+          480,
+          72,
+          1440,
+          900
+        ],
+        "lumaMean": 0.223,
+        "lumaP95": 0.796,
+        "litPct": 10.05,
+        "warmShareOfLit": 32.6
+      },
+      "errors": [],
+      "pageErrors": []
+    },
+    "esb-bloom0 desktop": {
+      "q": "cam=-73.9856,40.7483,6&bloom=0",
+      "png": "esb-bloom0-desktop.png",
+      "frames": 121,
+      "drawCallsMedian": 24,
+      "drawCallsMax": 24,
+      "fps": 60,
+      "worstFrameMs": 17,
+      "pixels": {
+        "crop": [
+          480,
+          72,
+          1440,
+          900
+        ],
+        "lumaMean": 0.174,
+        "lumaP95": 0.725,
+        "litPct": 9.58,
+        "warmShareOfLit": 29.2
+      },
+      "errors": [],
+      "pageErrors": []
+    },
+    "chrysler desktop": {
+      "q": "cam=-73.9753,40.7517,6",
+      "png": "chrysler-desktop.png",
+      "frames": 120,
+      "drawCallsMedian": 43,
+      "drawCallsMax": 43,
+      "fps": 59.5,
+      "worstFrameMs": 33,
+      "pixels": {
+        "crop": [
+          480,
+          72,
+          1440,
+          900
+        ],
+        "lumaMean": 0.253,
+        "lumaP95": 0.855,
+        "litPct": 11.51,
+        "warmShareOfLit": 29
+      },
+      "errors": [],
+      "pageErrors": []
+    },
+    "chrysler-bloom0 desktop": {
+      "q": "cam=-73.9753,40.7517,6&bloom=0",
+      "png": "chrysler-bloom0-desktop.png",
+      "frames": 121,
+      "drawCallsMedian": 36,
+      "drawCallsMax": 36,
+      "fps": 60,
+      "worstFrameMs": 17,
+      "pixels": {
+        "crop": [
+          480,
+          72,
+          1440,
+          900
+        ],
+        "lumaMean": 0.19,
+        "lumaP95": 0.757,
+        "litPct": 10.72,
+        "warmShareOfLit": 25
+      },
+      "errors": [],
+      "pageErrors": []
+    },
+    "270park desktop": {
+      "q": "cam=-73.9760,40.7560,6",
+      "png": "270park-desktop.png",
+      "frames": 118,
+      "drawCallsMedian": 43,
+      "drawCallsMax": 43,
+      "fps": 58.5,
+      "worstFrameMs": 66,
+      "pixels": {
+        "crop": [
+          480,
+          72,
+          1440,
+          900
+        ],
+        "lumaMean": 0.276,
+        "lumaP95": 0.878,
+        "litPct": 12.62,
+        "warmShareOfLit": 21.5
+      },
+      "errors": [],
+      "pageErrors": []
+    },
+    "270park-bloom0 desktop": {
+      "q": "cam=-73.9760,40.7560,6&bloom=0",
+      "png": "270park-bloom0-desktop.png",
+      "frames": 118,
+      "drawCallsMedian": 36,
+      "drawCallsMax": 36,
+      "fps": 58.5,
+      "worstFrameMs": 50,
+      "pixels": {
+        "crop": [
+          480,
+          72,
+          1440,
+          900
+        ],
+        "lumaMean": 0.205,
+        "lumaP95": 0.773,
+        "litPct": 11.89,
+        "warmShareOfLit": 18.9
+      },
+      "errors": [],
+      "pageErrors": []
+    },
+    "432park desktop": {
+      "q": "cam=-73.9719,40.7616,6",
+      "png": "432park-desktop.png",
+      "frames": 109,
+      "drawCallsMedian": 42,
+      "drawCallsMax": 42,
+      "fps": 54,
+      "worstFrameMs": 100,
+      "pixels": {
+        "crop": [
+          480,
+          72,
+          1440,
+          900
+        ],
+        "lumaMean": 0.285,
+        "lumaP95": 0.886,
+        "litPct": 12.95,
+        "warmShareOfLit": 19.2
+      },
+      "errors": [],
+      "pageErrors": []
+    },
+    "432park-bloom0 desktop": {
+      "q": "cam=-73.9719,40.7616,6&bloom=0",
+      "png": "432park-bloom0-desktop.png",
+      "frames": 120,
+      "drawCallsMedian": 35,
+      "drawCallsMax": 35,
+      "fps": 59.5,
+      "worstFrameMs": 34,
+      "pixels": {
+        "crop": [
+          480,
+          72,
+          1440,
+          900
+        ],
+        "lumaMean": 0.21,
+        "lumaP95": 0.78,
+        "litPct": 12.15,
+        "warmShareOfLit": 17.2
+      },
+      "errors": [],
+      "pageErrors": []
+    },
+    "vanderbilt desktop": {
+      "q": "cam=-73.9787,40.7530,6",
+      "png": "vanderbilt-desktop.png",
+      "frames": 116,
+      "drawCallsMedian": 43,
+      "drawCallsMax": 43,
+      "fps": 57.5,
+      "worstFrameMs": 100,
+      "pixels": {
+        "crop": [
+          480,
+          72,
+          1440,
+          900
+        ],
+        "lumaMean": 0.26,
+        "lumaP95": 0.859,
+        "litPct": 11.93,
+        "warmShareOfLit": 24.8
+      },
+      "errors": [],
+      "pageErrors": []
+    },
+    "vanderbilt-bloom0 desktop": {
+      "q": "cam=-73.9787,40.7530,6&bloom=0",
+      "png": "vanderbilt-bloom0-desktop.png",
+      "frames": 121,
+      "drawCallsMedian": 36,
+      "drawCallsMax": 36,
+      "fps": 60,
+      "worstFrameMs": 17,
+      "pixels": {
+        "crop": [
+          480,
+          72,
+          1440,
+          900
+        ],
+        "lumaMean": 0.195,
+        "lumaP95": 0.761,
+        "litPct": 11.29,
+        "warmShareOfLit": 21.9
+      },
+      "errors": [],
+      "pageErrors": []
+    },
+    "owtc desktop": {
+      "q": "cam=-74.0133,40.7131,4,420",
+      "png": "owtc-desktop.png",
+      "frames": 121,
+      "drawCallsMedian": 31,
+      "drawCallsMax": 31,
+      "fps": 60,
+      "worstFrameMs": 17,
+      "pixels": {
+        "crop": [
+          480,
+          72,
+          1440,
+          900
+        ],
+        "lumaMean": 0.137,
+        "lumaP95": 0.388,
+        "litPct": 3.93,
+        "warmShareOfLit": 19
+      },
+      "errors": [],
+      "pageErrors": []
+    },
+    "owtc-bloom0 desktop": {
+      "q": "cam=-74.0133,40.7131,4,420&bloom=0",
+      "png": "owtc-bloom0-desktop.png",
+      "frames": 121,
+      "drawCallsMedian": 24,
+      "drawCallsMax": 24,
+      "fps": 60,
+      "worstFrameMs": 17,
+      "pixels": {
+        "crop": [
+          480,
+          72,
+          1440,
+          900
+        ],
+        "lumaMean": 0.125,
+        "lumaP95": 0.373,
+        "litPct": 3.79,
+        "warmShareOfLit": 18.3
+      },
+      "errors": [],
+      "pageErrors": []
+    },
+    "central-park desktop": {
+      "q": "cam=-73.9654,40.7829,4",
+      "png": "central-park-desktop.png",
+      "frames": 93,
+      "drawCallsMedian": 31,
+      "drawCallsMax": 31,
+      "fps": 46,
+      "worstFrameMs": 234,
+      "pixels": {
+        "crop": [
+          480,
+          72,
+          1440,
+          900
+        ],
+        "lumaMean": 0.25,
+        "lumaP95": 0.8,
+        "litPct": 8.64,
+        "warmShareOfLit": 50.2
+      },
+      "errors": [],
+      "pageErrors": []
+    },
+    "central-park-nolabels desktop": {
+      "q": "cam=-73.9654,40.7829,4&labels=0",
+      "png": "central-park-nolabels-desktop.png",
+      "frames": 121,
+      "drawCallsMedian": 24,
+      "drawCallsMax": 24,
+      "fps": 60,
+      "worstFrameMs": 17,
+      "pixels": {
+        "crop": [
+          480,
+          72,
+          1440,
+          900
+        ],
+        "lumaMean": 0.244,
+        "lumaP95": 0.796,
+        "litPct": 8.4,
+        "warmShareOfLit": 52.1
+      },
+      "errors": [],
+      "pageErrors": []
+    },
+    "hudson-piers desktop": {
+      "q": "cam=-74.0110,40.7250,5",
+      "png": "hudson-piers-desktop.png",
+      "frames": 120,
+      "drawCallsMedian": 41,
+      "drawCallsMax": 41,
+      "fps": 59.5,
+      "worstFrameMs": 34,
+      "pixels": {
+        "crop": [
+          480,
+          72,
+          1440,
+          900
+        ],
+        "lumaMean": 0.193,
+        "lumaP95": 0.753,
+        "litPct": 7.08,
+        "warmShareOfLit": 33.4
+      },
+      "errors": [],
+      "pageErrors": []
+    },
+    "hudson-piers-nolabels desktop": {
+      "q": "cam=-74.0110,40.7250,5&labels=0",
+      "png": "hudson-piers-nolabels-desktop.png",
+      "frames": 118,
+      "drawCallsMedian": 34,
+      "drawCallsMax": 34,
+      "fps": 58.5,
+      "worstFrameMs": 33,
+      "pixels": {
+        "crop": [
+          480,
+          72,
+          1440,
+          900
+        ],
+        "lumaMean": 0.19,
+        "lumaP95": 0.749,
+        "litPct": 6.97,
+        "warmShareOfLit": 36.3
+      },
+      "errors": [],
+      "pageErrors": []
+    }
+  }
+}

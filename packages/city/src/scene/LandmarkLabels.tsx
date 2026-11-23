@@ -37,6 +37,7 @@ import { createKeepOutProbe } from "./labels/keepout"
 import { preloadLabelGlyphs } from "./labels/preload"
 import { whenIdle } from "./landmarks/state"
 import { useThemeName } from "../theme"
+import { pxPerUnitAt, viewCamera } from "../view"
 
 // troika reads a member's colour as sRGB hex bytes, unpacks them as LINEAR values and the
 // material then encodes to sRGB, so pass the linear components to land the token on screen.
@@ -74,6 +75,7 @@ const travelAt = () => (typeof document === "undefined" ? undefined : document.d
 
 // Scratch (no per-frame allocation).
 const _v = new THREE.Vector3()
+const _w = new THREE.Vector3()
 const _right = new THREE.Vector3()
 const _up = new THREE.Vector3()
 
@@ -157,7 +159,7 @@ export function LandmarkLabels({
     const group = groupRef.current
     const s = st.current
     if (!group || s.tier.length !== n) return
-    const cam = state.camera as THREE.OrthographicCamera
+    const cam = (viewCamera() ?? state.camera) as THREE.OrthographicCamera // R1: the drawing camera (view.ts, decision 78)
     cam.updateMatrixWorld()
     group.updateWorldMatrix(true, false)
     const { width, height } = state.size
@@ -259,11 +261,14 @@ export function LandmarkLabels({
 
       // Billboard: upright, facing the camera, 1 local unit = 1 CSS px.
       // Offset from the anchor (whose screen point is the marker centre minus the lift).
-      const dx = (x0 - sx) / zoom, dy = (base - sy + (sp.topM > 0 ? M.liftPx : 0)) / zoom
+      // CSS px per world unit at the anchor (R1, decision 78: view.ts; = cam.zoom for the orthographic camera).
       const y = anchorY(sp, verticalScale)
+      _w.set(sp.x, y, sp.z).applyMatrix4(group.matrixWorld)
+      const ppu = viewCamera() ? pxPerUnitAt(_w.x, _w.y, _w.z) : zoom
+      const dx = (x0 - sx) / ppu, dy = (base - sy + (sp.topM > 0 ? M.liftPx : 0)) / ppu
       m.position.set(sp.x, y, sp.z).addScaledVector(_right, dx).addScaledVector(_up, dy)
       m.quaternion.copy(cam.quaternion)
-      m.scale.setScalar(k / zoom)
+      m.scale.setScalar(k / ppu)
       m.fillOpacity = L.opacity * s.label[i] * s.tier[i] * intro
     }
     // Publish the placed boxes (CSS px, y up, padded) so project-line labels keep off them.
