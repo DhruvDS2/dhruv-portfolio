@@ -1,0 +1,144 @@
+{
+ "url": "/",
+ "lighthouse": "13.6.0",
+ "formFactor": "mobile",
+ "throttling": "simulate",
+ "cpuSlowdown": 4,
+ "performance": 92,
+ "fcp": "0.9 s",
+ "lcp": "0.9 s",
+ "tbt": "360 ms",
+ "si": "1.9 s",
+ "cls": "0",
+ "tti": "6.4 s",
+ "longTasks": [
+  {
+   "url": "/_next/static/chunks/39_j1bdzreq0m.js",
+   "start": 6032,
+   "duration": 293
+  },
+  {
+   "url": "/_next/static/chunks/2dgadcjiv5hfb.js",
+   "start": 5882,
+   "duration": 150
+  },
+  {
+   "url": "/",
+   "start": 880,
+   "duration": 131
+  },
+  {
+   "url": "/_next/static/chunks/0oa99p2hfidqb.js",
+   "start": 3321,
+   "duration": 114
+  },
+  {
+   "url": "Unattributable",
+   "start": 610,
+   "duration": 95
+  },
+  {
+   "url": "/_next/static/chunks/2dgadcjiv5hfb.js",
+   "start": 6445,
+   "duration": 95
+  },
+  {
+   "url": "/_next/static/chunks/17s2sxopx61_b.js",
+   "start": 6651,
+   "duration": 95
+  },
+  {
+   "url": "/",
+   "start": 791,
+   "duration": 89
+  },
+  {
+   "url": "/_next/static/chunks/17s2sxopx61_b.js",
+   "start": 6585,
+   "duration": 66
+  },
+  {
+   "url": "Unattributable",
+   "start": 705,
+   "duration": 64
+  },
+  {
+   "url": "/_next/static/chunks/17s2sxopx61_b.js",
+   "start": 6381,
+   "duration": 64
+  },
+  {
+   "url": "/_next/static/chunks/17s2sxopx61_b.js",
+   "start": 6325,
+   "duration": 56
+  }
+ ],
+ "mainThread": [
+  [
+   "Script Evaluation",
+   2483
+  ],
+  [
+   "Other",
+   633
+  ],
+  [
+   "Style & Layout",
+   273
+  ],
+  [
+   "Script Parsing & Compilation",
+   102
+  ],
+  [
+   "Rendering",
+   54
+  ],
+  [
+   "Garbage Collection",
+   43
+  ],
+  [
+   "Parse HTML & CSS",
+   37
+  ]
+ ],
+ "bootup": [
+  {
+   "url": "/_next/static/chunks/2dgadcjiv5hfb.js",
+   "total": 1973,
+   "scripting": 1736,
+   "parse": 51
+  },
+  {
+   "url": "/_next/static/chunks/39_j1bdzreq0m.js",
+   "total": 471,
+   "scripting": 432,
+   "parse": 12
+  },
+  {
+   "url": "/",
+   "total": 458,
+   "scripting": 99,
+   "parse": 8
+  },
+  {
+   "url": "Unattributable",
+   "total": 387,
+   "scripting": 15,
+   "parse": 0
+  },
+  {
+   "url": "/_next/static/chunks/0oa99p2hfidqb.js",
+   "total": 173,
+   "scripting": 145,
+   "parse": 8
+  },
+  {
+   "url": "/_next/static/chunks/17s2sxopx61_b.js",
+   "total": 93,
+   "scripting": 27,
+   "parse": 4
+  }
+ ]
+}

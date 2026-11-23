@@ -1,0 +1,101 @@
+{
+ "suite": "travel",
+ "base": "http://localhost:3152",
+ "gpu": "ANGLE (Apple, ANGLE Metal Renderer: Apple M2, Unspecified Version)",
+ "when": "2026-11-23T01:13:26.969Z",
+ "captures": {
+  "travel desktop": {
+   "trip": {
+    "from": "map:about",
+    "to": "/experience",
+    "duration": 4.492,
+    "segments": [
+     {
+      "name": "descend",
+      "start": 0,
+      "end": 0.5
+     },
+     {
+      "name": "ride",
+      "start": 0.5,
+      "end": 2.252
+     },
+     {
+      "name": "dive",
+      "start": 2.252,
+      "end": 3.202
+     },
+     {
+      "name": "fold",
+      "start": 3.202,
+      "end": 4.492
+     }
+    ]
+   },
+   "restBefore": {
+    "frames": 121,
+    "drawCallsMedian": 25,
+    "drawCallsMax": 25,
+    "fps": 60,
+    "worstFrameMs": 17
+   },
+   "during": {
+    "frames": 269,
+    "drawCallsMedian": 27,
+    "drawCallsMax": 27,
+    "fps": 59.6,
+    "worstFrameMs": 34
+   },
+   "wallSeconds": 4.527,
+   "errors": [],
+   "pageErrors": []
+  },
+  "travel mobile": {
+   "trip": {
+    "from": "map:about",
+    "to": "/experience",
+    "duration": 3.967,
+    "segments": [
+     {
+      "name": "descend",
+      "start": 0,
+      "end": 0.5
+     },
+     {
+      "name": "ride",
+      "start": 0.5,
+      "end": 1.727
+     },
+     {
+      "name": "dive",
+      "start": 1.727,
+      "end": 2.677
+     },
+     {
+      "name": "fold",
+      "start": 2.677,
+      "end": 3.967
+     }
+    ]
+   },
+   "restBefore": {
+    "frames": 121,
+    "drawCallsMedian": 25,
+    "drawCallsMax": 25,
+    "fps": 60,
+    "worstFrameMs": 17
+   },
+   "during": {
+    "frames": 239,
+    "drawCallsMedian": 27,
+    "drawCallsMax": 27,
+    "fps": 59.8,
+    "worstFrameMs": 33
+   },
+   "wallSeconds": 3.997,
+   "errors": [],
+   "pageErrors": []
+  }
+ },
+ "seconds": 17.9
+}

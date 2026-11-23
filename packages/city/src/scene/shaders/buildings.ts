@@ -14,7 +14,15 @@
 //
 // Window lights (v1 part 2): side faces add windowLight() from ./windows.ts. Per building
 // the vertex shader passes the origin, seed, face half-width and lit share (flat varyings).
+//
+// City final run (lane C2, decision 5 + 7):
+//  - Theme: every tone is a (dark, light) pair from THEME mixed by uDay (themeUniforms, C5); roofs
+//    start at THEME.roof (a lighter grey than the old top tone) and lerp to topTall with height.
+//  - Fog: three's fog chunks (fog.ts SceneFog), mixed in last, windows included.
+//  - FAR tiles (Buildings.tsx): the same program compiled with FAR_TILE skips the window shader. It is
+//    used only where windowDensity is already 0 (uWinFar), so the swap is pixel-identical.
 import { WINDOW_COMMON_GLSL, WINDOW_LIGHTS_GLSL } from "./windows"
+import { FOG_FRAGMENT, FOG_PARS_FRAGMENT, FOG_PARS_VERTEX, FOG_VERTEX } from "./fog"
 
 export const buildingsVertexShader = /* glsl */ `
   attribute vec4 aBox;      // city.bin fields 1–4: centre x, z (scene units), width, depth
@@ -37,6 +45,7 @@ export const buildingsVertexShader = /* glsl */ `
   flat varying uint vSeed;
   flat varying float vOuter;      // 1 = outer borough (−10% face brightness, v1 part 5)
   ${WINDOW_COMMON_GLSL}
+  ${FOG_PARS_VERTEX}
 
   void main() {
     if (aHidden * uHideReplaced > 0.5) { gl_Position = vec4(0.0, 0.0, 2.0, 1.0); return; } // outside the clip volume, zero area
@@ -74,15 +83,18 @@ export const buildingsVertexShader = /* glsl */ `
     vOuter = aOuter;
     vZoneLevel = aZone < 6.0 ? uZoneLevel[int(aZone)] : 0.0;
 
-    gl_Position = projectionMatrix * modelViewMatrix * vec4(local, 1.0);
+    vec4 mvPosition = modelViewMatrix * vec4(local, 1.0);
+    gl_Position = projectionMatrix * mvPosition;
+    ${FOG_VERTEX}
   }
 `
 
 export const buildingsFragmentShader = /* glsl */ `
-  uniform vec3 uTop;        // COLORS.top
-  uniform vec3 uTopTall;    // COLORS.topTall
-  uniform vec3 uSideA;      // COLORS.sideA (lit side: the narrow oblique face at the base view)
-  uniform vec3 uSideB;      // COLORS.sideB (shaded side: the camera-facing front)
+  uniform float uDay;       // themeUniforms.uDay: 0 dark (night), 1 light (day)
+  uniform vec3 uRoof[2];    // THEME.dark / light .roof (low roofs; lighter than the old top tone)
+  uniform vec3 uTopTall[2]; // .topTall (roofs at p90 and up)
+  uniform vec3 uSideA[2];   // .sideA (lit side: the narrow oblique face at the base view)
+  uniform vec3 uSideB[2];   // .sideB (shaded side: the camera-facing front)
   uniform float uP90;       // 90th-percentile height, same units as aHeight, computed from the data
   uniform vec2 uLightXZ;    // unit vector in world xz; sides facing it are lit
   uniform float uVScale;
@@ -99,6 +111,7 @@ export const buildingsFragmentShader = /* glsl */ `
   flat varying float vZoneLevel;
   uniform float uZoneBoost;     // ZONE_STYLE.windowBoostHover: window brightness × this in the hovered zone
   ${WINDOW_LIGHTS_GLSL}
+  ${FOG_PARS_FRAGMENT}
 
   // Base darkening (contact-shadow feel): -8% at the ground, fading to 0 at 15% of the height.
   const float BASE_FRAC = 0.15;
@@ -111,23 +124,26 @@ export const buildingsFragmentShader = /* glsl */ `
     vec3 n = normalize(vWorldNormal);
     vec3 color;
     if (abs(n.y) > 0.5) {
-      // Top: lerp top → topTall by height; p90 and above are fully topTall.
-      color = mix(uTop, uTopTall, clamp(vHeight / uP90, 0.0, 1.0));
+      // Roof: lerp roof → topTall by height; p90 and above are fully topTall.
+      color = mix(mix(uRoof[0], uRoof[1], uDay), mix(uTopTall[0], uTopTall[1], uDay), clamp(vHeight / uP90, 0.0, 1.0));
       color *= 1.0 - OUTER_DIM * vOuter;
     } else {
       // Sides: two tones keyed off the world normal. uLightXZ sits at 45° to the
       // dominant street grid, so grid-aligned faces (|dot| ≈ 0.71) land fully on
       // sideA or sideB; only off-grid faces fall in the narrow blend band.
       float lit = smoothstep(-0.35, 0.35, dot(normalize(n.xz), uLightXZ));
-      color = mix(uSideB, uSideA, lit);
+      color = mix(mix(uSideB[0], uSideB[1], uDay), mix(uSideA[0], uSideA[1], uDay), lit);
       color *= 1.0 - BASE_DARK * clamp(1.0 - vY / BASE_FRAC, 0.0, 1.0);
       color *= 1.0 - OUTER_DIM * vOuter;
+#ifndef FAR_TILE
       vec4 win = windowLight(vWorldPos, n, vOrigin, vFaceHalfW, vSeed, vHeight, vStreetY,
                              uVScale, vWinP, WINDOW_GRID, vec3(0.0, 0.0, 1.0));
       // Lane E's zone hover/focus: the windows of the hovered zone brighten, still below white (no glow).
-      win.rgb = min(win.rgb * mix(1.0, uZoneBoost, vZoneLevel), vec3(0.95));
+      win.rgb = min(win.rgb * mix(1.0, uZoneBoost, vZoneLevel * (1.0 - uDay)), vec3(0.95));
       color = mix(color, win.rgb, win.a);
+#endif
     }
     gl_FragColor = vec4(color, 1.0);
+    ${FOG_FRAGMENT}
   }
 `

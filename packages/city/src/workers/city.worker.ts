@@ -5,6 +5,7 @@
 //   - landmarks/sites.ts build(): footprint matching (oriented-box and point-in-polygon tests
 //     over every record), the hidden-box mask, the merged model geometry (~130 ms at 4× CPU)
 //   - labels/anchors.ts roofAt() for each LANDMARKS entry (11 × every record)
+//   - scene/tiles.ts buildTiles(): the records grouped into building tiles (lane C2)
 // Everything goes back as transferred ArrayBuffers (no copy). No three.js, no DOM in here.
 import type { CityData, CityDerived, CityWorkerMessage, CityWorkerRequest } from "../loaders"
 import { parseCity, readWithProgress } from "./parse"
@@ -12,6 +13,7 @@ import { landmarkSceneData } from "../scene/landmarks/sites"
 import { roofAt } from "../scene/labels/anchors"
 import { LANDMARKS } from "../data/landmarks"
 import { project } from "../projection"
+import { buildTiles } from "../scene/tiles"
 
 // The app's TS config has the DOM lib, not "webworker": type the worker scope's postMessage locally.
 const scope = self as unknown as { postMessage(message: CityWorkerMessage, transfer: Transferable[]): void }
@@ -44,10 +46,12 @@ async function load(url: string) {
     const [x, z] = project(lm.lon, lm.lat)
     roofs[lm.id] = { lat: lm.lat, lon: lm.lon, roofM: roofAt(city, x, z) }
   }
-  city.derived = { landmarks, roofs }
+  const tiles = buildTiles(city)
+  city.derived = { landmarks, roofs, tiles }
   // A Set: postMessage rejects a transfer list that names a buffer twice.
   const transfer = new Set<ArrayBufferLike>([city.data.buffer, landmarks.hidden.buffer, landmarks.position.buffer,
-    landmarks.normal.buffer, landmarks.face.buffer, landmarks.site.buffer, landmarks.style.buffer])
+    landmarks.normal.buffer, landmarks.face.buffer, landmarks.site.buffer, landmarks.style.buffer,
+    tiles.data.buffer, tiles.order.buffer, tiles.tiles.buffer])
   if (city.borough) transfer.add(city.borough.buffer)
   try {
     post({ type: "done", city }, [...transfer] as Transferable[])
